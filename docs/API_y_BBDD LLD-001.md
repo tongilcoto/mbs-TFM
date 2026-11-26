@@ -1597,7 +1597,10 @@ Tres lecturas que no son evidentes en la tabla:
   propio, y el jugador, ser del club en esa temporada → **422** (no 404: llegan en el cuerpo, [D-37]). Así un
   refuerzo cuenta para el equipo con que jugó, y no se contamina la estadística de otro.
 - **El dorsal del acta, en la fila** ([D-129]): lo pone la carga; la plantilla no se toca.
-- **Con el acta cargada se corrige igual** ([D-134]): cada fila dice si ha cambiado respecto al acta
+- **Con el acta cargada, lo del acta no se quita, se completa** ([D-134], enmienda de `R7.16`): una fila que el
+  acta traía no se borra, y su `jugado` no baja a `convocado_sin_minutos` (422 `LOCKED_BY_MATCH_REPORT`); el
+  suplente del acta pasa a `jugado` y vuelve, y los minutos se escriben siempre. Lo que apunta el club sin venir en
+  el acta se corrige igual. Cada fila dice cómo la trajo el acta (`reportStatus`) y si ha cambiado respecto a ella
   (`changedFromReport`), y `GetMatch`, a quién ha quitado el club. Compara el servidor.
 - **Se registra fila a fila; no hay alta masiva** ([D-44]) — la decisión más discutible del recurso, tomada
   a favor de la coherencia del contrato.

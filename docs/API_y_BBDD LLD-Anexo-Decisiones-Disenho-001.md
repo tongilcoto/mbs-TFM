@@ -6101,6 +6101,29 @@ de la convocatoria dice si ha cambiado respecto a la copia (otro estado, o un ju
 `getMatch` trae la fecha de la carga y los jugadores que el acta traía y ya no tienen fila. Sin acta cargada, no hay
 nada que comparar. Así la regla está en un solo sitio, también para la app.
 
+**Enmienda** (2026-11-26, rebanada 7, `R7.16`, decisión 3; el desarrollador): **lo que trajo el acta no se quita, se
+completa**, como en los goles y las tarjetas ([D-137]). El punto 4 lo dejaba corregir todo, porque el árbitro de
+categorías inferiores no apunta todos los cambios; pero lo que falta son **cambios**, y un cambio solo añade «jugado»,
+nunca lo quita. Medido en un acta de cadete (`5601639`): 11 titulares y 6 suplentes en un lado, 11 y 7 en el otro, y
+ningún cambio. Así que, con el acta cargada, en un jugador que trae la copia del acta:
+
+- **No se borra su fila** (422 `LOCKED_BY_MATCH_REPORT`).
+- **No baja de como lo trajo**: el que trajo `jugado` no pasa a `convocado_sin_minutos` (422
+  `LOCKED_BY_MATCH_REPORT`); el que trajo `convocado_sin_minutos` pasa a `jugado` y vuelve, que es completar y
+  deshacer lo completado.
+- **Sus minutos sí se escriben**: el acta no los trae ([D-132]).
+
+Lo que apunta el club y el acta no traía se apunta, se cambia y se borra igual. **Cada convocatoria dice cómo la
+trajo el acta** (`reportStatus`, nulo si no venía o el acta no está cargada), para que la web no ofrezca lo que el
+servidor rechazaría. La marca «Cambiado por el club» sigue: ahora la llevan el suplente pasado a «Jugado» y lo que
+apunta el club sin venir en el acta; los que el acta traía y ya no tienen fila (`removedFromReport`) solo pueden ser
+de antes de esta enmienda.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Solo el `jugado` del acta, fijo; los suplentes del acta se pueden quitar | Dos reglas en la misma acta; el suplente que el acta trae estuvo en el banquillo |
+| Todo se corrige, con la marca (el punto 4) | Deja quitar lo que la federación dice, que en el resto del acta no se toca |
+
 ### D-135 · El gol: dos lados, pie izquierdo y derecho, cinco tipos de jugada y un comentario
 
 **Lo que lo obligó a decidirse** (2026-11-22 y 23, rebanada 7, decisión 5 del plan R7). Al ver el formulario del gol

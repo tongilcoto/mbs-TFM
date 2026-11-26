@@ -2905,8 +2905,10 @@ paths:
         **Pasar de `jugado` a `convocado_sin_minutos` borra los minutos** (R7.3, P4): el estado nuevo no los
         admite (D-42), y anular es «no jugó». No hace falta mandar `minutes: null`.
 
-        **Con el acta cargada se corrige igual** (D-134): la respuesta dice si la fila ha quedado distinta
-        del acta (`changedFromReport`).
+        **Con el acta cargada, lo que trajo el acta no baja** (enmienda a D-134, R7.16): el `jugado` del acta
+        no pasa a `convocado_sin_minutos` (422 `LOCKED_BY_MATCH_REPORT`); el `convocado_sin_minutos` del acta
+        pasa a `jugado` y vuelve. Los minutos se escriben siempre. La respuesta dice si la fila ha quedado
+        distinta del acta (`changedFromReport`) y cómo la trajo (`reportStatus`).
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -2929,7 +2931,8 @@ paths:
         '422':
           description: |
             Regla de negocio (§5.4): la temporada está **archivada** (`SEASON_ARCHIVED`); un cambio de estado
-            que no vale (`STATUS_CHANGE_NOT_ALLOWED`, D-134); o `minutes` con un `status` distinto de
+            que no vale (`STATUS_CHANGE_NOT_ALLOWED`, D-134); bajar a `convocado_sin_minutos` un `jugado` que
+            trajo el acta (`LOCKED_BY_MATCH_REPORT`, enmienda a D-134); o `minutes` con un `status` distinto de
             `jugado` (D-42), o fuera de 1 a 120, o el dorsal fuera de 1 a 99 (`INVALID_VALUE`, con el campo).
           content:
             application/problem+json:
@@ -2947,8 +2950,9 @@ paths:
         guarda de dependientes que plantearse.
 
         **Borrar es «no convocado»** (D-134, que enmienda D-41): es como se anula a un convocado, a una baja
-        médica o a un sancionado. Con el acta cargada se borra igual; si el acta lo traía, `getMatch` lo
-        devuelve entre los que el club ha quitado.
+        médica o a un sancionado. **Con el acta cargada, lo que el acta traía no se borra** (422
+        `LOCKED_BY_MATCH_REPORT`, enmienda a D-134 en R7.16): lo del acta no se quita, se completa. Lo que
+        apuntó el club sin venir en el acta, sí.
 
         **La temporada archivada no deja borrar** (422 `SEASON_ARCHIVED`).
 
@@ -2960,7 +2964,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422':
-          description: 'La temporada está **archivada** (`SEASON_ARCHIVED`).'
+          description: |
+            La temporada está **archivada** (`SEASON_ARCHIVED`), o es un jugador que trajo el acta cargada
+            (`LOCKED_BY_MATCH_REPORT`, enmienda a D-134).
           content:
             application/problem+json:
               schema:
@@ -6606,6 +6612,14 @@ components:
         contrato.
       examples: [1]
 
+    NullableAppearanceStatus:
+      type: [string, 'null']
+      description: |
+        Un estado de la convocatoria, o nulo. Escrito como `NullablePlayerPosition` (`type` con `'null'` y
+        `anyOf`), la forma que el generador no descarta (R6.6).
+      anyOf:
+        - $ref: '#/components/schemas/AppearanceStatus'
+
     NullablePlayerPosition:
       type: [string, 'null']
       description: |
@@ -7222,7 +7236,7 @@ components:
         cruza por id. Es el criterio de D-32 (*embeber lo que varía dentro de la página*) aplicado a una
         entidad que se lee por sus dos lados, así que embeber cualquiera de los dos sobraría en la mitad de
         las pantallas.
-      required: [id, playerId, matchId, teamId, status, shirtNumber, changedFromReport, createdAt, updatedAt]
+      required: [id, playerId, matchId, teamId, status, shirtNumber, changedFromReport, reportStatus, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -7259,6 +7273,15 @@ components:
             **Con el acta cargada, si esta fila no coincide con ella** (D-134, punto 4, precisado en R7.4):
             otro estado del que trajo el acta, o un jugador que el acta no traía. La web pinta «Cambiado por
             el club» sin comparar nada. **`false` sin el acta cargada**: no hay con qué comparar.
+        reportStatus:
+          $ref: '#/components/schemas/NullableAppearanceStatus'
+          readOnly: true
+          description: |
+            **Cómo trajo el acta a este jugador** (enmienda a D-134, R7.16), de la copia que guarda el
+            partido: `jugado` o `convocado_sin_minutos`. **Nulo** si el acta no está cargada o no lo traía.
+            Lo que trajo el acta no se quita: con `jugado`, la fila no se borra ni baja a
+            `convocado_sin_minutos`; con `convocado_sin_minutos`, no se borra. La web no ofrece lo que el
+            servidor rechazaría.
         minutes:
           type: [integer, 'null']
           description: |
