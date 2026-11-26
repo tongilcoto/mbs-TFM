@@ -2,7 +2,8 @@
      apuntados, cada uno con su estado. Se apunta jugador a jugador (D-44): cada cambio, un envío. Con casillas y
      botones en bloque («Apuntar» y, desde la hora de comienzo, «Ha jugado»), con «Apuntar como» en los que no están
      convocados, y con el icono de cada fila («Ha jugado», «Anular»). Los minutos, solo en «Jugado», se guardan al
-     salir de su caja. Con el acta cargada, el recuadro ámbar y la marca «Cambiado por el club» (5c).
+     salir de su caja. Con el acta cargada, el recuadro ámbar y la marca «Cambiado por el club» (5c); y lo que trajo
+     el acta no se quita, se completa (enmienda a D-134): sin «Anular» donde el servidor lo rechazaría.
      Tras cada cambio, la pantalla vuelve a pedir el acta (`changed`): la marca la calcula el servidor. -->
 <script setup lang="ts">
 import Button from 'primevue/button'
@@ -59,7 +60,7 @@ watch(
   () => props.rows,
   (rows) => {
     const byPlayer = new Map(rows.map((row) => [row.playerId, row]))
-    checked.value = new Set([...checked.value].filter((id) => byPlayer.has(id) && rowActions(byPlayer.get(id)!.state, props.started, props.editable).check))
+    checked.value = new Set([...checked.value].filter((id) => byPlayer.has(id) && actionsOf(byPlayer.get(id)!).check))
     for (const id of [...applyAs.keys()]) if (byPlayer.get(id)?.state !== 'none') applyAs.delete(id)
     minutesText.clear()
     minutesProblem.clear()
@@ -71,7 +72,7 @@ const targets = computed(() => bulkTargets(props.rows, checked.value))
 const known = computed(() => new Set(props.rows.map((row) => row.playerId)))
 
 function actionsOf(row: LineupRow) {
-  return rowActions(row.state, props.started, props.editable)
+  return rowActions(row.state, props.started, props.editable, row.fromReport)
 }
 
 function toggle(row: LineupRow, on: boolean) {

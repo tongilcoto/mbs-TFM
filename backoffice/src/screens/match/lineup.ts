@@ -30,6 +30,8 @@ export interface LineupRow {
   reinforcement?: string
   // Con el acta cargada, si ya no es como la trajo (D-134, punto 4): lo dice el servidor.
   changed: boolean
+  // Cómo lo trajo el acta cargada, o nada (enmienda a D-134, R7.16): lo que no se le puede quitar.
+  fromReport?: LineupState
 }
 
 const stateNames: Record<Exclude<LineupState, 'convocado'>, string> = {
@@ -86,6 +88,7 @@ export function lineupRows(input: {
         appearanceId: appearance?.id,
         reinforcement: reinforcement ? (player ? (input.teamNames.get(player.teamId) ?? 'Otro equipo') : 'Otro equipo') : undefined,
         changed: appearance ? appearance.changedFromReport : removed.has(playerId),
+        fromReport: appearance?.reportStatus == null ? undefined : stateOf(appearance.reportStatus as AppearanceStatus),
       } satisfies LineupRow,
     }
   })
@@ -109,17 +112,21 @@ export interface RowActions {
 
 const nothing: RowActions = { check: false, applyAs: false, played: false, cancel: false, minutes: false }
 
-export function rowActions(state: LineupState, started: boolean, editable: boolean): RowActions {
+// `fromReport`, cómo lo trajo el acta cargada: **lo del acta no se quita, se completa** (enmienda a D-134, R7.16).
+// Sin «Anular» el que el acta trajo convocado, ni el «Jugado» que trajo el acta; el suplente del acta pasado a
+// «Jugado», sí, que vuelve a como lo trajo.
+export function rowActions(state: LineupState, started: boolean, editable: boolean, fromReport?: LineupState): RowActions {
   if (!editable) return nothing
+  const cancel = fromReport === undefined || (state === 'jugado' && fromReport === 'convocado')
   switch (state) {
     case 'none':
       return { ...nothing, check: true, applyAs: true }
     case 'convocado':
-      return started ? { ...nothing, check: true, played: true, cancel: true } : { ...nothing, cancel: true }
+      return started ? { ...nothing, check: true, played: true, cancel } : { ...nothing, cancel }
     case 'jugado':
-      return { ...nothing, cancel: true, minutes: true }
+      return { ...nothing, cancel, minutes: true }
     default:
-      return { ...nothing, cancel: true }
+      return { ...nothing, cancel }
   }
 }
 

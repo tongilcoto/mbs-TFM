@@ -144,6 +144,7 @@ const appearance = (playerId: string, fields: Record<string, unknown> = {}) => (
   status: 'jugado',
   shirtNumber: null,
   changedFromReport: false,
+  reportStatus: null,
   createdAt: 'x',
   updatedAt: 'x',
   ...fields,
@@ -520,6 +521,27 @@ describe('apuntar la convocatoria (R7.16)', () => {
       expect(screen.getByTestId('recuadro-acta')).toHaveTextContent('Es la convocatoria del acta de la Federación. Se puede corregir')
       expect(within(rowOf('Luis Pérez')).getByText('Cambiado por el club')).toBeInTheDocument()
       expect(within(rowOf('Ana Ruiz')).getByText('Cambiado por el club')).toBeInTheDocument()
+    })
+
+    test('lo que trajo el acta no se quita: sin «Anular» en su «Jugado» ni en su suplente, que sí sube a «Jugado»', async () => {
+      fakeServer({
+        match: { reportLoadedAt: '2020-11-22T22:30:00Z' },
+        appearances: [
+          appearance('p1', { reportStatus: 'jugado' }),
+          appearance('p2', { status: 'convocado_sin_minutos', reportStatus: 'convocado_sin_minutos' }),
+        ],
+      })
+      await openReport()
+      await title()
+
+      expect(screen.queryByRole('button', { name: 'Anular, Luis Pérez' })).not.toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Minutos de Luis Pérez' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Anular, Ana Ruiz' })).not.toBeInTheDocument()
+
+      await fireEvent.click(button('Ha jugado, Ana Ruiz'))
+      await waitFor(() => expect(stateIn('Ana Ruiz')).toBe('Jugado'))
+      // Pasado a «Jugado» por el club, vuelve a como lo trajo el acta.
+      expect(button('Anular, Ana Ruiz')).toBeInTheDocument()
     })
 
     test('sin el acta cargada, ni recuadro ni marca', async () => {

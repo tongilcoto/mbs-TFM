@@ -94,6 +94,18 @@ describe('qué se puede hacer con cada fila (decisiones 5a y 5b)', () => {
     expect(what(rowActions('none', true, true))).toEqual(['check', 'applyAs'])
   })
 
+  test('lo que trajo el acta no se quita (enmienda a D-134): sin «Anular»; el suplente del acta sube y vuelve', () => {
+    expect(what(rowActions('jugado', true, true, 'jugado'))).toEqual(['minutes'])
+    expect(what(rowActions('convocado', true, true, 'convocado'))).toEqual(['check', 'played'])
+    expect(what(rowActions('jugado', true, true, 'convocado'))).toEqual(['cancel', 'minutes'])
+  })
+
+  test('cada fila sabe cómo la trajo el acta', () => {
+    const shown = rows([appearance('p1', { reportStatus: 'convocado_sin_minutos' }), appearance('p3', { reportStatus: null })])
+    expect(shown.find((row) => row.playerId === 'p1')?.fromReport).toBe('convocado')
+    expect(shown.find((row) => row.playerId === 'p3')?.fromReport).toBeUndefined()
+  })
+
   test('en una temporada archivada, nada (5f)', () => {
     expect(what(rowActions('convocado', true, false))).toEqual([])
     expect(what(rowActions('none', false, false))).toEqual([])
