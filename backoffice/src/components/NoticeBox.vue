@@ -1,13 +1,20 @@
 <!-- Un aviso dentro de una pantalla que no es un error (plan R3, §3.3): `info`, algo que conviene saber («se creará
      la temporada»); `warning`, algo que hay que mirar antes de seguir («no cuadra con el equipo»). Nunca solo el
-     color: la marca de la izquierda cambia con él (LLD-B §9.4). El contenido lo pone quien lo usa. -->
+     color: la marca de la izquierda cambia con él (LLD-B §9.4). El contenido lo pone quien lo usa. `mark`, otra marca
+     en vez de la «i» o el «!»: el icono de cada situación del acta (plan R7, §3). -->
 <script setup lang="ts">
-defineProps<{ kind: 'info' | 'warning' }>()
+defineProps<{ kind: 'info' | 'warning'; mark?: string }>()
 </script>
 
 <template>
   <div :class="['notice-box', kind]">
     <span
+      v-if="mark"
+      aria-hidden="true"
+      class="icon"
+    >{{ mark }}</span>
+    <span
+      v-else
       aria-hidden="true"
       class="mark"
     >{{ kind === 'info' ? 'i' : '!' }}</span>
@@ -44,6 +51,11 @@ defineProps<{ kind: 'info' | 'warning' }>()
   font-weight: 800;
   font-size: 0.875rem;
   color: var(--p-content-background);
+}
+.icon {
+  flex: none;
+  font-size: 1.125rem;
+  line-height: 1.375rem;
 }
 .info .mark {
   background: var(--p-estado-en-marcha);

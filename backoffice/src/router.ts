@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import CompetitionScreen from './screens/competition/CompetitionScreen.vue'
 import HomeScreen from './screens/home/HomeScreen.vue'
+import MatchScreen from './screens/match/MatchScreen.vue'
 import NewTeamScreen from './screens/new-team/NewTeamScreen.vue'
 import NotFoundScreen from './screens/not-found/NotFoundScreen.vue'
 import PlayerScreen from './screens/player/PlayerScreen.vue'
@@ -37,6 +38,8 @@ export const router = createRouter({
     { path: '/temporadas/:temporada/competiciones/:id', component: CompetitionScreen, meta: { title: 'Jornada y clasificación' } },
     // La ficha de un jugador en una temporada (plan R6, decisión 6).
     { path: '/temporadas/:temporada/jugadores/:id', component: PlayerScreen, meta: { title: 'Jugador' } },
+    // El acta de un partido, con la temporada delante (plan R7, decisión 4).
+    { path: '/temporadas/:temporada/partidos/:id', component: MatchScreen, meta: { title: 'Acta del partido' } },
     // Cualquier otro camino (LLD-B §6.7).
     { path: '/:anything(.*)*', component: NotFoundScreen, meta: { title: 'Esta página no existe' } },
   ],

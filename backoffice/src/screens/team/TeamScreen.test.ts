@@ -521,6 +521,22 @@ describe('la pestaña Resultados (§3.3)', () => {
     )
   })
 
+  // El marcador, o lo que ocupa su sitio, lleva al acta (plan R7, §3, P1).
+  test('el resultado lleva al acta del partido; en uno por jugar, «por fijar»', async () => {
+    fakeServer()
+    await openTeam()
+    await matchesTable()
+
+    expect(screen.getByRole('link', { name: '2 - 1, ver el acta de la jornada 5' })).toHaveAttribute(
+      'href',
+      '/temporadas/2026-27/partidos/liga-p5',
+    )
+    expect(screen.getByRole('link', { name: 'por fijar, ver el acta de la jornada 6' })).toHaveAttribute(
+      'href',
+      '/temporadas/2026-27/partidos/liga-p6',
+    )
+  })
+
   test('mientras llegan, «Cargando partidos…»; la cabecera ya está', async () => {
     fakeServer()
     const real = globalThis.fetch
