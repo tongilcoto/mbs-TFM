@@ -18,8 +18,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: las doce decisiones de la §4, revisadas con el desarrollador (2026-11-23); faltan los
-> escenarios (`R7.3`) y los pasos del servidor.**
+> **Estado del documento: las decisiones, los escenarios y el servidor (fases A y B), hechos (2026-11-26); los pasos
+> de la web y del cierre (fases C y D), apuntados en la §7.**
 > El servidor empieza en `feature/r7-acta-backend-1`.
 
 ---
@@ -532,9 +532,31 @@ lo cubren las pruebas de piezas y del servidor, y sus escenarios llegan con la r
 | **6 · El partido entre dos equipos del club** (2 de 95) | — | **Los dos lados, como del club**: cada convocatoria y tarjeta con su equipo (`D-128`); **el gol en propia puerta, a nombre del que lo mete**, del equipo que encaja, sin contarle como goleador (`D-52`); y si falta, la sincronización de los dos |
 | **7 · Que el acta sea de ese partido** | — | **Sus dos códigos de equipo, los de nuestro local y visitante**; si no, no se carga, cuenta como fallida y se reintenta, como el calendario con el nombre de la competición |
 
-### C · La web (otra rama)
+### C · La web (`feature/r7-acta-backoffice-1`)
+
+*(Apuntados el 2026-11-26, al abrir la fase C.)* Cada paso se ve en el navegador antes del siguiente; sus escenarios
+siguen sin definir hasta `R7.20`.
+
+| Paso | Qué |
+|---|---|
+| `R7.14` | **La pantalla del acta, de solo lectura**: los tipos de datos sacados otra vez del catálogo (cambió en `R7.4` y en `R7.12`); el camino `/temporadas/:temporada/partidos/:id` (decisión 4); «← Resultados de [equipo]», el título y el enlace a la jornada; el marcador, el aviso de cada situación y las tres secciones, sin poder apuntar; «No se ha encontrado el partido» (§3). **En Resultados, el marcador como enlace al acta** (§3, P1). Los mensajes de los códigos de error nuevos, en su commit aparte, como en la `R6` |
+| `R7.15` | **El navegador entre partidos** (5g): «‹ Anterior», el selector y «Siguiente ›», que se saltan la jornada de descanso. **La misma etiqueta en el selector de la competición** (jornada · fecha · 🏠 o ✈️ · rival, §3) |
+| `R7.16` | **La convocatoria** (5a a 5c, 5h): la plantilla entera con su estado, las casillas y los botones en bloque, los iconos de cada fila, «Apuntar como» y los minutos; con el acta cargada, el recuadro ámbar y «Cambiado por el club»; «+ De otro equipo del club» con su buscador; y la ficha de cada jugador en el móvil |
+| `R7.17` | **Los goles** (5d): la tabla y el formulario (propia puerta, tipo, asistencia, zona, los dos lados, parte del cuerpo y comentarios); con el acta cargada, lo de la federación fijo y el club completa lo demás |
+| `R7.18` | **Las tarjetas** (5e): la tabla y el formulario, con la segunda amarilla y sus dos cartulinas; con el acta cargada, solo el comentario |
+| `R7.19` | **Los refuerzos al final de la Plantilla** (decisión 3; sin refuerzos, la sección no sale) y **el tono de archivo** (5f, `DW-26`) en el acta, la ficha del equipo y la del jugador, probado con pruebas de piezas |
+
+**Lo que no lleva botón**: cargar el acta a mano (comprobado el 2026-11-26, al abrir la fase C). Además de la ingesta
+programada, la carga entra con el ↻ de cada competición (`POST /ingestion-runs`, sin antirrebote) y con el enganche
+de un equipo (`D-67`): las dos lanzan la pasada entera, actas incluidas, así que un equipo enganchado a mitad de
+temporada trae a la vez su calendario y las actas cerradas, y con la primera, su plantilla (decisión 10a).
 
 ### D · Los escenarios en verde y el cierre
+
+| Paso | Qué |
+|---|---|
+| `R7.20` | Los 154 escenarios de la rebanada en verde, con axe en los dos modos, un commit por fichero (`acta`, `acta-convocatoria`, `acta-goles`, `acta-tarjetas`, `acta-federacion`, y lo añadido a `resultados`, `jornada` y `plantilla`) |
+| `R7.21` | **El cierre**: el mapa de pantallas a verde, `AGENTS.md`, el estado de este plan y la descripción del PR |
 
 ---
 
