@@ -1,8 +1,8 @@
 <!-- El acta de un partido (plan R7, §3 y decisiones 4, 5, 8 y 11): `/temporadas/:temporada/partidos/:id`. Arriba, el
      enlace de vuelta a Resultados del equipo, la competición y el enlace a su jornada; el marcador, que es de la
      Federación y no se toca; el aviso de en qué situación está el acta; y la convocatoria, los goles y las tarjetas,
-     que apunta el club. Antes de la hora de comienzo, solo la convocatoria. De momento, todo de solo lectura (R7.14):
-     apuntar llega con R7.16 a R7.18.
+     que apunta el club. Antes de la hora de comienzo, solo la convocatoria. La convocatoria se apunta aquí (R7.16); los
+     goles y las tarjetas, de momento, de solo lectura (llegan con R7.17 y R7.18).
      Si la temporada del camino no es la del partido, si es entre dos rivales o es la jornada de descanso, «No se ha
      encontrado el partido». -->
 <script setup lang="ts">
@@ -17,7 +17,7 @@ import type { components } from '../../api/schema'
 import LoadError from '../../components/LoadError.vue'
 import NoticeBox from '../../components/NoticeBox.vue'
 import ScrollBox from '../../components/ScrollBox.vue'
-import { competitionLabel, teamName } from '../../theme/names'
+import { competitionLabel, teamName, teamNames } from '../../theme/names'
 import { type Season, toAddress } from '../home/seasons'
 import { isTeamCode } from '../sync-team/link'
 import { competitionPath, matchPath, tabPath } from '../team/header'
@@ -27,7 +27,6 @@ import {
   goalRows,
   hasReport,
   hasStarted,
-  lineupRows,
   matchOptions,
   missingPlayers,
   neighbours,
@@ -37,6 +36,8 @@ import {
   situationOf,
   whenAndWhere,
 } from './report'
+import LineupSection from './LineupSection.vue'
+import { lineupRows } from './lineup'
 
 type Match = components['schemas']['MatchDetailResponse']
 type ListedMatch = components['schemas']['MatchResponse']
@@ -67,6 +68,8 @@ type State =
       players: Map<string, Player>
       // Los partidos del equipo en la temporada, para el navegador; sin ellos, no sale.
       teamMatches: ListedMatch[]
+      // Los equipos del club en la temporada: el nombre del equipo de cada refuerzo, y el buscador de refuerzos.
+      clubTeams: Team[]
       now: Date
     }
 
@@ -87,8 +90,20 @@ const notice = computed(() => {
 const scoreboard = computed(() => ready.value && scoreboardOf(ready.value.match))
 const lineup = computed(() => {
   const shown = ready.value
-  return shown ? lineupRows(shown.roster, shown.appearances, shown.team.id, shown.players, started.value) : []
+  return shown
+    ? lineupRows({
+        roster: shown.roster,
+        appearances: shown.appearances,
+        removedFromReport: shown.match.removedFromReport,
+        teamId: shown.team.id,
+        players: shown.players,
+        teamNames: teamNames(shown.clubTeams),
+        started: started.value,
+      })
+    : []
 })
+// En una temporada archivada, nada se cambia (5f). La pasada sí: el club la puede completar (decisión 8).
+const editable = computed(() => ready.value !== undefined && ready.value.season.archivedAt == null)
 const goals = computed(() => (ready.value ? goalRows(ready.value.goals, ready.value.match, ready.value.players) : []))
 const cards = computed(() => (ready.value ? cardRows(ready.value.cards, ready.value.players) : []))
 const resultsLink = computed(() => (ready.value ? tabPath('resultados', ready.value.season.label, ready.value.team.id) : '/'))
@@ -111,18 +126,18 @@ function goTo(matchId: string | undefined) {
   router.push(matchPath(ready.value.season.label, matchId))
 }
 
-function failed(error: ShownError, notFound = false) {
-  state.value = { kind: 'error', error, notFound }
-}
-
 // El partido y las temporadas a la vez; con ellos, la competición (que dice si la temporada es la suya), el equipo,
 // su plantilla y lo apuntado en el acta; y al final, los jugadores que el acta nombra y no están en la plantilla.
-async function load() {
+// `quiet`, tras guardar: lo que se ve se queda mientras llega lo nuevo, y si falla, se deja como estaba.
+async function load(quiet = false) {
   pending?.abort()
   const leaving = new AbortController()
   pending = leaving
   const signal = leaving.signal
-  state.value = { kind: 'loading' }
+  if (!quiet) state.value = { kind: 'loading' }
+  const failed = (error: ShownError, notFound = false) => {
+    if (!quiet) state.value = { kind: 'error', error, notFound }
+  }
   const id = String(route.params.id)
   if (!isTeamCode(id)) return failed(matchNotFound, true)
   try {
@@ -137,7 +152,7 @@ async function load() {
     const season = seasons.data.find((s) => toAddress(s.label) === route.params.temporada)
     if (!season || !own || !hasReport(match)) return failed(matchNotFound, true)
 
-    const [competitions, team, roster, appearances, goals, cards, teamMatches] = await Promise.all([
+    const [competitions, team, roster, appearances, goals, cards, teamMatches, clubTeams] = await Promise.all([
       asResult(api.GET('/competitions', { params: { query: { seasonId: season.id } }, signal })),
       asResult(api.GET('/teams/{teamId}', { params: { path: { teamId: own.teamId } }, signal })),
       asResult(api.GET('/players', { params: { query: { teamId: own.teamId, seasonId: season.id } }, signal })),
@@ -145,6 +160,8 @@ async function load() {
       asResult(api.GET('/goals', { params: { query: { matchId: id, perPage: 100 } }, signal })),
       asResult(api.GET('/cards', { params: { query: { matchId: id } }, signal })),
       fetchAllMatches({ teamId: own.teamId, seasonId: season.id }, signal),
+      // Los equipos inscritos esa temporada, los mismos que la portada (`GET /teams` aún no lo sirve el servidor).
+      asResult(api.GET('/seasons/{seasonId}/registrations', { params: { path: { seasonId: season.id } }, signal })),
     ])
     if (!competitions.ok) return failed(competitions.error)
     // La temporada del camino tiene que ser la del partido (decisión 4): su competición está entre las de esa.
@@ -174,6 +191,8 @@ async function load() {
       players,
       // Si fallan, el acta se ve igual, sin el navegador.
       teamMatches: teamMatches.ok ? teamMatches.data : [],
+      // Si fallan, los refuerzos salen como «Otro equipo» y el buscador no tiene en qué buscar.
+      clubTeams: clubTeams.ok ? clubTeams.data.map((registration) => registration.team) : [],
       now: new Date(),
     }
   } catch (error) {
@@ -303,71 +322,18 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       </p>
     </NoticeBox>
 
-    <section aria-labelledby="lineup-title">
-      <h2 id="lineup-title">
-        Convocatoria
-      </h2>
-      <ScrollBox
-        v-if="lineup.length > 0"
-        label="Convocatoria"
-      >
-        <table class="report-table">
-          <caption class="visually-hidden">
-            Convocatoria del {{ teamTitle }}
-          </caption>
-          <thead>
-            <tr>
-              <th
-                scope="col"
-                class="number"
-              >
-                Dorsal
-              </th>
-              <th scope="col">
-                Jugador
-              </th>
-              <th scope="col">
-                Estado
-              </th>
-              <th
-                scope="col"
-                class="number"
-              >
-                Minutos
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="row in lineup"
-              :key="row.playerId"
-              :class="{ absent: row.status === 'No convocado' }"
-            >
-              <td class="number">
-                {{ row.shirtNumber }}
-              </td>
-              <td>
-                {{ row.name }}
-                <span
-                  v-if="row.reinforcement"
-                  class="tag"
-                >De otro equipo</span>
-              </td>
-              <td>{{ row.status }}</td>
-              <td class="number">
-                {{ row.minutes ?? '' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </ScrollBox>
-      <p
-        v-else
-        class="empty"
-      >
-        El {{ teamTitle }} no tiene jugadores en la plantilla de esta temporada.
-      </p>
-    </section>
+    <LineupSection
+      :rows="lineup"
+      :match-id="state.match.id"
+      :team-id="state.team.id"
+      :team-title="teamTitle"
+      :season-id="state.season.id"
+      :teams="state.clubTeams"
+      :started="started"
+      :report-loaded="state.match.reportLoadedAt != null"
+      :editable="editable"
+      @changed="load(true)"
+    />
 
     <template v-if="started">
       <section aria-labelledby="goals-title">

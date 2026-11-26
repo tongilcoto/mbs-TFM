@@ -53,7 +53,9 @@ const notPlayed = { matchDate: '2099-11-22', status: 'programado', home: side(TE
 
 const competition = { id: COMPETITION, seasonId: 'id-2026', divisionLabel: 'PRIMERA CADETE', groupLabel: 'Grupo 4', displayName: 'x', createdAt: 'x', updatedAt: 'x' }
 const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', modality: 'futbol_11', isOwn: true, clubName: 'Celtic', displayName: 'Celtic Cadete A', createdAt: 'x', updatedAt: 'x' }
-const player = (id: string, fullName: string, shirtNumber: number | null) => ({ id, profileId: id, teamId: TEAM, seasonId: 'id-2026', fullName, shirtNumber, createdAt: 'x', updatedAt: 'x' })
+const TEAM_B = '66666666-6666-4666-8666-666666666666'
+const teamB = { ...team, id: TEAM_B, letter: 'B', displayName: 'Celtic Cadete B' }
+const player = (id: string, fullName: string, shirtNumber: number | null, teamId = TEAM) => ({ id, profileId: id, teamId, seasonId: 'id-2026', fullName, shirtNumber, createdAt: 'x', updatedAt: 'x' })
 const problem = (status: number, code: string) => Response.json({ type: 'about:blank', title: 'x', status, code }, { status })
 
 interface Fake {
@@ -65,19 +67,46 @@ interface Fake {
   calendar?: unknown[]
 }
 
+// Lo que la pantalla ha escrito, en orden, y la convocatoria guardada, que cambia con lo escrito.
+let writes: { method: string; path: string; body?: Record<string, unknown> }[] = []
+let stored: Record<string, unknown>[] = []
+
 function fakeServer(fake: Fake = {}) {
   const asked: string[] = []
+  writes = []
+  stored = (fake.appearances ?? []) as Record<string, unknown>[]
   vi.stubGlobal('fetch', async (request: Request) => {
     const url = new URL(request.url)
     const path = url.pathname.replace('/api/v1', '')
+    if (request.method !== 'GET') {
+      const body = request.method === 'DELETE' ? undefined : ((await request.json()) as Record<string, unknown>)
+      writes.push({ method: request.method, path, body })
+      const id = path.split('/')[2]
+      if (request.method === 'POST') {
+        const created = appearance(String(body!.playerId), { ...body, id: `a-${String(body!.playerId)}` })
+        stored = [...stored, created]
+        return Response.json(created, { status: 201 })
+      }
+      if (request.method === 'DELETE') {
+        stored = stored.filter((row) => row.id !== id)
+        return new Response(null, { status: 204 })
+      }
+      const minutes = body!.status === 'convocado_sin_minutos' ? { minutes: null } : {}
+      stored = stored.map((row) => (row.id === id ? { ...row, ...body, ...minutes } : row))
+      return Response.json(stored.find((row) => row.id === id))
+    }
     asked.push(`${path}${url.search}`)
     if (path === `/matches/${MATCH}`) return fake.match instanceof Response ? fake.match : Response.json(match(fake.match))
     if (path === '/seasons') return Response.json([season('2026/27'), season('2025/26')])
     if (path === '/competitions') return Response.json(url.searchParams.get('seasonId') === 'id-2026' ? [competition] : [])
     if (path === `/teams/${TEAM}`) return Response.json(team)
+    if (path === '/seasons/id-2026/registrations')
+      return Response.json([team, teamB].map((registered) => ({ team: registered, seasonId: 'id-2026', competitions: [] })))
+    if (path === '/players' && url.searchParams.get('teamId') === TEAM_B)
+      return Response.json([player('x', 'JUAN DEL OTRO', null, TEAM_B), player('b2', 'LUISA OTERO', 4, TEAM_B)])
     if (path === '/players') return Response.json([player('p1', 'LUIS PÉREZ', 9), player('p2', 'ANA RUIZ', 1)])
-    if (path === '/players/x') return Response.json(player('x', 'JUAN DEL OTRO', null))
-    if (path === '/appearances') return Response.json(fake.appearances ?? [])
+    if (path === '/players/x') return Response.json(player('x', 'JUAN DEL OTRO', null, TEAM_B))
+    if (path === '/appearances') return Response.json(stored)
     if (path === '/goals') return Response.json({ data: fake.goals ?? [], total: (fake.goals ?? []).length, page: 1, perPage: 100 })
     if (path === '/cards') return Response.json(fake.cards ?? [])
     if (path === '/matches') {
@@ -192,21 +221,20 @@ describe('la situación del acta', () => {
   })
 })
 
-describe('lo apuntado, de solo lectura', () => {
-  test('la convocatoria: la plantilla entera por dorsal, con los refuerzos', async () => {
+describe('lo apuntado', () => {
+  test('la convocatoria: la plantilla entera por dorsal, con los refuerzos y el nombre de su equipo', async () => {
     fakeServer({ appearances: [appearance('p1', { minutes: 70 }), appearance('x', { status: 'convocado_sin_minutos' })] })
     await openReport()
     await title()
 
-    const table = within(screen.getByRole('table', { name: 'Convocatoria del Cadete A' }))
-    const rows = table
+    const names = within(screen.getByRole('table', { name: 'Convocatoria del Cadete A' }))
       .getAllByRole('row')
       .slice(1)
-      .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim()))
-    expect(rows).toEqual([
-      ['1', 'Ana Ruiz', 'No convocado', ''],
-      ['9', 'Luis Pérez', 'Jugado', '70'],
-      ['—', 'Juan del Otro De otro equipo', 'Convocado sin minutos', ''],
+      .map((row) => [row.querySelector('.name')?.textContent?.replace(/\s+/g, ' ').trim(), row.querySelector('.state')?.textContent])
+    expect(names).toEqual([
+      ['Ana Ruiz', 'No convocado'],
+      ['Luis Pérez', 'Jugado'],
+      ['Juan del Otro, Cadete B', 'Convocado sin minutos'],
     ])
   })
 
@@ -331,5 +359,197 @@ describe('el navegador entre partidos (decisión 5g)', () => {
 
     expect(screen.queryByRole('combobox', { name: 'Partido' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Marcador' })).toBeInTheDocument()
+  })
+})
+
+describe('apuntar la convocatoria (R7.16)', () => {
+  const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+  const stateIn = (name: string) => rowOf(name).querySelector('.state')?.textContent
+  const button = (name: string | RegExp) => screen.getByRole('button', { name })
+
+  describe('antes de la hora de comienzo', () => {
+    test('la cabecera cuenta los de cada estado', async () => {
+      fakeServer({ match: notPlayed, appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+      await openReport()
+      await title()
+      expect(screen.getByTestId('cuenta-convocatoria')).toHaveTextContent('1 convocado · 0 de baja o sancionados · 1 sin convocar')
+    })
+
+    test('sin nadie marcado, «Apuntar» bloqueado; marcar a dos y «Apuntar» los deja «Convocado»', async () => {
+      fakeServer({ match: notPlayed })
+      await openReport()
+      await title()
+      expect(button('Apuntar (0)')).toBeDisabled()
+
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a Luis Pérez' }))
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a Ana Ruiz' }))
+      await fireEvent.click(button('Apuntar (2)'))
+
+      await waitFor(() => expect(stateIn('Luis Pérez')).toBe('Convocado'))
+      expect(stateIn('Ana Ruiz')).toBe('Convocado')
+      expect(writes.map((write) => [write.method, write.body?.playerId, write.body?.status, write.body?.teamId])).toEqual([
+        ['POST', 'p2', 'convocado_sin_minutos', TEAM],
+        ['POST', 'p1', 'convocado_sin_minutos', TEAM],
+      ])
+    })
+
+    test('elegir «Baja médica» marca la casilla y apunta con ese estado; pulsarlo otra vez lo quita', async () => {
+      fakeServer({ match: notPlayed })
+      await openReport()
+      await title()
+      const sick = within(rowOf('Luis Pérez')).getByRole('button', { name: 'Baja médica' })
+
+      await fireEvent.click(sick)
+      expect(sick).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('checkbox', { name: 'Marcar a Luis Pérez' })).toBeChecked()
+      await fireEvent.click(sick)
+      expect(sick).toHaveAttribute('aria-pressed', 'false')
+
+      await fireEvent.click(within(rowOf('Luis Pérez')).getByRole('button', { name: 'Sancionado' }))
+      await fireEvent.click(button('Apuntar (1)'))
+      await waitFor(() => expect(stateIn('Luis Pérez')).toBe('Sancionado'))
+      expect(writes[0]?.body?.status).toBe('sancionado')
+    })
+
+    test('un convocado solo tiene «Anular», que lo deja sin convocar', async () => {
+      fakeServer({ match: notPlayed, appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+      await openReport()
+      await title()
+      expect(screen.queryByRole('checkbox', { name: 'Marcar a Luis Pérez' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ha jugado, Luis Pérez' })).not.toBeInTheDocument()
+
+      await fireEvent.click(button('Anular, Luis Pérez'))
+      await waitFor(() => expect(stateIn('Luis Pérez')).toBe('No convocado'))
+      expect(writes).toEqual([{ method: 'DELETE', path: '/appearances/a-p1', body: undefined }])
+    })
+
+    test('sin «Ha jugado» en bloque ni caja de minutos', async () => {
+      fakeServer({ match: notPlayed })
+      await openReport()
+      await title()
+      expect(screen.queryByRole('button', { name: /^Ha jugado/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('desde la hora de comienzo', () => {
+    test('«Ha jugado» y «Apuntar» cuentan cada uno a los marcados que les tocan', async () => {
+      fakeServer({ appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+      await openReport()
+      await title()
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a Luis Pérez' }))
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a Ana Ruiz' }))
+      expect(button('Ha jugado (1)')).toBeEnabled()
+      expect(button('Apuntar (1)')).toBeEnabled()
+
+      await fireEvent.click(button('Ha jugado (1)'))
+      await waitFor(() => expect(stateIn('Luis Pérez')).toBe('Jugado'))
+      expect(writes).toEqual([{ method: 'PATCH', path: '/appearances/a-p1', body: { status: 'jugado' } }])
+    })
+
+    test('el icono «Ha jugado» de una fila; y «Anular» a un «Jugado» lo vuelve a «Convocado sin minutos»', async () => {
+      fakeServer({ appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+      await openReport()
+      await title()
+
+      await fireEvent.click(button('Ha jugado, Luis Pérez'))
+      await waitFor(() => expect(stateIn('Luis Pérez')).toBe('Jugado'))
+      await fireEvent.click(button('Anular, Luis Pérez'))
+      await waitFor(() => expect(stateIn('Luis Pérez')).toBe('Convocado sin minutos'))
+      expect(writes.map((write) => write.body)).toEqual([{ status: 'jugado' }, { status: 'convocado_sin_minutos' }])
+    })
+
+    test('solo los «Jugado» tienen caja de minutos; lo escrito se guarda al salir de ella', async () => {
+      fakeServer({ appearances: [appearance('p1')] })
+      await openReport()
+      await title()
+      expect(screen.queryByRole('textbox', { name: 'Minutos de Ana Ruiz' })).not.toBeInTheDocument()
+
+      const box = screen.getByRole('textbox', { name: 'Minutos de Luis Pérez' })
+      await fireEvent.update(box, '70')
+      await fireEvent.change(box)
+      await waitFor(() => expect(writes).toEqual([{ method: 'PATCH', path: '/appearances/a-p1', body: { minutes: 70 } }]))
+    })
+
+    test('unos minutos de más de 120 no se guardan, y la caja dice por qué', async () => {
+      fakeServer({ appearances: [appearance('p1')] })
+      await openReport()
+      await title()
+
+      const box = screen.getByRole('textbox', { name: 'Minutos de Luis Pérez' })
+      await fireEvent.update(box, '121')
+      await fireEvent.change(box)
+      expect(box).toHaveAttribute('aria-invalid', 'true')
+      expect(box).toHaveAccessibleDescription('Los minutos van de 1 a 120')
+      expect(writes).toEqual([])
+    })
+
+    test('vaciar la caja deja al jugador «Jugado» sin minutos, en dos pasos (decisión 1 de R7.16)', async () => {
+      fakeServer({ appearances: [appearance('p1', { minutes: 70 })] })
+      await openReport()
+      await title()
+
+      const box = screen.getByRole('textbox', { name: 'Minutos de Luis Pérez' })
+      await fireEvent.update(box, '')
+      await fireEvent.change(box)
+      await waitFor(() => expect(writes).toHaveLength(2))
+      expect(writes.map((write) => write.body)).toEqual([{ status: 'convocado_sin_minutos' }, { status: 'jugado' }])
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Minutos de Luis Pérez' })).toHaveValue(''))
+      expect(stateIn('Luis Pérez')).toBe('Jugado')
+    })
+
+    test('si el servidor no guarda, lo dice encima de la tabla', async () => {
+      fakeServer({ appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+      await openReport()
+      await title()
+      vi.stubGlobal('fetch', async () => problem(422, 'STATUS_CHANGE_NOT_ALLOWED'))
+
+      await fireEvent.click(button('Ha jugado, Luis Pérez'))
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar: Ese cambio no se puede hacer')
+    })
+  })
+
+  describe('con el acta cargada (5c)', () => {
+    test('el recuadro que dice que es la del acta y se puede corregir, y la marca en lo cambiado', async () => {
+      fakeServer({
+        match: { reportLoadedAt: '2020-11-22T22:30:00Z', removedFromReport: [{ playerId: 'p2', teamId: TEAM, status: 'jugado' }] },
+        appearances: [appearance('p1', { changedFromReport: true })],
+      })
+      await openReport()
+      await title()
+
+      expect(screen.getByTestId('recuadro-acta')).toHaveTextContent('Es la convocatoria del acta de la Federación. Se puede corregir')
+      expect(within(rowOf('Luis Pérez')).getByText('Cambiado por el club')).toBeInTheDocument()
+      expect(within(rowOf('Ana Ruiz')).getByText('Cambiado por el club')).toBeInTheDocument()
+    })
+
+    test('sin el acta cargada, ni recuadro ni marca', async () => {
+      fakeServer({ appearances: [appearance('p1')] })
+      await openReport()
+      await title()
+      expect(screen.queryByTestId('recuadro-acta')).not.toBeInTheDocument()
+      expect(screen.queryByText('Cambiado por el club')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('«+ De otro equipo del club» (decisión 3)', () => {
+    test('busca solo en las plantillas de otros equipos del club, y «Apuntar» lo deja convocado con el equipo del partido', async () => {
+      fakeServer({ match: notPlayed })
+      await openReport()
+      await title()
+
+      await fireEvent.click(button('+ De otro equipo del club'))
+      const search = await screen.findByRole('textbox', { name: 'Nombre del jugador' })
+      await fireEvent.update(search, 'lu')
+      // «Luis Pérez» es de este equipo: no sale. «Luisa Otero», del Cadete B, sí.
+      const found = await screen.findAllByRole('radio')
+      expect(found).toHaveLength(1)
+      expect(found[0]!.closest('label')).toHaveTextContent('Luisa Otero')
+      expect(found[0]!.closest('label')).toHaveTextContent('Cadete B')
+
+      await fireEvent.click(found[0]!)
+      await fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }))
+      await waitFor(() => expect(writes).toHaveLength(1))
+      expect(writes[0]).toMatchObject({ method: 'POST', body: { playerId: 'b2', teamId: TEAM, status: 'convocado_sin_minutos' } })
+    })
   })
 })

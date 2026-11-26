@@ -10,11 +10,9 @@ type Match = components['schemas']['MatchResponse']
 type MatchTeam = components['schemas']['MatchTeam']
 type Player = components['schemas']['PlayerResponse']
 type Appearance = components['schemas']['AppearanceResponse']
-type AppearanceStatus = components['schemas']['AppearanceStatus']
 type Goal = components['schemas']['GoalResponse']
 type Card = components['schemas']['CardResponse']
 
-const statusNames = namesOf('AppearanceStatus')
 const playTypeNames = namesOf('GoalPlayType')
 
 // ── Si el partido tiene acta, y de qué equipo del club ──
@@ -118,66 +116,6 @@ export function scoreboardOf(match: Match): { score?: string; status: string } {
 export function whenAndWhere(match: Match): string {
   const time = match.kickoffTime ? formatKickoff(match.kickoffTime) : 'hora por fijar'
   return [formatMatchDay(match.matchDate), time, ...(match.venue ? [match.venue] : [])].join(' · ')
-}
-
-// ── La convocatoria (decisión 5a) ──
-
-export interface LineupRow {
-  playerId: string
-  name: string
-  // El del acta o, sin acta, el de la plantilla (decisión 2); sin ninguno, una raya.
-  shirtNumber: string
-  // Sin fila, «No convocado» (D-134).
-  status: string
-  minutes?: number
-  // Un jugador de otro equipo del club (decisión 3).
-  reinforcement: boolean
-}
-
-// «Convocado» antes de la hora de comienzo y «Convocado sin minutos» desde ella: el mismo estado guardado (D-132).
-export function statusName(status: AppearanceStatus | undefined, started: boolean): string {
-  if (status === undefined) return 'No convocado'
-  if (status === 'convocado_sin_minutos' && !started) return 'Convocado'
-  return statusNames[status]
-}
-
-// La plantilla entera y los refuerzos apuntados, por dorsal y, sin dorsal, por nombre (decisión 5a). Solo las filas
-// del equipo de la página: en un partido entre dos equipos del club, el otro tiene las suyas.
-export function lineupRows(
-  roster: Player[],
-  appearances: Appearance[],
-  teamId: string,
-  players: Map<string, Player>,
-  started: boolean,
-): LineupRow[] {
-  const own = appearances.filter((appearance) => appearance.teamId === teamId)
-  const byPlayer = new Map(own.map((appearance) => [appearance.playerId, appearance]))
-  const inRoster = new Set(roster.map((player) => player.id))
-  const reinforcements = own.filter((appearance) => !inRoster.has(appearance.playerId))
-  const entries: { playerId: string; player?: Player; appearance?: Appearance; reinforcement: boolean }[] = [
-    ...roster.map((player) => ({ playerId: player.id, player, appearance: byPlayer.get(player.id), reinforcement: false })),
-    ...reinforcements.map((appearance) => ({
-      playerId: appearance.playerId,
-      player: players.get(appearance.playerId),
-      appearance,
-      reinforcement: true,
-    })),
-  ]
-  const numberOf = (entry: (typeof entries)[number]) => entry.appearance?.shirtNumber ?? entry.player?.shirtNumber ?? undefined
-  const nameOf = (entry: (typeof entries)[number]) => (entry.player ? shownName(entry.player.fullName) : '—')
-  return entries
-    .sort((a, b) => (numberOf(a) ?? 1000) - (numberOf(b) ?? 1000) || nameOf(a).localeCompare(nameOf(b), 'es'))
-    .map((entry) => {
-      const number = numberOf(entry)
-      return {
-        playerId: entry.playerId,
-        name: nameOf(entry),
-        shirtNumber: number == null ? '—' : String(number),
-        status: statusName(entry.appearance?.status, started),
-        minutes: entry.appearance?.minutes ?? undefined,
-        reinforcement: entry.reinforcement,
-      }
-    })
 }
 
 // ── Los goles y las tarjetas (decisiones 5d y 5e) ──

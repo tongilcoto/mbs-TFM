@@ -5,7 +5,6 @@ import {
   goalRows,
   hasReport,
   hasStarted,
-  lineupRows,
   madridNow,
   matchOptions,
   missingPlayers,
@@ -14,7 +13,6 @@ import {
   scoreboardOf,
   situationNotice,
   situationOf,
-  statusName,
   whenAndWhere,
 } from './report'
 
@@ -22,8 +20,8 @@ import {
 
 type Match = components['schemas']['MatchResponse']
 type Player = components['schemas']['PlayerResponse']
-type Appearance = components['schemas']['AppearanceResponse']
 type Goal = components['schemas']['GoalResponse']
+type Appearance = components['schemas']['AppearanceResponse']
 
 const OWN = 'own-team'
 const RIVAL = 'rival-team'
@@ -54,10 +52,6 @@ const season = { id: 's', label: '2026/27', startDate: '2026-07-01', endDate: '2
 
 function player(id: string, fullName: string, shirtNumber: number | null = null): Player {
   return { id, profileId: id, teamId: OWN, seasonId: 's', fullName, shirtNumber, createdAt: 'x', updatedAt: 'x' } as Player
-}
-
-function appearance(playerId: string, fields: Partial<Appearance> = {}): Appearance {
-  return { id: `a-${playerId}`, playerId, matchId: 'm', teamId: OWN, status: 'convocado_sin_minutos', shirtNumber: null, changedFromReport: false, createdAt: 'x', updatedAt: 'x', ...fields } as Appearance
 }
 
 function goal(fields: Partial<Goal> = {}): Goal {
@@ -143,42 +137,6 @@ describe('el marcador', () => {
   })
 })
 
-describe('la convocatoria (decisión 5a)', () => {
-  const roster = [player('p1', 'LUIS PÉREZ', 9), player('p2', 'ÁLVARO GIL'), player('p3', 'ANA RUIZ', 1), player('p4', 'BEA SOTO')]
-
-  test('la plantilla entera, por dorsal y sin dorsal por nombre, y sin fila, «No convocado»', () => {
-    const rows = lineupRows(roster, [appearance('p1', { status: 'jugado', minutes: 70 })], OWN, new Map(), true)
-    expect(rows.map((row) => [row.shirtNumber, row.name, row.status, row.minutes])).toEqual([
-      ['1', 'Ana Ruiz', 'No convocado', undefined],
-      ['9', 'Luis Pérez', 'Jugado', 70],
-      ['—', 'Álvaro Gil', 'No convocado', undefined],
-      ['—', 'Bea Soto', 'No convocado', undefined],
-    ])
-  })
-
-  test('el dorsal del acta, antes que el de la plantilla (decisión 2)', () => {
-    const rows = lineupRows(roster, [appearance('p1', { shirtNumber: 14 })], OWN, new Map(), true)
-    expect(rows.find((row) => row.playerId === 'p1')?.shirtNumber).toBe('14')
-  })
-
-  test('los refuerzos apuntados, con su nombre', () => {
-    const other = player('x', 'JUAN DEL OTRO', 5)
-    const rows = lineupRows(roster, [appearance('x')], OWN, new Map([['x', other]]), true)
-    expect(rows.find((row) => row.playerId === 'x')).toMatchObject({ name: 'Juan del Otro', reinforcement: true, shirtNumber: '5' })
-  })
-
-  test('las filas del otro equipo del club no son de esta página', () => {
-    const rows = lineupRows(roster, [appearance('p1', { teamId: 'otro' })], OWN, new Map(), true)
-    expect(rows.find((row) => row.playerId === 'p1')?.status).toBe('No convocado')
-  })
-
-  test('«Convocado» antes de la hora y «Convocado sin minutos» desde ella (D-132)', () => {
-    expect(statusName('convocado_sin_minutos', false)).toBe('Convocado')
-    expect(statusName('convocado_sin_minutos', true)).toBe('Convocado sin minutos')
-    expect(statusName('baja_medica', false)).toBe('Baja médica')
-  })
-})
-
 describe('los goles y las tarjetas', () => {
   const scorer = player('p1', 'LUIS PÉREZ')
   const players = new Map([['p1', scorer]])
@@ -208,7 +166,7 @@ describe('los goles y las tarjetas', () => {
   })
 
   test('los jugadores que se nombran y no están en la plantilla, una vez cada uno', () => {
-    const missing = missingPlayers(players, [appearance('x'), appearance('p1')], [goal({ scorerPlayerId: 'x', assistPlayerId: 'y' })], [])
+    const missing = missingPlayers(players, [{ playerId: 'x' }, { playerId: 'p1' }] as Appearance[], [goal({ scorerPlayerId: 'x', assistPlayerId: 'y' })], [])
     expect(missing).toEqual(['x', 'y'])
   })
 })
