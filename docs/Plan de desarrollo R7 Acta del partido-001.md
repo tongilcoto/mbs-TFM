@@ -561,7 +561,7 @@ lleva la marca. Descartado no marcar ese paso, que pedía tocar el servidor.
 | Qué | Opciones | Elegida |
 |---|---|---|
 | **1 · Vaciar la caja de minutos de un «Jugado»** (el servidor no los borra: en este `PATCH` un `null` es no mandar el campo, `R7.6`) | La web en dos pasos; que el servidor acepte el `null`; o no dejar vaciarla | **La web en dos pasos**: pasa al jugador a «Convocado sin minutos», que borra los minutos (P4), y lo devuelve a «Jugado». Sin tocar el servidor. Si el segundo paso falla, queda «Convocado sin minutos» y la pantalla lo dice |
-| **2 · El aviso «Guardado» empujaba la pantalla** (salió al probarla: tras guardar, el contenido bajaba 47 px y el clic siguiente cayó en la fila de al lado) | Que flote, en toda la web; o dejarlo | **Que flote** abajo a la derecha, sin mover nada; en el móvil, abajo de lado a lado ([`DW-27`](./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md), y el LLD-B §5.4). En su commit, aparte de `R7.16` |
+| **2 · El aviso «Guardado» empujaba la pantalla** (salió al probarla: tras guardar, el contenido bajaba 47 px y el clic siguiente cayó en la fila de al lado) | Que flote, en toda la web; o dejarlo | **Que flote** arriba en el centro, debajo de la cabecera, sin mover nada (primero se puso abajo a la derecha, y el desarrollador lo pidió en el centro: esa esquina es la última que se ve); en el móvil, de lado a lado ([`DW-27`](./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md), y el LLD-B §5.4). En su commit, aparte de `R7.16` |
 
 **Lo que no lleva botón**: cargar el acta a mano (comprobado el 2026-11-26, al abrir la fase C). Además de la ingesta
 programada, la carga entra con el ↻ de cada competición (`POST /ingestion-runs`, sin antirrebote) y con el enganche

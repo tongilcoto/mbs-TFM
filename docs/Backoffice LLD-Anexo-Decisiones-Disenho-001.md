@@ -691,14 +691,16 @@ el clic siguiente a guardar caía en la fila de al lado: pasó al probarla en el
 
 | Opción | Veredicto |
 |---|---|
-| **(a) Que flote abajo a la derecha, por encima de la pantalla, sin mover nada** | **Elegida** (el desarrollador) |
+| **(a) Que flote, por encima de la pantalla, sin mover nada** | **Elegida** (el desarrollador) |
 | (b) Dejarlo arriba, empujando el contenido | Descartada: en las pantallas donde se pulsa mucho y seguido, el clic cae en otro sitio |
 
-**Decisión: (a), para toda la web.** En el móvil, abajo y de lado a lado. Sigue siendo la misma zona que el lector lee
+**Decisión: (a), para toda la web, arriba en el centro**, justo debajo de la cabecera: donde se mira. Se probó
+primero abajo a la derecha, y el desarrollador lo pidió en el centro: esa esquina es la última que se ve. En el
+móvil, de lado a lado. Sigue siendo la misma zona que el lector lee
 en voz alta sin mover el foco (§10.3), siempre en la página y vacía si no hay aviso; vacía no ocupa sitio, y no
 recoge clics.
 
-**Lo que se asume a cambio.** Mientras se ve, tapa un trozo de la esquina de abajo durante 5 s.
+**Lo que se asume a cambio.** Mientras se ve, tapa durante 5 s un trozo de lo de arriba, y deja pasar los clics.
 
 ---
 

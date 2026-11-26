@@ -82,7 +82,7 @@ function exampleAddress(): string {
       tabindex="-1"
     >
       <!-- «Guardado» (LLD-B §5.4): siempre en la página, vacío si no hay aviso, para que el lector lo lea en voz
-           alta al llenarse sin mover el foco (§10.3). Flota, sin mover la pantalla (DW-27). -->
+           alta al llenarse sin mover el foco (§10.3). Flota arriba en el centro, sin mover la pantalla (DW-27). -->
       <p
         role="status"
         class="notice"
@@ -128,12 +128,14 @@ function exampleAddress(): string {
 .content:focus {
   outline: none;
 }
-/* «Guardado» flota abajo a la derecha, por encima de la pantalla, sin mover nada (DW-27): si empujara el contenido,
-   el siguiente clic caería en otra fila. Vacío, no ocupa sitio ni tapa nada. */
+/* «Guardado» flota arriba en el centro, justo debajo de la cabecera, donde se mira, por encima de la pantalla y sin
+   mover nada (DW-27): si empujara el contenido, el siguiente clic caería en otra fila. Vacío, no ocupa sitio ni tapa
+   nada. */
 .notice {
   position: fixed;
-  right: 1.5rem;
-  bottom: 1.5rem;
+  top: 4rem;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 1000;
   max-width: calc(100vw - 2rem);
   margin: 0;
@@ -154,12 +156,12 @@ function exampleAddress(): string {
     grid-template-rows: auto auto 1fr;
     grid-template-areas: 'header' 'menu' 'content';
   }
-  /* En el móvil, el aviso abajo, de lado a lado con el margen de la página. */
+  /* En el móvil, de lado a lado con el margen de la página. */
   .notice {
     right: 1rem;
-    bottom: 1rem;
     left: 1rem;
     max-width: none;
+    transform: none;
   }
 }
 /* Fuera de la vista hasta que recibe el foco con el tabulador. */
