@@ -7,7 +7,9 @@ import {
   hasStarted,
   lineupRows,
   madridNow,
+  matchOptions,
   missingPlayers,
+  neighbours,
   ownSide,
   scoreboardOf,
   situationNotice,
@@ -208,5 +210,26 @@ describe('los goles y las tarjetas', () => {
   test('los jugadores que se nombran y no están en la plantilla, una vez cada uno', () => {
     const missing = missingPlayers(players, [appearance('x'), appearance('p1')], [goal({ scorerPlayerId: 'x', assistPlayerId: 'y' })], [])
     expect(missing).toEqual(['x', 'y'])
+  })
+})
+
+describe('el navegador entre partidos (decisión 5g)', () => {
+  const options = [
+    { value: 'j1', label: '', disabled: false },
+    { value: 'j2', label: '', disabled: true },
+    { value: 'j3', label: '', disabled: false },
+    { value: 'j4', label: '', disabled: true },
+  ]
+
+  test('se salta las de descanso; en el primero no hay anterior, y tras el último no hay siguiente', () => {
+    expect(neighbours(options, 'j1')).toEqual({ previous: undefined, next: 'j3' })
+    expect(neighbours(options, 'j3')).toEqual({ previous: 'j1', next: undefined })
+    expect(neighbours(options, 'otro')).toEqual({})
+  })
+
+  test('solo los de la competición del acta, por jornada', () => {
+    const list = [match({ id: 'b', roundNumber: 2 }), match({ id: 'copa', competitionId: 'copa' }), match({ id: 'a', roundNumber: 1 })]
+    expect(matchOptions(list, 'c', OWN).map((option) => option.value)).toEqual(['a', 'b'])
+    expect(matchOptions(list, 'c', OWN)[0]?.label).toBe('Jornada 1 · 22 nov · 🏠 Equipo rival-team')
   })
 })

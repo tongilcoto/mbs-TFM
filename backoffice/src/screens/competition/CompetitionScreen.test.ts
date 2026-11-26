@@ -82,7 +82,8 @@ const standingRow = (position: number, name: string, isOwn = false) => ({
 })
 
 // El servidor de mentira. Solo la jornada 1 tiene clasificación. Apunta lo que se le pidió.
-function fakeServer(fields: { rounds?: unknown[]; failStandings?: boolean; noTables?: boolean } = {}) {
+// `calendar`, el de la competición entera (plan R7, §3): sin él, vacío, y el selector dice las fechas de cada jornada.
+function fakeServer(fields: { rounds?: unknown[]; failStandings?: boolean; noTables?: boolean; calendar?: unknown[] | 'falla' } = {}) {
   const asked: string[] = []
   vi.stubGlobal('fetch', async (request: Request) => {
     const url = new URL(request.url)
@@ -94,6 +95,11 @@ function fakeServer(fields: { rounds?: unknown[]; failStandings?: boolean; noTab
       return url.searchParams.get('competitionId') === LIGA
         ? Response.json(fields.rounds ?? rounds)
         : Response.json({ code: 'COMPETITION_NOT_FOUND', status: 404 }, { status: 404 })
+    }
+    if (path === '/matches' && url.searchParams.has('competitionId')) {
+      if (fields.calendar === 'falla') return Response.json({ code: 'DATABASE_UNAVAILABLE', status: 503 }, { status: 503 })
+      const data = fields.calendar ?? []
+      return Response.json({ page: 1, perPage: 100, total: data.length, data })
     }
     if (path === '/matches') {
       const data = [matchOf(url.searchParams.get('roundId')!)]
@@ -155,7 +161,7 @@ describe('la jornada que se enseña', () => {
     // La última clasificación, de la Federación (R6.19c).
     expect(screen.getByRole('heading', { name: 'Clasificación tras la jornada 1 Federación' })).toBeInTheDocument()
     // Desde la en curso hacia atrás, y los partidos solo de la que se enseña.
-    expect(asked.filter((a) => a.startsWith('/standings') || a.startsWith('/matches'))).toEqual([
+    expect(asked.filter((a) => a.startsWith('/standings') || a.startsWith('/matches?roundId'))).toEqual([
       '/standings?roundId=j2',
       '/standings?roundId=j1',
       '/matches?roundId=j1&perPage=100',
@@ -240,6 +246,31 @@ describe('moverse entre jornadas', () => {
     await screen.findByRole('table', { name: 'Partidos de la jornada 2' })
 
     expect(asked.filter((a) => a.startsWith('/rounds'))).toHaveLength(1)
+  })
+
+  // Plan R7, §3: la misma etiqueta que el navegador del acta. La de descanso, aquí, se elige.
+  test('cada opción, con el partido del club: la fecha, en casa o fuera y el rival; la de descanso, «Descansa»', async () => {
+    const away = { ...matchOf('j2'), matchDate: '2026-10-10', home: side('C.D. LOS ALMENDROS B'), away: side('Celtic Castilla A', true) }
+    const rest = { ...matchOf('j3'), matchDate: '2026-10-17', away: side('Equipo Fuera (No asignado)') }
+    fakeServer({ calendar: [matchOf('j1'), { ...matchOf('j1'), id: 'otro', home: side('X'), away: side('Y') }, away, rest] })
+    await openCompetition(`/temporadas/2026-27/competiciones/${LIGA}?jornada=2`)
+    await waitFor(() => expect(roundPicker()).toHaveTextContent('Jornada 2 · 10 oct · ✈️ C.D. LOS ALMENDROS B'))
+
+    await fireEvent.click(roundPicker())
+    const options = await screen.findAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Jornada 1 · 3 oct · 🏠 COLEGIO EL PRADO A',
+      'Jornada 2 · 10 oct · ✈️ C.D. LOS ALMENDROS B',
+      'Jornada 3 · 17 oct · Descansa',
+    ])
+    expect(options[2]).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('si el calendario falla, las opciones dicen las fechas de la jornada, y la pantalla sigue', async () => {
+    fakeServer({ calendar: 'falla' })
+    await openCompetition(`/temporadas/2026-27/competiciones/${LIGA}?jornada=2`)
+    await waitFor(() => expect(roundPicker()).toHaveTextContent('Jornada 2 · 2 – 3 oct'))
+    expect(await screen.findByRole('table', { name: 'Partidos de la jornada 2' })).toBeInTheDocument()
   })
 
   test('el selector abre la jornada elegida', async () => {

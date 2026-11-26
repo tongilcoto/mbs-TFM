@@ -4,7 +4,7 @@ import { shownName } from '../../components/playerName'
 import { formatInstant, formatKickoff, formatMatchDay } from '../../theme/format'
 import { namesOf } from '../../theme/names'
 import type { Season } from '../home/seasons'
-import { restDayName } from '../team/matches'
+import { isRestFor, ownMatchLabel, restDayName } from '../team/matches'
 
 type Match = components['schemas']['MatchResponse']
 type MatchTeam = components['schemas']['MatchTeam']
@@ -248,4 +248,31 @@ export function missingPlayers(known: Map<string, Player>, appearances: Appearan
     ...cards.map((card) => card.playerId),
   ].filter((id): id is string => typeof id === 'string' && !known.has(id))
   return [...new Set(ids)]
+}
+
+// ── El navegador entre partidos (decisión 5g) ──
+
+export interface MatchOption {
+  value: string
+  label: string
+  // La jornada de descanso sale, en gris, y no se elige: no tiene acta (decisión 8).
+  disabled: boolean
+}
+
+// Los partidos del equipo en la competición del acta, por jornada.
+export function matchOptions(matches: Match[], competitionId: string, teamId: string): MatchOption[] {
+  return matches
+    .filter((match) => match.competitionId === competitionId)
+    .sort((a, b) => a.roundNumber - b.roundNumber || a.matchDate.localeCompare(b.matchDate))
+    .map((match) => ({ value: match.id, label: ownMatchLabel(match, teamId), disabled: isRestFor(match, teamId) }))
+}
+
+// «‹ Anterior» y «Siguiente ›»: el partido de antes y el de después, saltándose la jornada de descanso. Nada en el
+// primero y en el último.
+export function neighbours(options: MatchOption[], currentId: string): { previous?: string; next?: string } {
+  const at = options.findIndex((option) => option.value === currentId)
+  if (at === -1) return {}
+  const previous = options.slice(0, at).reverse().find((option) => !option.disabled)
+  const next = options.slice(at + 1).find((option) => !option.disabled)
+  return { previous: previous?.value, next: next?.value }
 }

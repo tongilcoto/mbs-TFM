@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/vue'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -61,6 +61,8 @@ interface Fake {
   appearances?: unknown[]
   goals?: unknown[]
   cards?: unknown[]
+  // Los partidos del equipo en la temporada, para el navegador.
+  calendar?: unknown[]
 }
 
 function fakeServer(fake: Fake = {}) {
@@ -78,6 +80,10 @@ function fakeServer(fake: Fake = {}) {
     if (path === '/appearances') return Response.json(fake.appearances ?? [])
     if (path === '/goals') return Response.json({ data: fake.goals ?? [], total: (fake.goals ?? []).length, page: 1, perPage: 100 })
     if (path === '/cards') return Response.json(fake.cards ?? [])
+    if (path === '/matches') {
+      const data = fake.calendar ?? [match(fake.match instanceof Response ? {} : fake.match)]
+      return Response.json({ data, total: data.length, page: 1, perPage: 100 })
+    }
     throw new Error(`Petición no esperada: ${request.method} ${path}`)
   })
   return asked
@@ -253,5 +259,77 @@ describe('«No se ha encontrado el partido»', () => {
     await openReport('/temporadas/2026-27/partidos/no-es-un-codigo')
     await notFound()
     expect(asked).toEqual([])
+  })
+})
+
+describe('el navegador entre partidos (decisión 5g)', () => {
+  // Las jornadas 6 a 9 del equipo en la liga; la 8, de descanso; y uno de la copa, que no sale.
+  const other = (round: number, fields: Record<string, unknown> = {}) =>
+    match({ id: `m-${round}`, roundNumber: round, matchDate: `2020-11-${String(round).padStart(2, '0')}`, ...fields })
+  const calendar = [
+    other(9, { home: side(RIVAL, 'RAYO D', false), away: side(TEAM, 'Celtic A', true) }),
+    other(6),
+    match(),
+    other(8, { away: side('x', 'Equipo Fuera (No asignado)', false) }),
+    other(9, { id: 'copa', competitionId: 'copa' }),
+  ]
+  const picker = () => screen.getByRole('combobox', { name: 'Partido' })
+
+  test('cada opción, con la jornada, la fecha, en casa o fuera y el rival; la de descanso, bloqueada', async () => {
+    fakeServer({ calendar })
+    await openReport()
+    await title()
+
+    expect(picker()).toHaveTextContent('Jornada 7 · 22 nov · 🏠 C.D. Los Almendros B')
+    await fireEvent.click(picker())
+    const options = await screen.findAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Jornada 6 · 6 nov · 🏠 C.D. Los Almendros B',
+      'Jornada 7 · 22 nov · 🏠 C.D. Los Almendros B',
+      'Jornada 8 · 8 nov · Descansa',
+      'Jornada 9 · 9 nov · ✈️ RAYO D',
+    ])
+    expect(options[2]).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('«Siguiente» se salta la de descanso, y «Anterior» va al de antes', async () => {
+    fakeServer({ calendar })
+    const router = await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() => expect(router.currentRoute.value.path).toBe('/temporadas/2026-27/partidos/m-9'))
+    await router.push(`/temporadas/2026-27/partidos/${MATCH}`)
+    await title()
+    await fireEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+    await waitFor(() => expect(router.currentRoute.value.path).toBe('/temporadas/2026-27/partidos/m-6'))
+  })
+
+  test('elegir otro partido en el selector abre su acta', async () => {
+    fakeServer({ calendar })
+    const router = await openReport()
+    await title()
+
+    await fireEvent.click(picker())
+    await fireEvent.mouseDown(await screen.findByRole('option', { name: 'Jornada 6 · 6 nov · 🏠 C.D. Los Almendros B' }))
+    await waitFor(() => expect(router.currentRoute.value.path).toBe('/temporadas/2026-27/partidos/m-6'))
+  })
+
+  test('en el primero, «Anterior» bloqueado; en el último, «Siguiente»', async () => {
+    fakeServer({ calendar: [match(), other(9)] })
+    await openReport()
+    await title()
+
+    expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled()
+  })
+
+  test('con un solo partido, el acta se ve sin navegador', async () => {
+    fakeServer({ calendar: [match()] })
+    await openReport()
+    await title()
+
+    expect(screen.queryByRole('combobox', { name: 'Partido' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Marcador' })).toBeInTheDocument()
   })
 })

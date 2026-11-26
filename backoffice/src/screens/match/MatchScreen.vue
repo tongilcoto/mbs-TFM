@@ -6,8 +6,10 @@
      Si la temporada del camino no es la del partido, si es entre dos rivales o es la jornada de descanso, «No se ha
      encontrado el partido». -->
 <script setup lang="ts">
+import Button from 'primevue/button'
+import Select from 'primevue/select'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
 import { asResult } from '../../api/result'
@@ -18,14 +20,17 @@ import ScrollBox from '../../components/ScrollBox.vue'
 import { competitionLabel, teamName } from '../../theme/names'
 import { type Season, toAddress } from '../home/seasons'
 import { isTeamCode } from '../sync-team/link'
-import { competitionPath, tabPath } from '../team/header'
+import { competitionPath, matchPath, tabPath } from '../team/header'
+import { fetchAllMatches } from '../team/matches'
 import {
   cardRows,
   goalRows,
   hasReport,
   hasStarted,
   lineupRows,
+  matchOptions,
   missingPlayers,
+  neighbours,
   ownSide,
   scoreboardOf,
   situationNotice,
@@ -34,6 +39,7 @@ import {
 } from './report'
 
 type Match = components['schemas']['MatchDetailResponse']
+type ListedMatch = components['schemas']['MatchResponse']
 type Competition = components['schemas']['CompetitionResponse']
 type Team = components['schemas']['TeamResponse']
 type Player = components['schemas']['PlayerResponse']
@@ -59,10 +65,13 @@ type State =
       goals: Goal[]
       cards: Card[]
       players: Map<string, Player>
+      // Los partidos del equipo en la temporada, para el navegador; sin ellos, no sale.
+      teamMatches: ListedMatch[]
       now: Date
     }
 
 const route = useRoute()
+const router = useRouter()
 const state = ref<State>({ kind: 'loading' })
 
 let pending: AbortController | undefined
@@ -92,6 +101,16 @@ const roundLink = computed(() =>
     : '/',
 )
 
+// El navegador entre partidos del equipo en esta competición (decisión 5g).
+const options = computed(() => (ready.value ? matchOptions(ready.value.teamMatches, ready.value.competition.id, ready.value.team.id) : []))
+const around = computed(() => (ready.value ? neighbours(options.value, ready.value.match.id) : {}))
+
+// Moverse a otro partido cambia la dirección: recargar deja en el mismo, y «Atrás» vuelve al anterior.
+function goTo(matchId: string | undefined) {
+  if (!matchId || !ready.value || matchId === ready.value.match.id) return
+  router.push(matchPath(ready.value.season.label, matchId))
+}
+
 function failed(error: ShownError, notFound = false) {
   state.value = { kind: 'error', error, notFound }
 }
@@ -118,13 +137,14 @@ async function load() {
     const season = seasons.data.find((s) => toAddress(s.label) === route.params.temporada)
     if (!season || !own || !hasReport(match)) return failed(matchNotFound, true)
 
-    const [competitions, team, roster, appearances, goals, cards] = await Promise.all([
+    const [competitions, team, roster, appearances, goals, cards, teamMatches] = await Promise.all([
       asResult(api.GET('/competitions', { params: { query: { seasonId: season.id } }, signal })),
       asResult(api.GET('/teams/{teamId}', { params: { path: { teamId: own.teamId } }, signal })),
       asResult(api.GET('/players', { params: { query: { teamId: own.teamId, seasonId: season.id } }, signal })),
       asResult(api.GET('/appearances', { params: { query: { matchId: id, teamId: own.teamId } }, signal })),
       asResult(api.GET('/goals', { params: { query: { matchId: id, perPage: 100 } }, signal })),
       asResult(api.GET('/cards', { params: { query: { matchId: id } }, signal })),
+      fetchAllMatches({ teamId: own.teamId, seasonId: season.id }, signal),
     ])
     if (!competitions.ok) return failed(competitions.error)
     // La temporada del camino tiene que ser la del partido (decisión 4): su competición está entre las de esa.
@@ -152,6 +172,8 @@ async function load() {
       goals: goals.data.data,
       cards: cards.data,
       players,
+      // Si fallan, el acta se ve igual, sin el navegador.
+      teamMatches: teamMatches.ok ? teamMatches.data : [],
       now: new Date(),
     }
   } catch (error) {
@@ -202,6 +224,48 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
         Ver la jornada y la clasificación
       </RouterLink>
     </p>
+
+    <!-- Moverse entre los partidos del equipo en la competición (decisión 5g). -->
+    <div
+      v-if="options.length > 1"
+      class="matches-nav"
+    >
+      <!-- En el móvil, solo la flecha (decisión 5h); el lector oye siempre «Anterior». -->
+      <Button
+        severity="secondary"
+        aria-label="Anterior"
+        :disabled="!around.previous"
+        @click="goTo(around.previous)"
+      >
+        ‹<span class="long">&nbsp;Anterior</span>
+      </Button>
+      <label
+        id="match-picker-label"
+        for="match-picker"
+        class="visually-hidden"
+      >Partido</label>
+      <!-- Con el gris secundario, como los botones de al lado, igual que el selector de jornada. -->
+      <Select
+        class="selector-secundario picker"
+        label-id="match-picker"
+        aria-labelledby="match-picker-label"
+        :options="options"
+        option-label="label"
+        option-value="value"
+        option-disabled="disabled"
+        :model-value="state.match.id"
+        @update:model-value="goTo"
+      />
+      <!-- En el móvil, solo la flecha (decisión 5h); el lector oye siempre «Siguiente». -->
+      <Button
+        severity="secondary"
+        aria-label="Siguiente"
+        :disabled="!around.next"
+        @click="goTo(around.next)"
+      >
+        <span class="long">Siguiente&nbsp;</span>›
+      </Button>
+    </div>
 
     <!-- El partido es de la Federación: no se toca (LLD-B §6). -->
     <section
@@ -445,6 +509,30 @@ h1 {
 h2 {
   margin: 1.5rem 0 0.5rem;
   font-size: 1.125rem;
+}
+.matches-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+/* En el móvil, el navegador en un renglón: las flechas solas y el selector en medio (decisión 5h). */
+@media (max-width: 40rem) {
+  .matches-nav {
+    flex-wrap: nowrap;
+  }
+  .long {
+    display: none;
+  }
+  .picker {
+    flex: 1;
+  }
+}
+/* El selector, lo que quepa: en el móvil la etiqueta entera no cabe y se corta. */
+.picker {
+  min-width: 0;
+  max-width: 100%;
 }
 .scoreboard {
   margin: 1rem 0;
