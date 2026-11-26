@@ -1,5 +1,5 @@
-# La convocatoria del acta de un partido (plan R7, decisiones 3, 5 y 12, y R7.3 P3, P4, P7, P9 y P10; D-129, D-132,
-# D-134). Los jugadores se inventan al azar y se dan de alta por la API (`createPlayer`); lo apuntado antes de cada
+# La convocatoria del acta de un partido (plan R7, decisiones 3, 5 y 12, R7.3 P3, P4, P7, P9 y P10, y R7.16
+# decisión 3; D-129, D-132, D-134 con su enmienda: lo que trajo el acta no se quita, se completa). Los jugadores se inventan al azar y se dan de alta por la API (`createPlayer`); lo apuntado antes de cada
 # escenario, también por la API (`createAppearance`), nunca por la pantalla que se prueba.
 #
 # Lo que no tiene escenario, y por qué:
@@ -276,6 +276,27 @@ Feature: La convocatoria del acta
     And lo apuntado tiene al jugador como jugado
 
   @ui
+  Scenario Outline: Con el acta cargada, una fila «<estado>» que trajo el acta no tiene el icono «Anular»
+    Given el equipo tiene un partido con el acta cargada
+    When abro el acta del partido con el acta cargada
+    Then la fila de un jugador que el acta trajo «<estado>» tiene <lo que tiene>
+    And la fila de ese jugador no tiene el icono «Anular»
+
+    Examples:
+      | estado                | lo que tiene                       |
+      | Jugado                | la caja de minutos                 |
+      | Convocado sin minutos | la casilla y el icono «Ha jugado»  |
+
+  @e2e
+  Scenario: «Anular» a un suplente del acta pasado a «Jugado» lo devuelve a «Convocado sin minutos»
+    Given el equipo tiene un partido con el acta cargada
+    And en el partido con el acta cargada, el club ha pasado a «Jugado» a un jugador que el acta trajo «Convocado sin minutos»
+    And estoy en el acta del partido con el acta cargada
+    When pulso el icono "Anular" en la fila del jugador
+    Then la fila del jugador dice "Convocado sin minutos"
+    And lo apuntado tiene al jugador convocado sin minutos
+
+  @ui
   Scenario Outline: Una fila <cambiada> lleva la marca «Cambiado por el club»
     Given el equipo tiene un partido con el acta cargada
     And en el partido con el acta cargada, el club ha <cambiado> a un jugador
@@ -285,7 +306,6 @@ Feature: La convocatoria del acta
     Examples:
       | cambiada                         | cambiado                                                     |
       | pasada a «Jugado»                | pasado a «Jugado» siendo del acta «Convocado sin minutos»     |
-      | anulada, que venía en el acta    | anulado siendo del acta                                      |
       | apuntada, que no venía en el acta | apuntado con «Baja médica» sin venir en el acta              |
 
   @ui
