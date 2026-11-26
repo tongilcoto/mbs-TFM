@@ -683,6 +683,25 @@ llegan con la rebanada 11.
 
 ---
 
+### DW-27 · El aviso «Guardado» flota y no mueve la pantalla
+
+**Qué hay que decidir** (2026-11-26, rebanada 7, `R7.16`). El aviso salía arriba del contenido y lo empujaba unos
+47 px hacia abajo; a los 5 s desaparecía y lo subía otra vez. En la convocatoria del acta, con un icono en cada fila,
+el clic siguiente a guardar caía en la fila de al lado: pasó al probarla en el navegador.
+
+| Opción | Veredicto |
+|---|---|
+| **(a) Que flote abajo a la derecha, por encima de la pantalla, sin mover nada** | **Elegida** (el desarrollador) |
+| (b) Dejarlo arriba, empujando el contenido | Descartada: en las pantallas donde se pulsa mucho y seguido, el clic cae en otro sitio |
+
+**Decisión: (a), para toda la web.** En el móvil, abajo y de lado a lado. Sigue siendo la misma zona que el lector lee
+en voz alta sin mover el foco (§10.3), siempre en la página y vacía si no hay aviso; vacía no ocupa sitio, y no
+recoge clics.
+
+**Lo que se asume a cambio.** Mientras se ve, tapa un trozo de la esquina de abajo durante 5 s.
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -690,3 +709,4 @@ llegan con la rebanada 11.
 [DW-10]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-17]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-26]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-27]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

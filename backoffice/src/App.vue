@@ -82,7 +82,7 @@ function exampleAddress(): string {
       tabindex="-1"
     >
       <!-- «Guardado» (LLD-B §5.4): siempre en la página, vacío si no hay aviso, para que el lector lo lea en voz
-           alta al llenarse sin mover el foco (§10.3). -->
+           alta al llenarse sin mover el foco (§10.3). Flota, sin mover la pantalla (DW-27). -->
       <p
         role="status"
         class="notice"
@@ -128,15 +128,23 @@ function exampleAddress(): string {
 .content:focus {
   outline: none;
 }
+/* «Guardado» flota abajo a la derecha, por encima de la pantalla, sin mover nada (DW-27): si empujara el contenido,
+   el siguiente clic caería en otra fila. Vacío, no ocupa sitio ni tapa nada. */
 .notice {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 1000;
+  max-width: calc(100vw - 2rem);
   margin: 0;
+  pointer-events: none;
 }
 .notice.shown {
-  margin-bottom: 1rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--p-content-border-color);
   border-left: 4px solid var(--p-estado-bien);
   background: var(--p-content-background);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
   font-weight: 600;
 }
 /* En una pantalla estrecha, el menú pasa arriba, debajo de la cabecera. */
@@ -145,6 +153,13 @@ function exampleAddress(): string {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto 1fr;
     grid-template-areas: 'header' 'menu' 'content';
+  }
+  /* En el móvil, el aviso abajo, de lado a lado con el margen de la página. */
+  .notice {
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    max-width: none;
   }
 }
 /* Fuera de la vista hasta que recibe el foco con el tabulador. */

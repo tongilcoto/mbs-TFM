@@ -494,7 +494,8 @@ El catálogo dice que, al modificar, **un campo que no se envía no se toca** y 
 
 #### 5.4 Al guardar bien
 
-Sale un **aviso breve, «Guardado»**, y la pantalla vuelve a pedir sus datos (§3.3). **Adónde se va después
+Sale un **aviso breve, «Guardado»**, y la pantalla vuelve a pedir sus datos (§3.3). **El aviso flota** abajo a
+la derecha, por encima de la pantalla, y no la mueve ([DW-27]). **Adónde se va después
 de un alta** lo dice la ficha de cada pantalla (en el plan de desarrollo).
 
 #### 5.5 Salir con cambios sin guardar
@@ -1073,3 +1074,4 @@ Recogido de §4.5 y §11.3, para que el plan lo reparta:
 [DW-24]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-25]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-26]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-27]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
