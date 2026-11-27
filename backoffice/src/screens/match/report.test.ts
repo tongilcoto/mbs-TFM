@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest'
 import type { components } from '../../api/schema'
 import {
   cardName,
-  goalRows,
   hasReport,
   hasStarted,
   madridNow,
@@ -140,24 +139,6 @@ describe('el marcador', () => {
 describe('los goles y las tarjetas', () => {
   const scorer = player('p1', 'LUIS PÉREZ')
   const players = new Map([['p1', scorer]])
-
-  test('el del club con su goleador; el normal de la Federación, sin tipo (D-131)', () => {
-    const [row] = goalRows([goal({ scorerPlayerId: 'p1', minute: 23 })], match(), players)
-    expect(row).toMatchObject({ minute: "23'", team: 'Equipo own-team', scorer: 'Luis Pérez', playType: '—' })
-  })
-
-  test('el del rival, «Jugador rival»; y en propia puerta de un rival, también', () => {
-    expect(goalRows([goal({ scoringTeamId: RIVAL, concedingTeamId: OWN })], match(), players)[0]?.scorer).toBe('Jugador rival')
-    expect(goalRows([goal({ playType: 'en_propia_puerta' })], match(), players)[0]).toMatchObject({
-      scorer: 'Jugador rival',
-      playType: 'En propia puerta',
-    })
-  })
-
-  test('en propia puerta de uno del club, gol del rival a su nombre (D-52)', () => {
-    const own = goal({ scoringTeamId: RIVAL, concedingTeamId: OWN, scorerPlayerId: 'p1', playType: 'en_propia_puerta' })
-    expect(goalRows([own], match(), players)[0]).toMatchObject({ team: 'Equipo rival-team', scorer: 'Luis Pérez' })
-  })
 
   test('las tres tarjetas (decisión 5e)', () => {
     expect(cardName({ type: 'amarilla', isSecondYellow: false })).toBe('Amarilla')

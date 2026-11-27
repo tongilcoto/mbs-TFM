@@ -24,7 +24,6 @@ import { competitionPath, matchPath, tabPath } from '../team/header'
 import { fetchAllMatches } from '../team/matches'
 import {
   cardRows,
-  goalRows,
   hasReport,
   hasStarted,
   matchOptions,
@@ -36,6 +35,7 @@ import {
   situationOf,
   whenAndWhere,
 } from './report'
+import GoalsSection from './GoalsSection.vue'
 import LineupSection from './LineupSection.vue'
 import { lineupRows } from './lineup'
 
@@ -104,7 +104,6 @@ const lineup = computed(() => {
 })
 // En una temporada archivada, nada se cambia (5f). La pasada sí: el club la puede completar (decisión 8).
 const editable = computed(() => ready.value !== undefined && ready.value.season.archivedAt == null)
-const goals = computed(() => (ready.value ? goalRows(ready.value.goals, ready.value.match, ready.value.players) : []))
 const cards = computed(() => (ready.value ? cardRows(ready.value.cards, ready.value.players) : []))
 const resultsLink = computed(() => (ready.value ? tabPath('resultados', ready.value.season.label, ready.value.team.id) : '/'))
 const roundLink = computed(() =>
@@ -336,68 +335,16 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
     />
 
     <template v-if="started">
-      <section aria-labelledby="goals-title">
-        <h2 id="goals-title">
-          Goles
-        </h2>
-        <ScrollBox
-          v-if="goals.length > 0"
-          label="Goles"
-        >
-          <table class="report-table">
-            <caption class="visually-hidden">
-              Goles
-            </caption>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  class="number"
-                >
-                  Minuto
-                </th>
-                <th scope="col">
-                  Equipo
-                </th>
-                <th scope="col">
-                  Goleador
-                </th>
-                <th scope="col">
-                  Tipo
-                </th>
-                <th scope="col">
-                  Comentarios
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in goals"
-                :key="row.id"
-              >
-                <td class="number">
-                  {{ row.minute }}
-                </td>
-                <td>{{ row.team }}</td>
-                <td>{{ row.scorer }}</td>
-                <td>{{ row.playType }}</td>
-                <td
-                  class="comment"
-                  :title="row.comment"
-                >
-                  {{ row.comment ?? '' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollBox>
-        <p
-          v-else
-          class="empty"
-        >
-          No hay goles apuntados.
-        </p>
-      </section>
+      <GoalsSection
+        :goals="state.goals"
+        :match="state.match"
+        :team-id="state.team.id"
+        :lineup="lineup"
+        :players="state.players"
+        :report-loaded="state.match.reportLoadedAt != null"
+        :editable="editable"
+        @changed="load(true)"
+      />
 
       <section aria-labelledby="cards-title">
         <h2 id="cards-title">

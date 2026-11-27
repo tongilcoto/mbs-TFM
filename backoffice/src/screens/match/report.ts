@@ -2,7 +2,6 @@
 import type { components } from '../../api/schema'
 import { shownName } from '../../components/playerName'
 import { formatInstant, formatKickoff, formatMatchDay } from '../../theme/format'
-import { namesOf } from '../../theme/names'
 import type { Season } from '../home/seasons'
 import { isRestFor, ownMatchLabel, restDayName } from '../team/matches'
 
@@ -12,8 +11,6 @@ type Player = components['schemas']['PlayerResponse']
 type Appearance = components['schemas']['AppearanceResponse']
 type Goal = components['schemas']['GoalResponse']
 type Card = components['schemas']['CardResponse']
-
-const playTypeNames = namesOf('GoalPlayType')
 
 // ── Si el partido tiene acta, y de qué equipo del club ──
 
@@ -119,36 +116,6 @@ export function whenAndWhere(match: Match): string {
 }
 
 // ── Los goles y las tarjetas (decisiones 5d y 5e) ──
-
-export interface GoalRow {
-  id: string
-  minute: string
-  // El nombre del equipo que marca.
-  team: string
-  // El goleador, o una raya si no se apuntó; «Jugador rival» si lo metió uno del rival. En propia puerta, el que la
-  // mete (D-52).
-  scorer: string
-  // El tipo, o una raya: el gol normal de la Federación llega sin tipo (D-131).
-  playType: string
-  comment?: string
-}
-
-export function goalRows(goals: Goal[], match: Match, players: Map<string, Player>): GoalRow[] {
-  const nameOf = (teamId: string) => (match.home.teamId === teamId ? match.home : match.away).nameWithLetter
-  return goals.map((goal) => {
-    const scorer = goal.scorerPlayerId ? players.get(goal.scorerPlayerId) : undefined
-    const rival = !(match.home.teamId === goal.scoringTeamId ? match.home : match.away).isOwn
-    return {
-      id: goal.id,
-      minute: goal.minute == null ? '—' : `${goal.minute}'`,
-      team: nameOf(goal.scoringTeamId),
-      // Sin goleador: en un gol del rival, o en uno en propia puerta de un rival, el que lo mete es del rival (D-52).
-      scorer: scorer ? shownName(scorer.fullName) : rival || goal.playType === 'en_propia_puerta' ? 'Jugador rival' : '—',
-      playType: goal.playType ? playTypeNames[goal.playType] : '—',
-      comment: goal.comment ?? undefined,
-    }
-  })
-}
 
 export interface CardRow {
   id: string

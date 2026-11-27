@@ -70,11 +70,13 @@ interface Fake {
 // Lo que la pantalla ha escrito, en orden, y la convocatoria guardada, que cambia con lo escrito.
 let writes: { method: string; path: string; body?: Record<string, unknown> }[] = []
 let stored: Record<string, unknown>[] = []
+let storedGoals: Record<string, unknown>[] = []
 
 function fakeServer(fake: Fake = {}) {
   const asked: string[] = []
   writes = []
   stored = (fake.appearances ?? []) as Record<string, unknown>[]
+  storedGoals = (fake.goals ?? []) as Record<string, unknown>[]
   vi.stubGlobal('fetch', async (request: Request) => {
     const url = new URL(request.url)
     const path = url.pathname.replace('/api/v1', '')
@@ -82,6 +84,7 @@ function fakeServer(fake: Fake = {}) {
       const body = request.method === 'DELETE' ? undefined : ((await request.json()) as Record<string, unknown>)
       writes.push({ method: request.method, path, body })
       const id = path.split('/')[2]
+      if (path.startsWith('/goals')) return goalWrite(request.method, id, body)
       if (request.method === 'POST') {
         const created = appearance(String(body!.playerId), { ...body, id: `a-${String(body!.playerId)}` })
         stored = [...stored, created]
@@ -107,7 +110,7 @@ function fakeServer(fake: Fake = {}) {
     if (path === '/players') return Response.json([player('p1', 'LUIS PÉREZ', 9), player('p2', 'ANA RUIZ', 1)])
     if (path === '/players/x') return Response.json(player('x', 'JUAN DEL OTRO', null, TEAM_B))
     if (path === '/appearances') return Response.json(stored)
-    if (path === '/goals') return Response.json({ data: fake.goals ?? [], total: (fake.goals ?? []).length, page: 1, perPage: 100 })
+    if (path === '/goals') return Response.json({ data: storedGoals, total: storedGoals.length, page: 1, perPage: 100 })
     if (path === '/cards') return Response.json(fake.cards ?? [])
     if (path === '/matches') {
       const data = fake.calendar ?? [match(fake.match instanceof Response ? {} : fake.match)]
@@ -117,6 +120,34 @@ function fakeServer(fake: Fake = {}) {
   })
   return asked
 }
+
+// Los goles guardados cambian con lo escrito: el alta, el gol entero al corregir y el borrado.
+function goalWrite(method: string, id: string | undefined, body: Record<string, unknown> | undefined) {
+  if (method === 'POST') {
+    const created = goal('g-new', { ...body, concedingTeamId: body!.scoringTeamId === TEAM ? RIVAL : TEAM })
+    storedGoals = [...storedGoals, created]
+    return Response.json(created, { status: 201 })
+  }
+  if (method === 'DELETE') {
+    storedGoals = storedGoals.filter((row) => row.id !== id)
+    return new Response(null, { status: 204 })
+  }
+  storedGoals = storedGoals.map((row) => (row.id === id ? { ...row, ...body } : row))
+  return Response.json(storedGoals.find((row) => row.id === id))
+}
+
+const goal = (id: string, fields: Record<string, unknown> = {}) => ({
+  id,
+  matchId: MATCH,
+  scoringTeamId: TEAM,
+  concedingTeamId: RIVAL,
+  assisted: false,
+  comment: null,
+  fromReport: false,
+  createdAt: 'x',
+  updatedAt: 'x',
+  ...fields,
+})
 
 const landing = (title: string) => defineComponent({ setup: () => () => h('h1', title) })
 
@@ -572,6 +603,135 @@ describe('apuntar la convocatoria (R7.16)', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }))
       await waitFor(() => expect(writes).toHaveLength(1))
       expect(writes[0]).toMatchObject({ method: 'POST', body: { playerId: 'b2', teamId: TEAM, status: 'convocado_sin_minutos' } })
+    })
+  })
+})
+
+describe('los goles (R7.17)', () => {
+  const form = () => within(screen.getByRole('dialog'))
+  const goalWrites = () => writes.filter((write) => write.path.startsWith('/goals'))
+
+  test('«+ Añadir gol» con solo el equipo que marca guarda eso y nada más', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir gol' }))
+    expect(form().getByRole('radio', { name: 'Celtic A' })).toBeChecked()
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(goalWrites()).toEqual([{ method: 'POST', path: '/goals', body: { matchId: MATCH, scoringTeamId: TEAM, assisted: false } }]))
+    const row = within(await screen.findByRole('table', { name: 'Goles' })).getAllByRole('row')[1]!
+    expect(row).toHaveTextContent('Sin elegir')
+  })
+
+  test('en un gol del rival, el goleador es «Jugador rival» y está bloqueado', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir gol' }))
+    await fireEvent.click(form().getByRole('radio', { name: 'C.D. Los Almendros B' }))
+    const scorer = form().getByRole('textbox', { name: 'Goleador' })
+    expect(scorer).toHaveValue('Jugador rival')
+    expect(scorer).toBeDisabled()
+  })
+
+  test('en propia puerta, no pregunta el tipo ni la asistencia; y se guarda como tipo', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir gol' }))
+    expect(form().getByText('Tipo de jugada')).toBeInTheDocument()
+    await fireEvent.click(form().getByRole('checkbox', { name: 'En propia puerta' }))
+    expect(form().queryByText('Tipo de jugada')).not.toBeInTheDocument()
+    expect(form().queryByRole('checkbox', { name: 'Con asistencia' })).not.toBeInTheDocument()
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(goalWrites()[0]?.body).toMatchObject({ playType: 'en_propia_puerta' }))
+  })
+
+  test('un minuto de más de 120 no se guarda, y el campo dice por qué', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir gol' }))
+    await fireEvent.update(form().getByRole('textbox', { name: 'Minuto' }), '121')
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+    expect(await form().findByText('El minuto va de 0 a 120')).toBeInTheDocument()
+    expect(goalWrites()).toEqual([])
+  })
+
+  test('«Completar» abre el gol con lo que tiene; quitar la zona manda el gol entero con ella vacía (R7.17)', async () => {
+    fakeServer({ goals: [goal('g1', { scorerPlayerId: 'p1', minute: 23, zone: 'area_chica', playType: 'tras_corner', comment: 'rebote' })] })
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: "Completar, el gol de Luis Pérez en el 23'" }))
+    expect(form().getByRole('textbox', { name: 'Minuto' })).toHaveValue('23')
+    const zone = form().getByRole('combobox', { name: 'Zona' })
+    await fireEvent.click(zone.parentElement!.querySelector('.p-select-clear-icon')!)
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() =>
+      expect(goalWrites()).toEqual([
+        {
+          method: 'PUT',
+          path: '/goals/g1',
+          body: {
+            scorerPlayerId: 'p1',
+            assistPlayerId: null,
+            assisted: false,
+            minute: 23,
+            zone: null,
+            attackSide: null,
+            shotSide: null,
+            bodyPart: null,
+            playType: 'tras_corner',
+            comment: 'rebote',
+          },
+        },
+      ]),
+    )
+  })
+
+  test('«Borrar» quita un gol del club', async () => {
+    fakeServer({ goals: [goal('g1', { scorerPlayerId: 'p1', minute: 23 }), goal('g2', { minute: 50 })] })
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: "Borrar, el gol de goleador sin elegir en el 50'" }))
+    await waitFor(() => expect(goalWrites()).toEqual([{ method: 'DELETE', path: '/goals/g2', body: undefined }]))
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Goles' })).getAllByRole('row')).toHaveLength(2))
+  })
+
+  describe('con el acta cargada', () => {
+    const loaded = { reportLoadedAt: '2020-11-23T09:00:00Z' }
+
+    test('sin «+ Añadir gol» ni «Borrar» en los de la Federación; el que apuntó el club, sí', async () => {
+      fakeServer({ match: loaded, goals: [goal('g1', { scorerPlayerId: 'p1', minute: 23, fromReport: true }), goal('g2', { minute: 50 })] })
+      await openReport()
+      await title()
+
+      expect(screen.queryByRole('button', { name: '+ Añadir gol' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Borrar, el gol de Luis Pérez/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Borrar, el gol de goleador sin elegir/ })).toBeInTheDocument()
+    })
+
+    test('en uno de la Federación, fijos el equipo, el goleador, la propia puerta y el minuto; el tipo, sin «Penalti»', async () => {
+      fakeServer({ match: loaded, goals: [goal('g1', { scorerPlayerId: 'p1', minute: 23, fromReport: true })] })
+      await openReport()
+      await title()
+
+      await fireEvent.click(screen.getByRole('button', { name: "Completar, el gol de Luis Pérez en el 23'" }))
+      expect(form().getByRole('radio', { name: 'Celtic A' })).toBeDisabled()
+      expect(form().getByRole('checkbox', { name: 'En propia puerta' })).toBeDisabled()
+      expect(form().getByRole('textbox', { name: 'Minuto' })).toBeDisabled()
+      expect(form().getByText('La Federación solo dice que no fue penalti: elige cuál de los otros')).toBeInTheDocument()
+      await fireEvent.click(form().getByRole('combobox', { name: 'Tipo de jugada' }))
+      expect(screen.queryByRole('option', { name: 'Penalti' })).not.toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'Falta directa' })).toBeInTheDocument()
     })
   })
 })
