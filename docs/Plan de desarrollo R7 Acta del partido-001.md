@@ -18,9 +18,9 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: las decisiones, los escenarios y el servidor (fases A y B), hechos (2026-11-26); los pasos
-> de la web y del cierre (fases C y D), apuntados en la §7.**
-> El servidor empieza en `feature/r7-acta-backend-1`.
+> **Estado del documento: la rebanada, cerrada el 2026-11-27.** Las decisiones, los escenarios y el servidor (fases A
+> y B) en `feature/r7-acta-backend-1` y `-2`; la web y los escenarios en verde (fases C y D) en
+> `feature/r7-acta-backoffice-1`. Queda pendiente, sin decidir, lo de los minutos oficiales (decisión 1 de `R7.20`).
 
 ---
 
@@ -616,7 +616,27 @@ temporada trae a la vez su calendario y las actas cerradas, y con la primera, su
 | **R7.18** | ✅ 2026-11-27 | **Las tarjetas** (5e). **La tabla**: minuto, jugador, la tarjeta con su icono (una cartulina amarilla, una roja, o dos amarillas en la segunda amarilla) y el comentario cortado; con el icono «Corregir» en cada tarjeta y «Borrar» en las que apuntó el club. **«+ Añadir tarjeta»**, sin el acta cargada. **El formulario**: el jugador, de la convocatoria de la página en su orden, y la tarjeta, obligatorios, con su aviso junto al campo, que se quita al rellenarlo; el minuto y el comentario, opcionales y que se pueden vaciar (se guarda la tarjeta entera, `R7.17a`); con el equipo de la página. La tarjeta repetida y la segunda amarilla con una amarilla suelta las dice arriba el formulario con el mensaje del servidor, ahora «bórrala antes, que queda dentro de la roja por segunda amarilla». **En una de la Federación**, fijos el jugador, el minuto y la tarjeta; solo el comentario. Las reglas, en `cards.ts` con sus pruebas (sacadas de `report.ts`); la tabla, el formulario y el icono, en `CardsSection.vue`, `CardDialog.vue` y `CardMark.vue`. **730 pruebas de piezas** (12 nuevas). Visto en el navegador con los datos del desarrollador, en escritorio y a 375 px: un comentario escrito y vaciado en una tarjeta del acta, que queda como estaba; en un partido sin acta, una amarilla de prueba, la segunda amarilla rechazada con su motivo, y la amarilla borrada. No hace falta relanzar el servidor |
 | **R7.19** | ✅ 2026-11-27 | **Los refuerzos al final de la Plantilla** (decisión 3; operación 89): de cada uno, el nombre, que lleva a su ficha, su equipo, sus actas, las jugadas, las de sin minutos y el último partido, que lleva a su acta; con una línea que dice qué son. Sin refuerzos, la sección no sale; si no se han podido pedir, lo dice en su sección y la plantilla se queda. **El tono de archivo** (5f, `DW-26`, con su nota): los valores de archivo en la paleta, con su contraste AA en las pruebas (el texto suave lleva el suyo: el de siempre no llegaba sobre el papel viejo); el atributo `data-archivo` en la página mientras se ve una temporada archivada, `archive.css` con los fondos, las rayas y la cabecera de las tablas, y el sello «🔒 Temporada 2026-27 · archivada» junto al título del acta, la ficha del equipo y la del jugador. El acta archivada, sin nada que cambiar. **750 pruebas de piezas** (20 nuevas). Visto en el navegador con los datos del desarrollador: el tono, poniendo el atributo a mano en un acta, en los dos modos (la web aún no abre las archivadas); y un refuerzo de prueba apuntado en un acta, visto en la Plantilla con sus enlaces, y anulado. No hace falta relanzar el servidor |
 | **R7.20** | ✅ 2026-11-27 | **Los 156 escenarios de la rebanada en verde**, con axe en los dos modos, un commit por fichero: `acta` (con el soporte de las actas, `acta.ts`: el partido de cada escenario, lo apuntado por la API, el acta de la Federación falsa y la pasada de la ingesta; y el campo de cada partido en el calendario inventado), `acta-convocatoria`, `acta-goles` y `acta-tarjetas` (cada fila de sus tablas lleva su id, `data-goal` y `data-card`), `acta-federacion`, y lo añadido a `resultados`, `jornada` y `plantilla`. **Al ponerlos en verde salió que un escenario pedía algo imposible** (un «Convocado sin minutos» con minutos): decisión 1 de `R7.20`, **la carga no rebaja un «Jugado» del club** (enmienda a `D-133`, punto 5), en su commit con su prueba (**1295 tests**); el escenario, reescrito con el visto bueno del desarrollador y con la marca «cambiado por el club». Aparte, el paso de «Elegir una jornada en el selector la abre», que fallaba desde `R7.15` por la etiqueta nueva del selector. **Pasada entera: 446 de 449** antes de los últimos arreglos; los tres que fallaban (el de los minutos, un descanso que el azar ponía en la primera jornada y un nombre largo que tardó con la máquina cargada) pasan después, cada uno con su fichero. **Hay que relanzar el servidor**. Pendiente, sin decidir: los minutos oficiales de las actas con cambios apuntados (`D-132`) |
+| **R7.21** | ✅ 2026-11-27 | **El cierre.** En el mapa de pantallas (plan del backoffice §3), el acta a verde; y, con un criterio nuevo del desarrollador, una pantalla de varias rebanadas solo es verde con todas hechas: la Plantilla (`✅ R6, ✅ R7, R8, R10`) y la ficha del jugador (`✅ R6, R8, R10`), en ámbar con un ✅ en cada rebanada cerrada; `AGENTS.md`, el estado de este plan y lo aprendido (§9). Cifras: **1295 tests** en el backend; en la web, **730 pruebas de piezas** y **449 escenarios** (293 de antes y 156 de la rebanada), con axe en los dos modos, en unos 17 min: **448 de 449** en la pasada entera. El que falló es de `alta-jugador.feature` (R6), y cada vez uno distinto: escribir en el buscador del alta pasa de los 15 s, o la lista va por detrás de lo escrito. **Pasa igual en `main`** con la misma semilla (comprobado en una copia aparte): no lo trae esta rama, y queda abierto. Pendiente, sin decidir: los minutos oficiales (decisión 1 de `R7.20`) |
 
 ---
 
 ## 9. Lo aprendido
+
+- **Un escenario que pide algo imposible lo delata la base.** El de «le deja los minutos» pedía un «Convocado sin
+  minutos» con minutos, que P4 y la base no dejan; al ponerlo en verde (R7.20) salió además el caso que de verdad
+  importaba, el suplente que juega y el acta no lo dice (cadete), y la carga dejó de rebajar el «Jugado» del club
+  (enmienda a `D-133`).
+- **Un `PATCH` en el que `null` es «no cambia» no deja vaciar nada.** Pasó con los minutos (R7.16, la web en dos
+  pasos) y con el gol y la tarjeta (R7.17a): corregir manda la ficha entera, como el jugador en R6.6.
+- **Un aviso que empuja la pantalla hace que el clic siguiente caiga en otra fila.** Al probar la convocatoria con los
+  datos del desarrollador, «Guardado» bajó la tabla y el clic anuló a otro jugador (R7.16): el aviso flota (`DW-27`).
+- **Un paso de un escenario que busca un texto viejo falla callado si nadie pasa la pasada entera.** El de elegir una
+  jornada buscaba la etiqueta de antes de R7.15 y no se vio hasta R7.20. En cada paso de la web, pasar los ficheros de
+  escenarios de las pantallas que toca.
+- **La Federación falsa guarda una copia del acta al publicarla.** Lo que se le añade después no lo ve la ingesta: el
+  acta se prepara entera y se publica al final (R7.20).
+- **PrimeVue**: el `Dialog` lleva el foco a su ✕ al acabar de aparecer, salvo que algo tenga `autofocus` (se le pone
+  en `@show`, R7.17); la lista de un `Select` tarda en irse al cerrarse, y con otra abierta encima hay dos: los pasos
+  esperan a que no quede ninguna (R7.20).
+- **Cucumber**: las rutas que se le dan en la línea de órdenes no quitan las de `cucumber.mjs`, así que para pasar un
+  fichero hace falta otra configuración; y en un paso con expresión regular, un `(\d+)` llega como número.
