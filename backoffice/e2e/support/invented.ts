@@ -195,6 +195,8 @@ export interface Fixture {
   time?: string
   /** Nada si no se ha jugado. */
   score?: { home: number; away: number }
+  /** El campo, si la federación lo publica (plan R7: lo enseña el acta). */
+  venue?: string
   /**
    * La jornada de descanso de un grupo impar (D-105): la RFFM empareja al que descansa con un equipo ficticio,
    * `restTeam`, sin fecha, sin hora y sin marcador. No cuenta en la clasificación.
@@ -352,6 +354,8 @@ export function playedCompetition(
           home,
           away,
           ...(hasTime ? { time: random.pick(['09:30', '11:00', '12:15', '16:45', '18:30']) } : {}),
+          // El campo, del de casa, sin tirar del azar: así los datos de los escenarios de antes no cambian.
+          venue: `CAMPO MUNICIPAL ${home.code}`,
           ...(number <= played ? { score: { home: random.int(0, 4), away: random.int(0, 4) } } : {}),
         }
       }),

@@ -6,6 +6,7 @@ import type { HeldRequest } from './hold-request.ts'
 import { config } from './config.ts'
 import type { Competition, Season, Team } from './invented.ts'
 import type { PhotoName, Position, ScenarioPlayer } from './players.ts'
+import type { ActaMatch, ActaNotes } from './acta.ts'
 import type { Random } from './random.ts'
 
 /** Lo que los `Given` han dado de alta, para que los pasos siguientes se refieran a ello («el equipo»…). */
@@ -61,6 +62,12 @@ export interface ScenarioData {
   rosterBefore?: string[]
   /** Lo que la Federación publica y lo que el escenario espera de sincronizar (plan R6, parte D). */
   sync?: SyncData
+  /** Los partidos del acta de los que habla el escenario (plan R7), por cómo los nombra: «el partido por jugar»… */
+  matches: Record<string, ActaMatch>
+  /** El partido del que habla el escenario ahora («ese partido», «el partido»). */
+  match?: ActaMatch
+  /** Lo que el escenario ha preparado o leído del acta, para comparar después (plan R7). */
+  acta: ActaNotes
 }
 
 /** Un jugador que publica la ficha de equipo de la Federación falsa. */
@@ -110,7 +117,7 @@ export class ScenarioWorld extends World {
   held?: HeldRequest
   /** El azar del escenario (random.ts): con la misma semilla, los mismos datos. */
   random!: Random
-  data: ScenarioData = { teams: [], pastSeasons: [], ingesting: [], byHealth: {}, players: [] }
+  data: ScenarioData = { teams: [], pastSeasons: [], ingesting: [], byHealth: {}, players: [], matches: {}, acta: {} }
   /** Los datos que le tocaron al escenario, en palabras: salen en el informe si falla. */
   chosen: string[] = []
 
