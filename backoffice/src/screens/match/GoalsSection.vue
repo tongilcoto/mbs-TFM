@@ -130,6 +130,7 @@ async function remove(row: GoalRow) {
           <tr
             v-for="row in rows"
             :key="row.id"
+            :data-goal="row.id"
           >
             <td class="number">
               {{ row.minute }}
