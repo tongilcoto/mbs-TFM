@@ -4,6 +4,7 @@
 // es el nombre como se inventó. Los datos del club se dan de alta por la API (players.ts); «el perfil del jugador»
 // se lee con el buscador por la API (alta-jugador.steps.ts).
 import { After, Given, Then, When } from '@cucumber/cucumber'
+import { lineupRowSays, thePlayer as thePlayerOfActa } from './acta-convocatoria.steps.ts'
 import { expectApi } from '../support/club-api.ts'
 import { addTeamWithoutCompetition, moveRowToSeason, seasonIdOf } from '../support/club-data.ts'
 import { fakeFederation } from '../support/fake-federation.ts'
@@ -648,8 +649,10 @@ Then('la plantilla tiene al jugador una sola vez', async function (this: Scenari
   await this.check('el jugador', () => becomes(this.page, () => rowsNamed(this, this.data.player!.fullName), 1, 'sus filas'))
 })
 
+// En la Plantilla, lo que dice de la Federación; en el acta (plan R7), el estado de su fila en la convocatoria.
 Then('la fila del jugador dice {string}', async function (this: ScenarioWorld, text: string) {
-  await federationOf(this, this.data.player!, text)
+  if (this.data.match) await lineupRowSays(this, thePlayerOfActa(this), text)
+  else await federationOf(this, this.data.player!, text)
 })
 
 Then('la plantilla tiene al jugador dado de alta a mano', async function (this: ScenarioWorld) {
