@@ -570,6 +570,12 @@ lleva la marca. Descartado no marcar ese paso, que pedía tocar el servidor.
 |---|---|---|
 | **1 · Corregir un gol o una tarjeta no vaciaba nada** (en su `PATCH` un `null` era no mandar el campo, `R7.6`; la zona, los lados, la parte del cuerpo y el tipo ni admitían el `null`, y un comentario vacío dejaba el anterior) | Corregir manda el gol entero; la web no deja vaciar; o borrar y volver a crear | **El gol entero**, como el jugador en `R6.6`: `PUT /goals/{id}` y `PUT /cards/{id}` con todos los campos, y lo que no llega o llega `null` queda vacío. En uno del acta, lo de la Federación tiene que llegar igual (si no, `LOCKED_BY_MATCH_REPORT`). Nota en `D-65`. Descartado no dejar vaciar, que dejaba sin arreglo los errores en los goles del acta, y borrar y volver a crear, que no vale para ellos |
 
+**Decisiones de `R7.20`** (2026-11-27, con el desarrollador, al ponerlo en verde):
+
+| Qué | Opciones | Elegida |
+|---|---|---|
+| **1 · El escenario «el acta le pone su estado y le deja los minutos» pedía algo imposible**: un «Convocado sin minutos» con minutos (P4 y la base solo los dejan en «Jugado»). Y en las actas sin cambios apuntados (cadete), el suplente que jugó sale como suplente sin cambio: la carga le quitaba los minutos que el club había puesto | Que la carga no rebaje un «Jugado» del club; o dejarlo como está | **No rebajar el «Jugado» del club** (enmienda a `D-133`, punto 5): se queda «Jugado» con sus minutos y el dorsal del acta, la copia del acta lo guarda como lo trajo y la fila lleva la marca «Cambiado por el club». El fallo del club (un «Jugado» a quien no jugó) queda a la vista con la marca. El escenario se reescribe. **Pendiente, sin decidir**: los minutos oficiales de las actas con cambios apuntados, que cambiaría `D-132` |
+
 **Lo que no lleva botón**: cargar el acta a mano (comprobado el 2026-11-26, al abrir la fase C). Además de la ingesta
 programada, la carga entra con el ↻ de cada competición (`POST /ingestion-runs`, sin antirrebote) y con el enganche
 de un equipo (`D-67`): las dos lanzan la pasada entera, actas incluidas, así que un equipo enganchado a mitad de

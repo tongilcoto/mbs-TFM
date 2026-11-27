@@ -345,10 +345,14 @@ public struct IngestMatchReports: Sendable {
                     try await r.appearances.delete(existing.id)
                 }
                 let kept = existing.flatMap { $0.teamID == teamID ? $0 : nil }
+                // **Un «Jugado» del club no se rebaja** (enmienda a `D-133`, punto 5; R7.20): en las actas sin cambios
+                // apuntados, el suplente que jugó sale como suplente sin cambio, y el club sabe más. Se queda «Jugado»
+                // con sus minutos; la copia guarda lo que dice el acta, y la diferencia lleva la marca (`D-134`).
+                let stored: AppearanceStatus = kept?.status == .jugado ? .jugado : status
                 try await r.appearances.save(Appearance(
                     id: kept?.id ?? AppearanceID(raw: ids.next()), playerID: row.id, matchID: due.match.id,
-                    teamID: teamID, status: status, shirtNumber: shirt,
-                    minutes: status == .jugado ? kept?.minutes : nil,
+                    teamID: teamID, status: stored, shirtNumber: shirt,
+                    minutes: stored == .jugado ? kept?.minutes : nil,
                     createdAt: kept?.createdAt ?? now, updatedAt: now))
                 loaded.lineup.append(ReportLineupEntry(playerID: row.id, teamID: teamID, status: status))
             }

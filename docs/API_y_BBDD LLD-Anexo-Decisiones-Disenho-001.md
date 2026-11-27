@@ -6058,6 +6058,15 @@ se siguen borrando con el acta cargada.
 acta cargada el club puede corregir la convocatoria; y el partido guarda una copia de la convocatoria del acta, lo
 que esta entrada descartaba para cada apunte.
 
+**Enmienda al punto 5** (2026-11-27, `R7.20`, el desarrollador): **la carga no rebaja un «Jugado» del club**. Si el
+club tenía a un jugador «Jugado» y el acta lo trae como suplente sin cambio, se queda «Jugado», con sus minutos y el
+dorsal del acta; la copia del acta lo guarda como lo trajo, y la diferencia lleva la marca «Cambiado por el club»
+([D-134], punto 4). En las actas sin cambios apuntados (las de cadete, por ejemplo) el suplente que jugó sale así, y
+el club sabe más que el acta. A cambio, el «Jugado» que el club puso por error a quien no jugó ya no lo corrige la
+carga: queda a la vista con la marca, y el club lo anula. Lo que queda pendiente, sin decidir: los minutos oficiales
+de las actas con los cambios apuntados (la duración por categoría y federación, y cómo se sabe qué actas los traen),
+que cambiaría [D-132].
+
 ### D-134 · La convocatoria: sin fila es «no convocado»; «Convocado» y «Convocado sin minutos», un solo estado
 
 **Lo que lo obligó a decidirse** (2026-11-22 y 23, rebanada 7, decisión 5 del plan R7, sobre una maqueta). La
