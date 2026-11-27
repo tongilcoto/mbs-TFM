@@ -124,6 +124,7 @@ async function remove(row: CardRow) {
           <tr
             v-for="row in rows"
             :key="row.id"
+            :data-card="row.id"
           >
             <td class="number">
               {{ row.minute }}
