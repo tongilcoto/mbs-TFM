@@ -83,14 +83,9 @@ extension APIHandler {
         switch input.body {
         case .json(let json): body = json
         }
-        // **Lo que no llega no cambia, y un `null` tampoco** (R7.6, `D-65`).
-        let command = UpdateCard.Command(type: body._type?.toDomain(), isSecondYellow: body.isSecondYellow,
+        // **La tarjeta entera**: lo que no llega queda vacío (R7.17).
+        let command = UpdateCard.Command(type: body._type.toDomain(), isSecondYellow: body.isSecondYellow,
                                          minute: body.minute, comment: body.comment)
-        guard !command.isEmpty else {
-            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
-                status: 400, code: .EMPTY_PATCH, title: "El cuerpo debe traer al menos un campo",
-                detail: "minProperties: 1"))))
-        }
         let clock = self.clock
         let card = try await unitOfWork.withRepositories(actor: actor) { r in
             try await UpdateCard(repositories: Self.cardRepositories(r), clock: clock).execute(id, command)

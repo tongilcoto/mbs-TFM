@@ -56,9 +56,9 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `GET /v1/appearances?matchId=` \| `?playerId=` · `GET /v1/appearances/{id}`           | Backoffice R7.6: la convocatoria; sin fila, «no convocado» (`D-134`) |
 | `POST /v1/appearances` · `PATCH /v1/appearances/{id}` · `DELETE /v1/appearances/{id}` | Backoffice R7.6: apuntar con el equipo del partido (`D-128`) y el estado según la hora (`D-133`); R7.16: lo que trajo el acta no se quita (enmienda a `D-134`) |
 | `GET /v1/goals?…` · `GET /v1/goals/{id}`                                              | Backoffice R7.7: los goles de un partido, un equipo o un jugador, paginados (`D-47`, `D-49`) |
-| `POST /v1/goals` · `PATCH /v1/goals/{id}` · `DELETE /v1/goals/{id}`                   | Backoffice R7.7: desde la hora y sin el acta cargada; en uno del acta, lo de la federación queda fijo (`D-135`, `D-137`) |
+| `POST /v1/goals` · `PUT /v1/goals/{id}` · `DELETE /v1/goals/{id}`                      | Backoffice R7.7: desde la hora y sin el acta cargada; en uno del acta, lo de la federación queda fijo (`D-135`, `D-137`) |
 | `GET /v1/cards?matchId=` \| `?playerId=` · `GET /v1/cards/{id}`                       | Backoffice R7.8: las tarjetas de un partido, de un jugador o de los dos (`D-47`) |
-| `POST /v1/cards` · `PATCH /v1/cards/{id}` · `DELETE /v1/cards/{id}`                   | Backoffice R7.8: con el equipo del partido (`D-128`); la segunda amarilla, una roja (`D-45`); en una del acta, solo el comentario (`D-136`) |
+| `POST /v1/cards` · `PUT /v1/cards/{id}` · `DELETE /v1/cards/{id}`                      | Backoffice R7.8: con el equipo del partido (`D-128`); la segunda amarilla, una roja (`D-45`); en una del acta, solo el comentario (`D-136`) |
 | `GET /v1/teams/{id}/registrations/{seasonId}/reinforcements`                          | Backoffice R7.9: los refuerzos de la plantilla, ya contados (`D-128`, la operación 89) |
 | Las otras 45 del *spec*                                                               | ⛔ no generadas — [§7](#7-el-spec) |
 

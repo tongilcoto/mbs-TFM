@@ -91,12 +91,12 @@ struct CardUseCaseTests {
         }
     }
 
-    @Test("corregir cambia solo lo que llega")
-    func updateOnlyWhatArrives() async throws {
+    @Test("corregir guarda la tarjeta entera: lo que llega, y vacío lo que no (R7.17)")
+    func updateReplacesTheCard() async throws {
         let s = try await A.seed()
         let card = try await Self.create(s).execute(Self.command(s, .amarilla, minute: 30))
-        let updated = try await Self.update(s).execute(card.id, .init(comment: "falta táctica"))
-        #expect(updated.minute?.value == 30)
+        let updated = try await Self.update(s).execute(card.id, .init(type: .amarilla, comment: "falta táctica"))
+        #expect(updated.minute == nil)
         #expect(updated.type == .amarilla)
         #expect(updated.comment?.value == "falta táctica")
     }
@@ -108,10 +108,14 @@ struct CardUseCaseTests {
                         type: .amarilla, minute: try MatchMinute(20), fromReport: true,
                         createdAt: A.epoch, updatedAt: A.epoch)
         await s.store.save(card)
-        let updated = try await Self.update(s).execute(card.id, .init(comment: "lo dijo el árbitro"))
+        let updated = try await Self.update(s).execute(
+            card.id, .init(type: .amarilla, minute: 20, comment: "lo dijo el árbitro"))
         #expect(updated.comment?.value == "lo dijo el árbitro")
         await #expect(throws: DomainError.lockedByMatchReport(field: "minute")) {
-            try await Self.update(s).execute(card.id, .init(minute: 25))
+            try await Self.update(s).execute(card.id, .init(type: .amarilla, minute: 25))
+        }
+        await #expect(throws: DomainError.lockedByMatchReport(field: "minute")) {
+            try await Self.update(s).execute(card.id, .init(type: .amarilla))
         }
         await #expect(throws: DomainError.lockedByMatchReport(field: "id")) {
             try await DeleteCard(repositories: Self.repositories(s.store)).execute(card.id)

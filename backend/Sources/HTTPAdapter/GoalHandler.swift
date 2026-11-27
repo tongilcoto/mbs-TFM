@@ -97,17 +97,13 @@ extension APIHandler {
             id = GoalID(raw: try Self.uuid(input.path.goalId, field: "goalId"))
             fields = try Self.goalFields(
                 scorer: body.scorerPlayerId, assist: body.assistPlayerId, assisted: body.assisted,
-                minute: body.minute, zone: body.zone, attackSide: body.attackSide, shotSide: body.shotSide,
-                bodyPart: body.bodyPart, playType: body.playType, comment: body.comment)
+                minute: body.minute, zone: body.zone?.value1, attackSide: body.attackSide?.value1,
+                shotSide: body.shotSide?.value1, bodyPart: body.bodyPart?.value1, playType: body.playType?.value1,
+                comment: body.comment)
         } catch let error as InvalidUUID {
             return .badRequest(Self.invalidUUID(error))
         }
-        // `minProperties: 1`, que el generador ignora (`D-65`).
-        guard !fields.isEmpty else {
-            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
-                status: 400, code: .EMPTY_PATCH, title: "El cuerpo debe traer al menos un campo",
-                detail: "minProperties: 1"))))
-        }
+        // **El gol entero**: lo que no llega queda vacío (R7.17).
         let clock = self.clock
         let goal = try await unitOfWork.withRepositories(actor: actor) { r in
             try await UpdateGoal(repositories: Self.goalRepositories(r), clock: clock).execute(id, fields)

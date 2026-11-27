@@ -84,22 +84,16 @@ public struct GoalFields: Sendable {
         self.comment = comment
     }
 
-    public var isEmpty: Bool {
-        scorer == nil && assist == nil && assisted == nil && minute == nil && zone == nil && attackSide == nil
-            && shotSide == nil && bodyPart == nil && playType == nil && comment == nil
-    }
-
-    /// El gol con lo que trae el cuerpo encima de lo que tenía: **lo que no llega
-    /// no cambia** (R7.6, `D-65`).
+    /// El gol con **lo que trae el cuerpo y nada más**: lo que no llega queda vacío
+    /// (R7.17, como el jugador en R6.6). Del gol de antes solo quedan su identidad,
+    /// si es del acta y cuándo se creó.
     func applied(to goal: Goal, updatedAt: Date) throws -> Goal {
         Goal(
             id: goal.id, matchID: goal.matchID, scoringTeamID: goal.scoringTeamID,
-            concedingTeamID: goal.concedingTeamID, scorer: scorer ?? goal.scorer, assist: assist ?? goal.assist,
-            assisted: assisted ?? goal.assisted, minute: try minute.map(MatchMinute.init) ?? goal.minute,
-            zone: zone ?? goal.zone, attackSide: attackSide ?? goal.attackSide, shotSide: shotSide ?? goal.shotSide,
-            bodyPart: bodyPart ?? goal.bodyPart, playType: playType ?? goal.playType,
-            comment: try comment.map(EntryComment.make) ?? goal.comment, fromReport: goal.fromReport,
-            createdAt: goal.createdAt, updatedAt: updatedAt)
+            concedingTeamID: goal.concedingTeamID, scorer: scorer, assist: assist, assisted: assisted ?? false,
+            minute: try minute.map(MatchMinute.init), zone: zone, attackSide: attackSide, shotSide: shotSide,
+            bodyPart: bodyPart, playType: playType, comment: try EntryComment.make(comment),
+            fromReport: goal.fromReport, createdAt: goal.createdAt, updatedAt: updatedAt)
     }
 }
 
@@ -197,9 +191,9 @@ public struct CreateGoal: Sendable {
     }
 }
 
-/// `PATCH /v1/goals/{id}` (R7.7): corregir un gol o completar su desglose. **Lo que
-/// no llega no cambia**, y un `null` tampoco (R7.6). En uno del acta, lo de la
-/// federación queda fijo (`D-135`, punto 6).
+/// `PUT /v1/goals/{id}` (R7.7, R7.17): corregir un gol o completar su desglose, con
+/// **el gol entero**: lo que no llega queda vacío. En uno del acta, lo de la
+/// federación llega igual (`D-135`, punto 6).
 public struct UpdateGoal: Sendable {
     private let r: GoalRepositories
     private let clock: any Clock

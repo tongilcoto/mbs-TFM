@@ -1623,7 +1623,7 @@ Tres lecturas que no son evidentes en la tabla:
 | **POST** | `/v1/cards` | `CreateCard` | **201** + `CardResponse` | 400, **403** (rol), **409** (ya tiene tarjeta de ese tipo en ese partido), **422** (jugador/partido/equipo inexistente, equipo ajeno al partido, jugador que no es del club esa temporada, temporada archivada, antes de la hora de comienzo, acta cargada, `isSecondYellow` sin `roja`, amarilla suelta preexistente) |
 | **GET** | `/v1/cards?matchId=` **y/o** `?playerId=` | `ListCards` | **200** + `[CardResponse]` | 400 (sin ámbito), 404 (el recurso del ámbito no existe) |
 | **GET** | `/v1/cards/{id}` | `GetCard` | **200** + `CardResponse` | 404 |
-| **PATCH** | `/v1/cards/{id}` | `UpdateCard` | **200** + `CardResponse` | 400, **403** (rol), 404, **409**, **422** (`isSecondYellow` sin `roja`, lo de la federación en una del acta, temporada archivada) |
+| **PUT** | `/v1/cards/{id}` | `UpdateCard` (la tarjeta entera, R7.17) | **200** + `CardResponse` | 400, **403** (rol), 404, **409**, **422** (`isSecondYellow` sin `roja`, lo de la federación en una del acta, temporada archivada) |
 | **DELETE** | `/v1/cards/{id}` | `DeleteCard` | **204** (borrado lógico) | **403** (rol), 404, **422** (es del acta, temporada archivada) |
 
 - **Segunda entidad hija de `Match`**, con la plantilla de `Appearance`: ruta plana con ámbito, CRUD
@@ -1690,7 +1690,7 @@ Tres lecturas que no son evidentes en la tabla:
 | **POST** | `/v1/goals` | `CreateGoal` | **201** + `GoalResponse` | 400, **403** (rol), **422** (partido inexistente, equipo ajeno al partido, ningún equipo propio, antes de la hora de comienzo, acta cargada, goleador/asistente que no es del club esa temporada o del lado que no toca, asistencia en gol en propia, penalti fuera del área o con lado del remate) |
 | **GET** | `/v1/goals?matchId=` \| `?scoringTeamId=` \| `?concedingTeamId=` \| `?scorerPlayerId=` | `ListGoals` | **200** + página de `GoalResponse` | 400 (sin ámbito), 404 (el recurso del ámbito no existe) |
 | **GET** | `/v1/goals/{id}` | `GetGoal` | **200** + `GoalResponse` | 404 |
-| **PATCH** | `/v1/goals/{id}` | `UpdateGoal` | **200** + `GoalResponse` | 400, **403** (rol), 404, **422** (también lo de la federación en uno del acta) |
+| **PUT** | `/v1/goals/{id}` | `UpdateGoal` (el gol entero, R7.17) | **200** + `GoalResponse` | 400, **403** (rol), 404, **422** (también lo de la federación en uno del acta) |
 | **DELETE** | `/v1/goals/{id}` | `DeleteGoal` | **204** (borrado lógico) | **403** (rol), 404, **422** (es del acta, temporada archivada) |
 
 - **Cierra el contrato.** Tercera hija de `Match`, sin novedades de forma —ruta plana, ámbito, CRUD,

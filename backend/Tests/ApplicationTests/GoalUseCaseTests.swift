@@ -135,31 +135,40 @@ struct GoalUseCaseTests {
 
     // ── Corregir y borrar ───────────────────────────────────────────────────
 
-    @Test("completar el desglose cambia solo lo que llega")
-    func updateOnlyWhatArrives() async throws {
+    @Test("corregir guarda el gol entero: lo que llega, y vacío lo que no (R7.17)")
+    func updateReplacesTheGoal() async throws {
         let s = try await A.seed()
         let goal = try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.cadeteA.id,
-                                                    GoalFields(scorer: s.juan.id, minute: 10))
-        let updated = try await Self.update(s).execute(goal.id, GoalFields(zone: .areaPenalti, playType: .juegoAbierto))
+                                                    GoalFields(scorer: s.juan.id, minute: 10, zone: .areaChica,
+                                                               comment: "de cabeza"))
+        let updated = try await Self.update(s).execute(
+            goal.id, GoalFields(scorer: s.juan.id, minute: 10, playType: .juegoAbierto))
         #expect(updated.scorer == s.juan.id)
         #expect(updated.minute?.value == 10)
-        #expect(updated.zone == .areaPenalti)
         #expect(updated.playType == .juegoAbierto)
+        #expect(updated.zone == nil)
+        #expect(updated.comment == nil)
+        #expect(updated.createdAt == goal.createdAt)
     }
 
     @Test("en un gol del acta se elige el tipo, pero no el goleador ni el penalti (D-135, punto 6)")
     func reportGoalLocks() async throws {
         let s = try await A.seed()
         let goal = try await Self.fromReport(s, scorer: s.juan.id, minute: 20)
-        let updated = try await Self.update(s).execute(goal.id, GoalFields(playType: .faltaDirecta, comment: "golazo"))
+        let updated = try await Self.update(s).execute(
+            goal.id, GoalFields(scorer: s.juan.id, minute: 20, playType: .faltaDirecta, comment: "golazo"))
         #expect(updated.playType == .faltaDirecta)
         #expect(updated.comment?.value == "golazo")
         #expect(updated.fromReport)
         await #expect(throws: DomainError.lockedByMatchReport(field: "scorerPlayerId")) {
-            try await Self.update(s).execute(goal.id, GoalFields(scorer: s.pedro.id))
+            try await Self.update(s).execute(goal.id, GoalFields(scorer: s.pedro.id, minute: 20))
         }
         await #expect(throws: DomainError.lockedByMatchReport(field: "playType")) {
-            try await Self.update(s).execute(goal.id, GoalFields(playType: .penalti))
+            try await Self.update(s).execute(goal.id, GoalFields(scorer: s.juan.id, minute: 20, playType: .penalti))
+        }
+        // Lo de la federación tiene que llegar: sin el minuto, sería quitarlo.
+        await #expect(throws: DomainError.lockedByMatchReport(field: "minute")) {
+            try await Self.update(s).execute(goal.id, GoalFields(scorer: s.juan.id, playType: .faltaDirecta))
         }
     }
 

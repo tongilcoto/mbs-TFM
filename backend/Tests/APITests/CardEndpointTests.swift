@@ -145,14 +145,15 @@ struct CardEndpointTests {
             try await (app.db(.control) as! any SQLDatabase).raw("""
                 UPDATE \(ident: Self.schema).cards SET from_report = true WHERE id = \(bind: UUID(uuidString: id)!)
                 """).run()
-            try await Self.send(app, .PATCH, "/v1/cards/\(id)", json: #"{"comment": "protestar"}"#) {
+            let whole = #""type": "amarilla", "isSecondYellow": false"#
+            try await Self.send(app, .PUT, "/v1/cards/\(id)", json: #"{\#(whole), "minute": 20, "comment": "protestar"}"#) {
                 (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .ok)
                 let card = try A.decode(Components.Schemas.CardResponse.self, response)
                 #expect(card.comment == "protestar")
                 #expect(card.fromReport)
             }
-            try await Self.send(app, .PATCH, "/v1/cards/\(id)", json: #"{"minute": 25}"#) {
+            try await Self.send(app, .PUT, "/v1/cards/\(id)", json: #"{\#(whole), "minute": 25, "comment": null}"#) {
                 (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .unprocessableEntity)
                 #expect(try A.code(response) == "LOCKED_BY_MATCH_REPORT")

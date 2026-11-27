@@ -4013,6 +4013,10 @@ la documentación publicada; no para el compilador.
   escribir el *spec*; se vio al no haber caso del `Output` que devolver. Es el efecto que esta decisión
   buscaba, en la dirección contraria a la prevista: no solo el código se ata al contrato, también el contrato
   se completa al escribir el código.
+- **En un `PATCH`, `null` es «no lo cambio»** *(nota de R7.17)*: el código generado no distingue un campo que no
+  llega de uno que llega `null`. Donde hace falta vaciar un campo, la corrección **manda la ficha entera**
+  (`PUT`) y lo que no llega queda vacío: el jugador desde R6.6, y el gol y la tarjeta desde R7.17 (la zona o un
+  comentario elegidos por error no tenían manera de quitarse).
 
 [soar-features]: https://swiftpackageindex.com/apple/swift-openapi-generator/documentation/swift-openapi-generator/supported-openapi-features
 
