@@ -16,14 +16,12 @@ import { asResult } from '../../api/result'
 import type { components } from '../../api/schema'
 import LoadError from '../../components/LoadError.vue'
 import NoticeBox from '../../components/NoticeBox.vue'
-import ScrollBox from '../../components/ScrollBox.vue'
 import { competitionLabel, teamName, teamNames } from '../../theme/names'
 import { type Season, toAddress } from '../home/seasons'
 import { isTeamCode } from '../sync-team/link'
 import { competitionPath, matchPath, tabPath } from '../team/header'
 import { fetchAllMatches } from '../team/matches'
 import {
-  cardRows,
   hasReport,
   hasStarted,
   matchOptions,
@@ -35,6 +33,7 @@ import {
   situationOf,
   whenAndWhere,
 } from './report'
+import CardsSection from './CardsSection.vue'
 import GoalsSection from './GoalsSection.vue'
 import LineupSection from './LineupSection.vue'
 import { lineupRows } from './lineup'
@@ -104,7 +103,6 @@ const lineup = computed(() => {
 })
 // En una temporada archivada, nada se cambia (5f). La pasada sí: el club la puede completar (decisión 8).
 const editable = computed(() => ready.value !== undefined && ready.value.season.archivedAt == null)
-const cards = computed(() => (ready.value ? cardRows(ready.value.cards, ready.value.players) : []))
 const resultsLink = computed(() => (ready.value ? tabPath('resultados', ready.value.season.label, ready.value.team.id) : '/'))
 const roundLink = computed(() =>
   ready.value
@@ -346,64 +344,16 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
         @changed="load(true)"
       />
 
-      <section aria-labelledby="cards-title">
-        <h2 id="cards-title">
-          Tarjetas
-        </h2>
-        <ScrollBox
-          v-if="cards.length > 0"
-          label="Tarjetas"
-        >
-          <table class="report-table">
-            <caption class="visually-hidden">
-              Tarjetas
-            </caption>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  class="number"
-                >
-                  Minuto
-                </th>
-                <th scope="col">
-                  Jugador
-                </th>
-                <th scope="col">
-                  Tarjeta
-                </th>
-                <th scope="col">
-                  Comentarios
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in cards"
-                :key="row.id"
-              >
-                <td class="number">
-                  {{ row.minute }}
-                </td>
-                <td>{{ row.player }}</td>
-                <td>{{ row.card }}</td>
-                <td
-                  class="comment"
-                  :title="row.comment"
-                >
-                  {{ row.comment ?? '' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollBox>
-        <p
-          v-else
-          class="empty"
-        >
-          No hay tarjetas apuntadas.
-        </p>
-      </section>
+      <CardsSection
+        :cards="state.cards"
+        :match-id="state.match.id"
+        :team-id="state.team.id"
+        :lineup="lineup"
+        :players="state.players"
+        :report-loaded="state.match.reportLoadedAt != null"
+        :editable="editable"
+        @changed="load(true)"
+      />
     </template>
   </template>
 </template>
@@ -488,49 +438,6 @@ h2 {
 }
 .situation {
   margin: 1rem 0;
-}
-.report-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--p-content-background);
-  font-size: 0.9375rem;
-}
-th,
-td {
-  padding: 0.375rem 0.5rem;
-  text-align: left;
-  vertical-align: middle;
-  border-bottom: 1px solid var(--p-content-border-color);
-}
-thead th {
-  font-size: 0.8125rem;
-  color: var(--p-text-muted-color);
-  white-space: nowrap;
-}
-.number {
-  width: 1px;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-/* Los no convocados, apagados: la lista es la plantilla entera (decisión 5a). */
-.absent td {
-  color: var(--p-text-muted-color);
-}
-.tag {
-  margin-left: 0.375rem;
-  font-size: 0.8125rem;
-  color: var(--p-text-muted-color);
-}
-/* El comentario, cortado en la tabla; entero al pasar el ratón (decisión 5d). */
-.comment {
-  max-width: 16rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.empty {
-  color: var(--p-text-muted-color);
 }
 /* Lo lee el lector de pantalla y no se ve. */
 .visually-hidden {

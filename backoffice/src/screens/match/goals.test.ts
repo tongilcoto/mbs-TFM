@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { components } from '../../api/schema'
-import { draftOf, emptyDraft, formShape, goalBody, goalRows, playerOptions, readGoalMinute, tidy } from './goals'
+import { draftOf, emptyDraft, formShape, goalBody, goalRows, playerOptions, readMatchMinute, tidy } from './goals'
 import type { LineupRow } from './lineup'
 
 // Los goles del acta (plan R7, decisiones 5d y 7; R7.3, P5 y P6; D-52, D-131, D-135, D-137; decisión 1 de R7.17).
@@ -149,10 +149,10 @@ describe('lo que se guarda: el gol entero (decisión 1 de R7.17)', () => {
   })
 
   test('el minuto, vacío o de 0 a 120', () => {
-    expect(readGoalMinute('')).toEqual({ ok: true, minute: null })
-    expect(readGoalMinute(' 0 ')).toEqual({ ok: true, minute: 0 })
-    expect(readGoalMinute('120')).toEqual({ ok: true, minute: 120 })
-    for (const text of ['121', '-1', '7,5', 'diez']) expect(readGoalMinute(text)).toEqual({ ok: false, reason: 'El minuto va de 0 a 120' })
+    expect(readMatchMinute('')).toEqual({ ok: true, minute: null })
+    expect(readMatchMinute(' 0 ')).toEqual({ ok: true, minute: 0 })
+    expect(readMatchMinute('120')).toEqual({ ok: true, minute: 120 })
+    for (const text of ['121', '-1', '7,5', 'diez']) expect(readMatchMinute(text)).toEqual({ ok: false, reason: 'El minuto va de 0 a 120' })
   })
 })
 

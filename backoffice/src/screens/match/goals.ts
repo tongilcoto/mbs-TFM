@@ -198,8 +198,8 @@ export function tidy(draft: GoalDraft, isOwnTeam: (teamId: string) => boolean): 
   }
 }
 
-// El minuto: vacío (no se apuntó) o de 0 a 120, que cubre la prórroga.
-export function readGoalMinute(text: string): { ok: true; minute: number | null } | { ok: false; reason: string } {
+// El minuto de un gol o de una tarjeta: vacío (no se apuntó) o de 0 a 120, que cubre la prórroga.
+export function readMatchMinute(text: string): { ok: true; minute: number | null } | { ok: false; reason: string } {
   const value = text.trim()
   if (value === '') return { ok: true, minute: null }
   const minute = Number(value)

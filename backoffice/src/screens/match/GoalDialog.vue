@@ -22,7 +22,7 @@ import FormField from '../../components/FormField.vue'
 import LoadError from '../../components/LoadError.vue'
 import { shownName } from '../../components/playerName'
 import { optionsOf } from '../../theme/names'
-import { creation, draftOf, emptyDraft, formShape, goalBody, type GoalDraft, playerOptions, readGoalMinute, tidy } from './goals'
+import { creation, draftOf, emptyDraft, formShape, goalBody, type GoalDraft, playerOptions, readMatchMinute, tidy } from './goals'
 import type { LineupRow } from './lineup'
 
 type Match = components['schemas']['MatchDetailResponse']
@@ -84,7 +84,7 @@ async function focusFirst() {
 onMounted(focusFirst)
 
 async function save() {
-  const read = readGoalMinute(draft.value.minute)
+  const read = readMatchMinute(draft.value.minute)
   if (!read.ok) {
     minuteProblem.value = read.reason
     await nextTick()

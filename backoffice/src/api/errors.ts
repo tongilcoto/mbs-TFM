@@ -75,7 +75,7 @@ const messages: Record<ProblemCode, string> = {
   TEAM_NOT_IN_MATCH: 'Ese equipo no juega este partido.',
   PLAYER_NOT_IN_SEASON: 'Ese jugador no está en ninguna plantilla del club esta temporada.',
   STATUS_CHANGE_NOT_ALLOWED: 'Ese cambio no se puede hacer: anula al jugador y vuelve a apuntarlo.',
-  LOOSE_YELLOW_EXISTS: 'Ese jugador tiene una amarilla suelta en este partido: bórrala antes de apuntar la segunda amarilla.',
+  LOOSE_YELLOW_EXISTS: 'Ese jugador tiene una amarilla suelta en este partido: bórrala antes, que queda dentro de la roja por segunda amarilla.',
 
   // La foto de un jugador (plan R6, decisiones 1 a 3)
   NOT_AN_IMAGE: 'El fichero no es una imagen.',

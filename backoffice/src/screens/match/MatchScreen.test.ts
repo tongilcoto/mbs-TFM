@@ -71,12 +71,17 @@ interface Fake {
 let writes: { method: string; path: string; body?: Record<string, unknown> }[] = []
 let stored: Record<string, unknown>[] = []
 let storedGoals: Record<string, unknown>[] = []
+let storedCards: Record<string, unknown>[] = []
+// Lo que responde el servidor al apuntar una tarjeta, si no la guarda.
+let cardRefusal: Response | undefined
 
 function fakeServer(fake: Fake = {}) {
   const asked: string[] = []
   writes = []
   stored = (fake.appearances ?? []) as Record<string, unknown>[]
   storedGoals = (fake.goals ?? []) as Record<string, unknown>[]
+  storedCards = (fake.cards ?? []) as Record<string, unknown>[]
+  cardRefusal = undefined
   vi.stubGlobal('fetch', async (request: Request) => {
     const url = new URL(request.url)
     const path = url.pathname.replace('/api/v1', '')
@@ -85,6 +90,7 @@ function fakeServer(fake: Fake = {}) {
       writes.push({ method: request.method, path, body })
       const id = path.split('/')[2]
       if (path.startsWith('/goals')) return goalWrite(request.method, id, body)
+      if (path.startsWith('/cards')) return cardWrite(request.method, id, body)
       if (request.method === 'POST') {
         const created = appearance(String(body!.playerId), { ...body, id: `a-${String(body!.playerId)}` })
         stored = [...stored, created]
@@ -111,7 +117,7 @@ function fakeServer(fake: Fake = {}) {
     if (path === '/players/x') return Response.json(player('x', 'JUAN DEL OTRO', null, TEAM_B))
     if (path === '/appearances') return Response.json(stored)
     if (path === '/goals') return Response.json({ data: storedGoals, total: storedGoals.length, page: 1, perPage: 100 })
-    if (path === '/cards') return Response.json(fake.cards ?? [])
+    if (path === '/cards') return Response.json(storedCards)
     if (path === '/matches') {
       const data = fake.calendar ?? [match(fake.match instanceof Response ? {} : fake.match)]
       return Response.json({ data, total: data.length, page: 1, perPage: 100 })
@@ -135,6 +141,36 @@ function goalWrite(method: string, id: string | undefined, body: Record<string, 
   storedGoals = storedGoals.map((row) => (row.id === id ? { ...row, ...body } : row))
   return Response.json(storedGoals.find((row) => row.id === id))
 }
+
+// Las tarjetas, igual: el alta (o lo que responda el servidor si no la guarda), la tarjeta entera y el borrado.
+function cardWrite(method: string, id: string | undefined, body: Record<string, unknown> | undefined) {
+  if (method === 'POST') {
+    if (cardRefusal) return cardRefusal
+    const created = card('c-new', body)
+    storedCards = [...storedCards, created]
+    return Response.json(created, { status: 201 })
+  }
+  if (method === 'DELETE') {
+    storedCards = storedCards.filter((row) => row.id !== id)
+    return new Response(null, { status: 204 })
+  }
+  storedCards = storedCards.map((row) => (row.id === id ? { ...row, ...body } : row))
+  return Response.json(storedCards.find((row) => row.id === id))
+}
+
+const card = (id: string, fields: Record<string, unknown> = {}) => ({
+  id,
+  playerId: 'p1',
+  matchId: MATCH,
+  teamId: TEAM,
+  type: 'amarilla',
+  isSecondYellow: false,
+  comment: null,
+  fromReport: false,
+  createdAt: 'x',
+  updatedAt: 'x',
+  ...fields,
+})
 
 const goal = (id: string, fields: Record<string, unknown> = {}) => ({
   id,
@@ -732,6 +768,148 @@ describe('los goles (R7.17)', () => {
       await fireEvent.click(form().getByRole('combobox', { name: 'Tipo de jugada' }))
       expect(screen.queryByRole('option', { name: 'Penalti' })).not.toBeInTheDocument()
       expect(screen.getByRole('option', { name: 'Falta directa' })).toBeInTheDocument()
+    })
+  })
+})
+
+describe('las tarjetas (R7.18)', () => {
+  const form = () => within(screen.getByRole('dialog'))
+  const cardWrites = () => writes.filter((write) => write.path.startsWith('/cards'))
+
+  async function choosePlayer(name: string) {
+    await fireEvent.click(form().getByRole('combobox', { name: /^Jugador/ }))
+    await fireEvent.mouseDown(await screen.findByRole('option', { name }))
+  }
+
+  test('cada tarjeta con su icono: una cartulina amarilla, una roja, o dos amarillas', async () => {
+    fakeServer({
+      cards: [
+        card('c1', { minute: 10 }),
+        card('c2', { playerId: 'p2', type: 'roja', minute: 30 }),
+        card('c3', { type: 'roja', isSecondYellow: true, minute: 60 }),
+      ],
+    })
+    await openReport()
+    await title()
+
+    const rows = within(screen.getByRole('table', { name: 'Tarjetas' })).getAllByRole('row').slice(1)
+    const marks = rows.map((row) => [...row.querySelectorAll('.cartulina')].map((mark) => (mark.classList.contains('roja') ? 'roja' : 'amarilla')))
+    const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 3).map((cell) => cell.textContent?.trim())
+    expect(rows.map((row) => cells(row).join(' '))).toEqual([
+      "10' Luis Pérez Amarilla",
+      "30' Ana Ruiz Roja directa",
+      "60' Luis Pérez Segunda amarilla",
+    ])
+    expect(marks).toEqual([['amarilla'], ['roja'], ['amarilla', 'amarilla']])
+  })
+
+  test('sin jugador ni tarjeta no se guarda, y el formulario dice qué falta', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir tarjeta' }))
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+    expect(await form().findByText('Elige el jugador')).toBeInTheDocument()
+    expect(form().getByText('Elige la tarjeta')).toBeInTheDocument()
+    expect(cardWrites()).toEqual([])
+    await fireEvent.click(form().getByRole('radio', { name: 'Amarilla' }))
+    expect(form().queryByText('Elige la tarjeta')).not.toBeInTheDocument()
+    expect(form().getByText('Elige el jugador')).toBeInTheDocument()
+  })
+
+  test('con el jugador y la tarjeta se guarda, con el equipo de la página y sin minuto', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir tarjeta' }))
+    await choosePlayer('9 · Luis Pérez')
+    await fireEvent.click(form().getByRole('radio', { name: 'Segunda amarilla' }))
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() =>
+      expect(cardWrites()).toEqual([
+        {
+          method: 'POST',
+          path: '/cards',
+          body: { type: 'roja', isSecondYellow: true, minute: null, comment: null, playerId: 'p1', matchId: MATCH, teamId: TEAM },
+        },
+      ]),
+    )
+    expect(within(await screen.findByRole('table', { name: 'Tarjetas' })).getByText('Segunda amarilla')).toBeInTheDocument()
+  })
+
+  test('si el servidor no la guarda, el formulario dice por qué', async () => {
+    fakeServer({ cards: [card('c1')] })
+    await openReport()
+    await title()
+    cardRefusal = problem(422, 'LOOSE_YELLOW_EXISTS')
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir tarjeta' }))
+    await choosePlayer('9 · Luis Pérez')
+    await fireEvent.click(form().getByRole('radio', { name: 'Segunda amarilla' }))
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+    expect(
+      await form().findByText('Ese jugador tiene una amarilla suelta en este partido: bórrala antes, que queda dentro de la roja por segunda amarilla.'),
+    ).toBeInTheDocument()
+  })
+
+  test('«Corregir» abre la tarjeta con lo que tiene; quitar el minuto manda la tarjeta entera sin él (R7.17)', async () => {
+    fakeServer({ cards: [card('c1', { minute: 30, comment: 'protestar' })] })
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: "Corregir, la amarilla de Luis Pérez en el 30'" }))
+    expect(form().getByRole('radio', { name: 'Amarilla' })).toBeChecked()
+    await fireEvent.update(form().getByRole('textbox', { name: 'Minuto' }), '')
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+    await waitFor(() =>
+      expect(cardWrites()).toEqual([
+        { method: 'PUT', path: '/cards/c1', body: { type: 'amarilla', isSecondYellow: false, minute: null, comment: 'protestar' } },
+      ]),
+    )
+  })
+
+  test('«Borrar» quita una tarjeta del club', async () => {
+    fakeServer({ cards: [card('c1', { minute: 10 }), card('c2', { playerId: 'p2', minute: 20 })] })
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: "Borrar, la amarilla de Ana Ruiz en el 20'" }))
+    await waitFor(() => expect(cardWrites()).toEqual([{ method: 'DELETE', path: '/cards/c2', body: undefined }]))
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Tarjetas' })).getAllByRole('row')).toHaveLength(2))
+  })
+
+  describe('con el acta cargada', () => {
+    const loaded = { reportLoadedAt: '2020-11-23T09:00:00Z' }
+
+    test('sin «+ Añadir tarjeta» ni «Borrar» en las de la Federación; la que apuntó el club, sí', async () => {
+      fakeServer({ match: loaded, cards: [card('c1', { minute: 10, fromReport: true }), card('c2', { playerId: 'p2', minute: 20 })] })
+      await openReport()
+      await title()
+
+      expect(screen.queryByRole('button', { name: '+ Añadir tarjeta' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Borrar, la amarilla de Luis Pérez/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Borrar, la amarilla de Ana Ruiz/ })).toBeInTheDocument()
+    })
+
+    test('en una de la Federación, fijos el jugador, el minuto y la tarjeta; el comentario se escribe', async () => {
+      fakeServer({ match: loaded, cards: [card('c1', { minute: 10, fromReport: true })] })
+      await openReport()
+      await title()
+
+      await fireEvent.click(screen.getByRole('button', { name: "Corregir, la amarilla de Luis Pérez en el 10'" }))
+      expect(form().getByRole('combobox', { name: /^Jugador/ })).toHaveAttribute('aria-disabled', 'true')
+      expect(form().getByRole('textbox', { name: 'Minuto' })).toBeDisabled()
+      for (const name of ['Amarilla', 'Roja directa', 'Segunda amarilla']) expect(form().getByRole('radio', { name })).toBeDisabled()
+      await fireEvent.update(form().getByRole('textbox', { name: 'Comentarios' }), 'protestar')
+      await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+      await waitFor(() =>
+        expect(cardWrites()).toEqual([
+          { method: 'PUT', path: '/cards/c1', body: { type: 'amarilla', isSecondYellow: false, minute: 10, comment: 'protestar' } },
+        ]),
+      )
     })
   })
 })

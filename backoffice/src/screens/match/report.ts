@@ -1,6 +1,5 @@
 // Lo que decide la pantalla del acta sin pintar nada (plan R7, §3 y decisiones 5, 8 y 11).
 import type { components } from '../../api/schema'
-import { shownName } from '../../components/playerName'
 import { formatInstant, formatKickoff, formatMatchDay } from '../../theme/format'
 import type { Season } from '../home/seasons'
 import { isRestFor, ownMatchLabel, restDayName } from '../team/matches'
@@ -116,33 +115,6 @@ export function whenAndWhere(match: Match): string {
 }
 
 // ── Los goles y las tarjetas (decisiones 5d y 5e) ──
-
-export interface CardRow {
-  id: string
-  minute: string
-  player: string
-  // «Amarilla», «Roja directa» o «Segunda amarilla» (decisión 5e).
-  card: string
-  comment?: string
-}
-
-export function cardName(card: Pick<Card, 'type' | 'isSecondYellow'>): string {
-  if (card.type === 'amarilla') return 'Amarilla'
-  return card.isSecondYellow ? 'Segunda amarilla' : 'Roja directa'
-}
-
-export function cardRows(cards: Card[], players: Map<string, Player>): CardRow[] {
-  return cards.map((card) => {
-    const player = players.get(card.playerId)
-    return {
-      id: card.id,
-      minute: card.minute == null ? '—' : `${card.minute}'`,
-      player: player ? shownName(player.fullName) : '—',
-      card: cardName(card),
-      comment: card.comment ?? undefined,
-    }
-  })
-}
 
 // Los jugadores que nombran la convocatoria, los goles y las tarjetas y no están en la plantilla: los refuerzos,
 // o uno que marcó sin estar convocado (D-46). Se piden uno a uno.

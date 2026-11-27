@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { components } from '../../api/schema'
 import {
-  cardName,
   hasReport,
   hasStarted,
   madridNow,
@@ -136,15 +135,9 @@ describe('el marcador', () => {
   })
 })
 
-describe('los goles y las tarjetas', () => {
+describe('los jugadores que nombra el acta', () => {
   const scorer = player('p1', 'LUIS PÉREZ')
   const players = new Map([['p1', scorer]])
-
-  test('las tres tarjetas (decisión 5e)', () => {
-    expect(cardName({ type: 'amarilla', isSecondYellow: false })).toBe('Amarilla')
-    expect(cardName({ type: 'roja', isSecondYellow: false })).toBe('Roja directa')
-    expect(cardName({ type: 'roja', isSecondYellow: true })).toBe('Segunda amarilla')
-  })
 
   test('los jugadores que se nombran y no están en la plantilla, una vez cada uno', () => {
     const missing = missingPlayers(players, [{ playerId: 'x' }, { playerId: 'p1' }] as Appearance[], [goal({ scorerPlayerId: 'x', assistPlayerId: 'y' })], [])
