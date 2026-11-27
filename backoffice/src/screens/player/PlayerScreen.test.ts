@@ -217,6 +217,27 @@ describe('corregir y dar de baja desde la ficha', () => {
     expect(screen.queryByRole('button', { name: 'Poner foto' })).not.toBeInTheDocument()
   })
 
+  test('en una temporada archivada, el tono de archivo y el sello junto al nombre (DW-26); al salir, se quita', async () => {
+    fakeServer({ seasons: [season('2026/27', { archivedAt: '2027-08-01T00:00:00Z' })] })
+    await openSheet()
+    await title()
+
+    expect(screen.getByTestId('sello-archivo')).toHaveTextContent('Temporada 2026-27 · archivada')
+    expect(document.documentElement).toHaveAttribute('data-archivo')
+    await router.push('/')
+    await screen.findByRole('heading', { name: 'Equipos' })
+    expect(document.documentElement).not.toHaveAttribute('data-archivo')
+  })
+
+  test('en una temporada sin archivar, ni tono de archivo ni sello', async () => {
+    fakeServer()
+    await openSheet()
+    await title()
+
+    expect(screen.queryByTestId('sello-archivo')).not.toBeInTheDocument()
+    expect(document.documentElement).not.toHaveAttribute('data-archivo')
+  })
+
   // Pasada, sin archivar: se ve pero no se cambia, como la archivada (decisión 4 de R6.14).
   test('en una temporada pasada sin archivar, ni corregir, ni dar de baja, ni la foto', async () => {
     fakeServer({ player: { seasonId: 'id-2025' } })

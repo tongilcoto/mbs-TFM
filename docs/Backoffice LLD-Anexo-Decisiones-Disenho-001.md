@@ -681,6 +681,13 @@ y los dos de archivo), y el análisis de contraste tiene que pasar también por 
 decisión 2), hasta la rebanada 11. Así que el tono se construye y se prueba con pruebas de piezas, y sus escenarios
 llegan con la rebanada 11.
 
+**Nota (2026-11-27, `R7.19`).** Construido. Los valores de archivo, en `palette.ts` (`archivo.claro` y
+`archivo.oscuro`: fondo, superficie, cabecera de las tablas y **texto suave**), con su contraste AA vigilado por
+`palette.test.ts`: el gris suave de siempre no llegaba a 4,5 sobre el papel viejo, así que en archivo lleva el suyo,
+del mismo tono cálido. Mientras se ve una pantalla de una temporada archivada, `<html>` lleva `data-archivo`
+(`useArchiveTone`), y `archive.css` cambia esos nombres y pone las rayas; el sello, `ArchiveStamp`. En el acta, la
+ficha del equipo y la del jugador.
+
 ---
 
 ### DW-27 · El aviso «Guardado» flota y no mueve la pantalla

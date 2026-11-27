@@ -49,3 +49,20 @@ describe('el principal se lee', () => {
     expect(contrast(shades[500], palette.oscuro.superficie)).toBeGreaterThanOrEqual(AA)
   })
 })
+
+// El tono de archivo (DW-26): el texto, el suave de archivo y el principal, sobre sus tres fondos.
+describe.each([
+  ['claro', palette.claro, palette.archivo.claro, 800],
+  ['oscuro', palette.oscuro, palette.archivo.oscuro, 500],
+] as const)('el tono de archivo en modo %s se lee', (_, mode, archive, primary) => {
+  const shades = shadesOf(palette.principal) as Record<number, string>
+  test.each([
+    ['el fondo', archive.fondo],
+    ['la superficie', archive.superficie],
+    ['la cabecera de las tablas', archive.cabecera],
+  ])('sobre %s', (_, background) => {
+    expect(contrast(mode.texto, background)).toBeGreaterThanOrEqual(AA)
+    expect(contrast(archive.textoSuave, background)).toBeGreaterThanOrEqual(AA)
+    expect(contrast(shades[primary], background)).toBeGreaterThanOrEqual(AA)
+  })
+})

@@ -11,6 +11,8 @@ import Select from 'primevue/select'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
+import ArchiveStamp from '../../components/ArchiveStamp.vue'
+import { useArchiveTone } from '../../theme/archive'
 import type { ShownError } from '../../api/errors'
 import { asResult } from '../../api/result'
 import type { components } from '../../api/schema'
@@ -80,6 +82,12 @@ let pending: AbortController | undefined
 onBeforeUnmount(() => pending?.abort())
 
 const ready = computed(() => (state.value.kind === 'ready' ? state.value : undefined))
+// Una temporada archivada, en tono de archivo y con su sello junto al título (DW-26).
+const archivedLabel = computed(() => {
+  const shown = ready.value?.season
+  return shown?.archivedAt ? shown.label : undefined
+})
+useArchiveTone(() => archivedLabel.value !== undefined)
 const teamTitle = computed(() => (ready.value ? teamName(ready.value.team.category, ready.value.team.letter) : ''))
 const started = computed(() => (ready.value ? hasStarted(ready.value.match, ready.value.now) : false))
 const notice = computed(() => {
@@ -210,7 +218,13 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       ← Resultados de {{ teamTitle }}
     </RouterLink>
   </p>
-  <h1>{{ ready ? competitionLabel(ready.competition) : 'Acta del partido' }}</h1>
+  <div class="title-line">
+    <h1>{{ ready ? competitionLabel(ready.competition) : 'Acta del partido' }}</h1>
+    <ArchiveStamp
+      v-if="archivedLabel"
+      :season-label="archivedLabel"
+    />
+  </div>
 
   <!-- Se lee en voz alta sin mover el foco (LLD-B §10.3). -->
   <p
@@ -359,6 +373,13 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
 </template>
 
 <style scoped>
+/* El título y, en una temporada archivada, su sello al lado (DW-26). */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
 .back {
   margin: 0 0 0.5rem;
 }

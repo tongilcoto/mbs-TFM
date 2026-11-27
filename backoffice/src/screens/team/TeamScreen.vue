@@ -12,6 +12,8 @@ import Select from 'primevue/select'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
+import ArchiveStamp from '../../components/ArchiveStamp.vue'
+import { useArchiveTone } from '../../theme/archive'
 import type { ShownError } from '../../api/errors'
 import { asResult, type Result } from '../../api/result'
 import type { components } from '../../api/schema'
@@ -86,6 +88,12 @@ const tabs: { tab: TeamTab; label: string }[] = [
 ]
 const team = computed(() => (state.value.kind === 'loading' || state.value.kind === 'error' ? undefined : state.value.team))
 const season = computed(() => (state.value.kind === 'ready' || state.value.kind === 'notPlaying' ? state.value.season : undefined))
+// Una temporada archivada, en tono de archivo y con su sello junto al título (DW-26).
+const archivedLabel = computed(() => {
+  const shown = season.value
+  return shown?.archivedAt ? shown.label : undefined
+})
+useArchiveTone(() => archivedLabel.value !== undefined)
 const heading = computed(() => team.value && teamHeading(team.value))
 const pickerLabels = computed(() => newestFirst(seasons.value ?? []).map((s) => s.label))
 const competitions = computed(() => (state.value.kind === 'ready' ? state.value.competitions : []))
@@ -302,7 +310,13 @@ function pickSeason(label: string) {
       ← Equipos
     </RouterLink>
   </p>
-  <h1>{{ heading?.title ?? 'Equipo' }}</h1>
+  <div class="title-line">
+    <h1>{{ heading?.title ?? 'Equipo' }}</h1>
+    <ArchiveStamp
+      v-if="archivedLabel"
+      :season-label="archivedLabel"
+    />
+  </div>
   <p
     v-if="heading"
     class="subtitle"
@@ -515,6 +529,13 @@ function pickSeason(label: string) {
 </template>
 
 <style scoped>
+/* El título y, en una temporada archivada, su sello al lado (DW-26). */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
 .back {
   margin: 0 0 0.5rem;
 }

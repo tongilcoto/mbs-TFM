@@ -814,6 +814,8 @@ nada [DW-26]:
 - **No cambian** la forma de las tablas, las letras ni los colores con significado (victoria, aviso, los estados):
   se lee igual que una temporada en curso, con el contraste AA en los dos modos (§9.4).
 - Son **otros valores de los mismos nombres de color** (§9.2), uno por modo (§9.3): no hay colores escritos a mano.
+  Incluido el texto suave, que sobre el papel viejo no llegaba al contraste. Cómo se pone: el atributo
+  `data-archivo` en `<html>` mientras se ve la pantalla, y `src/theme/archive.css` (R7.19).
 
 ### 10. La accesibilidad en concreto
 

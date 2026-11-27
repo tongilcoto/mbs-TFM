@@ -65,6 +65,8 @@ interface Fake {
   cards?: unknown[]
   // Los partidos del equipo en la temporada, para el navegador.
   calendar?: unknown[]
+  // La temporada 2026/27, archivada (5f).
+  archived?: boolean
 }
 
 // Lo que la pantalla ha escrito, en orden, y la convocatoria guardada, que cambia con lo escrito.
@@ -106,7 +108,8 @@ function fakeServer(fake: Fake = {}) {
     }
     asked.push(`${path}${url.search}`)
     if (path === `/matches/${MATCH}`) return fake.match instanceof Response ? fake.match : Response.json(match(fake.match))
-    if (path === '/seasons') return Response.json([season('2026/27'), season('2025/26')])
+    if (path === '/seasons')
+      return Response.json([{ ...season('2026/27'), archivedAt: fake.archived ? '2027-08-01T00:00:00Z' : null }, season('2025/26')])
     if (path === '/competitions') return Response.json(url.searchParams.get('seasonId') === 'id-2026' ? [competition] : [])
     if (path === `/teams/${TEAM}`) return Response.json(team)
     if (path === '/seasons/id-2026/registrations')
@@ -911,5 +914,35 @@ describe('las tarjetas (R7.18)', () => {
         ]),
       )
     })
+  })
+})
+
+describe('una temporada archivada (5f, DW-26)', () => {
+  test('en tono de archivo, con el sello junto al título, y sin nada que cambiar', async () => {
+    fakeServer({
+      archived: true,
+      appearances: [appearance('p1')],
+      goals: [goal('g1', { minute: 10 })],
+      cards: [card('c1', { minute: 20 })],
+    })
+    await openReport()
+    await title()
+
+    expect(screen.getByTestId('sello-archivo')).toHaveTextContent('Temporada 2026-27 · archivada')
+    expect(document.documentElement).toHaveAttribute('data-archivo')
+    expect(screen.queryAllByRole('checkbox')).toEqual([])
+    for (const name of ['+ Añadir gol', '+ Añadir tarjeta', '+ De otro equipo del club'])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Completar|Corregir|Borrar|Anular|Ha jugado),/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /^Minutos de/ })).not.toBeInTheDocument()
+  })
+
+  test('sin archivar, ni tono de archivo ni sello', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    expect(screen.queryByTestId('sello-archivo')).not.toBeInTheDocument()
+    expect(document.documentElement).not.toHaveAttribute('data-archivo')
   })
 })
