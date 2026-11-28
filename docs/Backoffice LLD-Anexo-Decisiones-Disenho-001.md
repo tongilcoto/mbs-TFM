@@ -681,6 +681,34 @@ y los dos de archivo), y el análisis de contraste tiene que pasar también por 
 decisión 2), hasta la rebanada 11. Así que el tono se construye y se prueba con pruebas de piezas, y sus escenarios
 llegan con la rebanada 11.
 
+**Nota (2026-11-27, `R7.19`).** Construido. Los valores de archivo, en `palette.ts` (`archivo.claro` y
+`archivo.oscuro`: fondo, superficie, cabecera de las tablas y **texto suave**), con su contraste AA vigilado por
+`palette.test.ts`: el gris suave de siempre no llegaba a 4,5 sobre el papel viejo, así que en archivo lleva el suyo,
+del mismo tono cálido. Mientras se ve una pantalla de una temporada archivada, `<html>` lleva `data-archivo`
+(`useArchiveTone`), y `archive.css` cambia esos nombres y pone las rayas; el sello, `ArchiveStamp`. En el acta, la
+ficha del equipo y la del jugador.
+
+---
+
+### DW-27 · El aviso «Guardado» flota y no mueve la pantalla
+
+**Qué hay que decidir** (2026-11-26, rebanada 7, `R7.16`). El aviso salía arriba del contenido y lo empujaba unos
+47 px hacia abajo; a los 5 s desaparecía y lo subía otra vez. En la convocatoria del acta, con un icono en cada fila,
+el clic siguiente a guardar caía en la fila de al lado: pasó al probarla en el navegador.
+
+| Opción | Veredicto |
+|---|---|
+| **(a) Que flote, por encima de la pantalla, sin mover nada** | **Elegida** (el desarrollador) |
+| (b) Dejarlo arriba, empujando el contenido | Descartada: en las pantallas donde se pulsa mucho y seguido, el clic cae en otro sitio |
+
+**Decisión: (a), para toda la web, arriba en el centro**, justo debajo de la cabecera: donde se mira. Se probó
+primero abajo a la derecha, y el desarrollador lo pidió en el centro: esa esquina es la última que se ve. En el
+móvil, de lado a lado. Sigue siendo la misma zona que el lector lee
+en voz alta sin mover el foco (§10.3), siempre en la página y vacía si no hay aviso; vacía no ocupa sitio, y no
+recoge clics.
+
+**Lo que se asume a cambio.** Mientras se ve, tapa durante 5 s un trozo de lo de arriba, y deja pasar los clics.
+
 ---
 
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -690,3 +718,4 @@ llegan con la rebanada 11.
 [DW-10]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-17]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-26]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-27]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

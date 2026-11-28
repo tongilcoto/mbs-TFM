@@ -330,6 +330,33 @@ struct IngestMatchReportsLoadTests {
         #expect(all.first { $0.playerID == pablo.row?.id }?.status == .convocadoSinMinutos, "no lo trae: se deja")
     }
 
+    /// Enmienda a `D-133`, punto 5 (R7.20): **la carga no rebaja un «Jugado» del club**. En las actas sin cambios
+    /// apuntados (cadete), el suplente que jugó sale como suplente sin cambio: el club sabe más que el acta. Se queda
+    /// «Jugado» con sus minutos y el dorsal del acta; la copia del acta lo guarda como lo trajo, y la diferencia es la
+    /// marca «Cambiado por el club» (`D-134`, punto 4).
+    @Test("un «Jugado» del club que el acta trae como suplente sin cambio sigue «Jugado», con sus minutos")
+    func clubPlayedIsNotDowngraded() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
+        let match = try await T.match(f, code: "1")
+        await f.store.save(Appearance(
+            id: AppearanceID(raw: UUID()), playerID: try #require(juan.row?.id), matchID: match.id,
+            teamID: f.cadeteA.id, status: .jugado, minutes: try MinutesPlayed(25),
+            createdAt: Self.now, updatedAt: Self.now))
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([
+            Self.player(.home, "11", "GARCÍA, JUAN", shirt: 15, starter: false),
+        ]))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let j = try #require(await Self.appearances(f).first { $0.playerID == juan.row?.id })
+        #expect(j.status == .jugado && j.minutes?.value == 25 && j.shirtNumber?.value == 15)
+        let copy = try #require(await f.store.reportCopies[match.id])
+        #expect(copy.lineup.first { $0.playerID == juan.row?.id }?.status == .convocadoSinMinutos, "el acta, como la trajo")
+    }
+
 
     // ── Los goles (D-131, D-133, D-137, D-138 puntos 5 y 6) ──────────────────
 

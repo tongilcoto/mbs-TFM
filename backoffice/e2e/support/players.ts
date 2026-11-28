@@ -217,6 +217,8 @@ export interface ProfileAnswer {
   lastShirtNumber?: number | null
   lastPosition?: Position | null
   lastPhotoUrl?: string | null
+  /** El código del jugador en la Federación, si el perfil lo tiene (D-120, D-126). */
+  federationPlayerId?: string | null
   lastRoster?: { team: { displayName: string }; seasonLabel: string } | null
   otherTeamThisSeason?: { displayName: string } | null
 }

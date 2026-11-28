@@ -36,6 +36,11 @@ export function playerPath(seasonLabel: string, playerId: string): string {
   return `/temporadas/${toAddress(seasonLabel)}/jugadores/${playerId}`
 }
 
+// El acta de un partido (plan R7, decisión 4).
+export function matchPath(seasonLabel: string, matchId: string): string {
+  return `/temporadas/${toAddress(seasonLabel)}/partidos/${matchId}`
+}
+
 export function competitionPath(seasonLabel: string, competitionId: string): string {
   return `/temporadas/${toAddress(seasonLabel)}/competiciones/${competitionId}`
 }

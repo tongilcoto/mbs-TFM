@@ -9,6 +9,8 @@ import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
+import ArchiveStamp from '../../components/ArchiveStamp.vue'
+import { useArchiveTone } from '../../theme/archive'
 import type { ShownError } from '../../api/errors'
 import { asResult } from '../../api/result'
 import type { components } from '../../api/schema'
@@ -49,6 +51,12 @@ let pending: AbortController | undefined
 onBeforeUnmount(() => pending?.abort())
 
 const ready = computed(() => (state.value.kind === 'ready' ? state.value : undefined))
+// Una temporada archivada, en tono de archivo y con su sello junto al título (DW-26).
+const archivedLabel = computed(() => {
+  const shown = ready.value?.season
+  return shown?.archivedAt ? shown.label : undefined
+})
+useArchiveTone(() => archivedLabel.value !== undefined)
 const name = computed(() => (ready.value ? shownName(ready.value.player.fullName) : 'Jugador'))
 const teamTitle = computed(() => (ready.value ? teamName(ready.value.team.category, ready.value.team.letter) : ''))
 // Ni en una temporada pasada ni en una archivada (decisión 4 de R6.14).
@@ -163,7 +171,13 @@ async function changePhoto(file?: File) {
       ← Plantilla del {{ teamTitle }}
     </RouterLink>
   </p>
-  <h1>{{ name }}</h1>
+  <div class="title-line">
+    <h1>{{ name }}</h1>
+    <ArchiveStamp
+      v-if="archivedLabel"
+      :season-label="archivedLabel"
+    />
+  </div>
 
   <p
     v-if="state.kind === 'loading'"
@@ -286,6 +300,13 @@ async function changePhoto(file?: File) {
 </template>
 
 <style scoped>
+/* El título y, en una temporada archivada, su sello al lado (DW-26). */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
 .back {
   margin: 0 0 0.5rem;
 }

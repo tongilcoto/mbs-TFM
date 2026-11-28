@@ -1597,7 +1597,10 @@ Tres lecturas que no son evidentes en la tabla:
   propio, y el jugador, ser del club en esa temporada → **422** (no 404: llegan en el cuerpo, [D-37]). Así un
   refuerzo cuenta para el equipo con que jugó, y no se contamina la estadística de otro.
 - **El dorsal del acta, en la fila** ([D-129]): lo pone la carga; la plantilla no se toca.
-- **Con el acta cargada se corrige igual** ([D-134]): cada fila dice si ha cambiado respecto al acta
+- **Con el acta cargada, lo del acta no se quita, se completa** ([D-134], enmienda de `R7.16`): una fila que el
+  acta traía no se borra, y su `jugado` no baja a `convocado_sin_minutos` (422 `LOCKED_BY_MATCH_REPORT`); el
+  suplente del acta pasa a `jugado` y vuelve, y los minutos se escriben siempre. Lo que apunta el club sin venir en
+  el acta se corrige igual. Cada fila dice cómo la trajo el acta (`reportStatus`) y si ha cambiado respecto a ella
   (`changedFromReport`), y `GetMatch`, a quién ha quitado el club. Compara el servidor.
 - **Se registra fila a fila; no hay alta masiva** ([D-44]) — la decisión más discutible del recurso, tomada
   a favor de la coherencia del contrato.
@@ -1620,7 +1623,7 @@ Tres lecturas que no son evidentes en la tabla:
 | **POST** | `/v1/cards` | `CreateCard` | **201** + `CardResponse` | 400, **403** (rol), **409** (ya tiene tarjeta de ese tipo en ese partido), **422** (jugador/partido/equipo inexistente, equipo ajeno al partido, jugador que no es del club esa temporada, temporada archivada, antes de la hora de comienzo, acta cargada, `isSecondYellow` sin `roja`, amarilla suelta preexistente) |
 | **GET** | `/v1/cards?matchId=` **y/o** `?playerId=` | `ListCards` | **200** + `[CardResponse]` | 400 (sin ámbito), 404 (el recurso del ámbito no existe) |
 | **GET** | `/v1/cards/{id}` | `GetCard` | **200** + `CardResponse` | 404 |
-| **PATCH** | `/v1/cards/{id}` | `UpdateCard` | **200** + `CardResponse` | 400, **403** (rol), 404, **409**, **422** (`isSecondYellow` sin `roja`, lo de la federación en una del acta, temporada archivada) |
+| **PUT** | `/v1/cards/{id}` | `UpdateCard` (la tarjeta entera, R7.17) | **200** + `CardResponse` | 400, **403** (rol), 404, **409**, **422** (`isSecondYellow` sin `roja`, lo de la federación en una del acta, temporada archivada) |
 | **DELETE** | `/v1/cards/{id}` | `DeleteCard` | **204** (borrado lógico) | **403** (rol), 404, **422** (es del acta, temporada archivada) |
 
 - **Segunda entidad hija de `Match`**, con la plantilla de `Appearance`: ruta plana con ámbito, CRUD
@@ -1687,7 +1690,7 @@ Tres lecturas que no son evidentes en la tabla:
 | **POST** | `/v1/goals` | `CreateGoal` | **201** + `GoalResponse` | 400, **403** (rol), **422** (partido inexistente, equipo ajeno al partido, ningún equipo propio, antes de la hora de comienzo, acta cargada, goleador/asistente que no es del club esa temporada o del lado que no toca, asistencia en gol en propia, penalti fuera del área o con lado del remate) |
 | **GET** | `/v1/goals?matchId=` \| `?scoringTeamId=` \| `?concedingTeamId=` \| `?scorerPlayerId=` | `ListGoals` | **200** + página de `GoalResponse` | 400 (sin ámbito), 404 (el recurso del ámbito no existe) |
 | **GET** | `/v1/goals/{id}` | `GetGoal` | **200** + `GoalResponse` | 404 |
-| **PATCH** | `/v1/goals/{id}` | `UpdateGoal` | **200** + `GoalResponse` | 400, **403** (rol), 404, **422** (también lo de la federación en uno del acta) |
+| **PUT** | `/v1/goals/{id}` | `UpdateGoal` (el gol entero, R7.17) | **200** + `GoalResponse` | 400, **403** (rol), 404, **422** (también lo de la federación en uno del acta) |
 | **DELETE** | `/v1/goals/{id}` | `DeleteGoal` | **204** (borrado lógico) | **403** (rol), 404, **422** (es del acta, temporada archivada) |
 
 - **Cierra el contrato.** Tercera hija de `Match`, sin novedades de forma —ruta plana, ámbito, CRUD,

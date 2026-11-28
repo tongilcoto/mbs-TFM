@@ -196,7 +196,13 @@ public struct MatchReportCopy: Equatable, Sendable {
     /// Si una fila **no coincide con el acta**: otro estado del que trajo, o un
     /// jugador que el acta no traía.
     public func changed(_ row: Appearance) -> Bool {
-        lineup.first { $0.playerID == row.playerID }?.status != row.status
+        status(of: row.playerID) != row.status
+    }
+
+    /// **Cómo trajo el acta a un jugador**, o nada si no lo traía (enmienda a
+    /// `D-134`, R7.16): lo que no se le puede quitar.
+    public func status(of player: PlayerID) -> AppearanceStatus? {
+        lineup.first { $0.playerID == player }?.status
     }
 
     /// **Los que el acta traía y ya no tienen fila**: los que ha quitado el club.
@@ -388,6 +394,21 @@ public enum MatchReportRules {
             throw DomainError.statusChangeNotAllowed(from: old.rawValue, to: new.rawValue)
         }
         try requireCanRecord(new, started: started)
+    }
+
+    /// **Lo que trajo el acta no se quita, se completa** (enmienda a `D-134`,
+    /// R7.16): una fila del acta no se borra.
+    public static func requireCanRemove(reportStatus: AppearanceStatus?) throws {
+        guard reportStatus == nil else { throw DomainError.lockedByMatchReport(field: "id") }
+    }
+
+    /// Y no baja de como la trajo: el «Jugado» del acta no pasa a «Convocado sin
+    /// minutos». El suplente del acta sube a «Jugado» y vuelve, que es completar y
+    /// deshacer lo completado.
+    public static func requireKeepsReport(_ status: AppearanceStatus, reportStatus: AppearanceStatus?) throws {
+        guard reportStatus != .jugado || status == .jugado else {
+            throw DomainError.lockedByMatchReport(field: "status")
+        }
     }
 
     /// Los minutos, **solo con «Jugado»** (`D-42`).

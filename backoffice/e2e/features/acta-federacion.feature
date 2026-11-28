@@ -21,6 +21,10 @@
 # - «el acta cargada»: el partido marcado como cargado, con su fecha (`getMatch`).
 # - «la plantilla»: la del equipo en esa temporada (`listPlayers`); «el perfil»: el del jugador
 #   (`GET /player-profiles?q=`), con su código de la Federación si lo tiene.
+# - Un «Jugado» del club no lo rebaja la carga (enmienda a D-133, R7.20): en las actas sin cambios apuntados, el
+#   suplente que jugó sale como suplente sin cambio. La diferencia con el acta lleva la marca.
+# - «marcado como cambiado por el club»: lo apuntado no es como lo trajo el acta (`changedFromReport`, D-134 punto 4);
+#   es la marca «Cambiado por el club» de la convocatoria (acta-convocatoria.feature).
 # - «el mismo jugador» en la Federación y en el club: con el mismo código; sin código, con el mismo nombre de la
 #   sincronización de la plantilla (plantilla-federacion.feature).
 Feature: La carga del acta de la Federación
@@ -97,12 +101,14 @@ Feature: La carga del acta de la Federación
       | suplente sin cambio         | convocado sin minutos |
 
   @e2e
-  Scenario: Al que el club ya tenía apuntado, el acta le pone su estado y le deja los minutos
+  Scenario: Un «Jugado» del club que el acta trae como suplente sin cambio sigue «Jugado», con sus minutos
     Given el equipo tiene un partido jugado sin acta
     And en el partido jugado sin acta hay un jugador «Jugado» con minutos
     And la Federación cierra el acta del partido, con ese jugador como suplente sin cambio
     When pasa la ingesta
-    Then lo apuntado tiene al jugador como convocado sin minutos, con los minutos que tenía
+    Then lo apuntado tiene al jugador como jugado, con los minutos que tenía y el dorsal del acta
+    And la convocatoria del acta tiene al jugador como convocado sin minutos
+    And lo apuntado tiene al jugador marcado como cambiado por el club
 
   @e2e
   Scenario: El apuntado por el club que el acta no trae se queda como estaba

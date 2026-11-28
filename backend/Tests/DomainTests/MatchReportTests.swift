@@ -360,6 +360,36 @@ struct MatchReportCopyTests {
         #expect(copy.changed(Self.row(pedro, .bajaMedica)))
     }
 
+    @Test("cómo trajo el acta a un jugador, o nada si no lo traía (enmienda a D-134)")
+    func reportStatusOfPlayer() {
+        let (juan, pedro) = (PlayerID(raw: UUID()), PlayerID(raw: UUID()))
+        let copy = Self.copy([(juan, .convocadoSinMinutos)])
+        #expect(copy.status(of: juan) == .convocadoSinMinutos)
+        #expect(copy.status(of: pedro) == nil)
+    }
+
+    @Test("lo que trajo el acta no se borra (enmienda a D-134)")
+    func reportRowsAreNotRemoved() throws {
+        #expect(throws: DomainError.lockedByMatchReport(field: "id")) {
+            try MatchReportRules.requireCanRemove(reportStatus: .convocadoSinMinutos)
+        }
+        #expect(throws: DomainError.lockedByMatchReport(field: "id")) {
+            try MatchReportRules.requireCanRemove(reportStatus: .jugado)
+        }
+        try MatchReportRules.requireCanRemove(reportStatus: nil)
+    }
+
+    @Test("el «Jugado» del acta no baja; el suplente del acta sube y vuelve (enmienda a D-134)")
+    func reportPlayedDoesNotGoDown() throws {
+        #expect(throws: DomainError.lockedByMatchReport(field: "status")) {
+            try MatchReportRules.requireKeepsReport(.convocadoSinMinutos, reportStatus: .jugado)
+        }
+        try MatchReportRules.requireKeepsReport(.jugado, reportStatus: .jugado)
+        try MatchReportRules.requireKeepsReport(.jugado, reportStatus: .convocadoSinMinutos)
+        try MatchReportRules.requireKeepsReport(.convocadoSinMinutos, reportStatus: .convocadoSinMinutos)
+        try MatchReportRules.requireKeepsReport(.convocadoSinMinutos, reportStatus: nil)
+    }
+
     @Test("los que el acta traía y ya no tienen fila son los que ha quitado el club")
     func removedAreTheOnesWithoutRow() {
         let (juan, pedro, luis) = (PlayerID(raw: UUID()), PlayerID(raw: UUID()), PlayerID(raw: UUID()))

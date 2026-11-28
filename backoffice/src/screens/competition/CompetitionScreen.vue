@@ -1,8 +1,8 @@
 <!-- Jornada y clasificación de una competición (plan R4, §3.4): `/temporadas/:temporada/competiciones/:id`, con la
      jornada detrás de `?` (`?jornada=5`, decisión 3). Arriba, la competición; debajo, «‹ Anterior», el selector de
      jornada y «Siguiente ›»; y la jornada: sus partidos y, debajo, la clasificación tras ella.
-     Al abrir pide las temporadas, las competiciones de la del camino (el servidor no da una competición suelta) y
-     sus jornadas; con la jornada, sus partidos y su clasificación a la vez. Al cambiar de jornada, solo esas dos. -->
+     Al abrir pide las temporadas, las competiciones de la del camino (el servidor no da una competición suelta), sus
+     jornadas y su calendario entero, para el partido del club en cada opción del selector (plan R7, §3); con la jornada, sus partidos y su clasificación a la vez. Al cambiar de jornada, solo esas dos. -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Select from 'primevue/select'
@@ -19,6 +19,7 @@ import { competitionLabel } from '../../theme/names'
 import { isTeamCode } from '../sync-team/link'
 import { type Season, toAddress } from '../home/seasons'
 import { roundsToLookIn, standingsSource } from '../team/header'
+import { fetchAllMatches } from '../team/matches'
 import RoundMatchesTable from './RoundMatchesTable.vue'
 import StandingTable from './StandingTable.vue'
 import { askedRound, competitionDetails, roundMatchRows, roundOptions, standingLines } from './round'
@@ -37,7 +38,8 @@ const competitionNotFound: ShownError = { message: 'No se ha encontrado la compe
 type State =
   | { kind: 'loading' }
   | { kind: 'error'; error: ShownError; notFound: boolean }
-  | { kind: 'ready'; competition: Competition; season: Season; rounds: Round[] }
+  // `calendar`, todos los partidos de la competición: dan el del club en cada opción del selector (plan R7, §3).
+  | { kind: 'ready'; competition: Competition; season: Season; rounds: Round[]; calendar: Match[] }
 
 // Lo de la jornada que se ve.
 type Shown =
@@ -62,7 +64,7 @@ function startRequest(): AbortSignal {
 onBeforeUnmount(() => pending?.abort())
 
 const ready = computed(() => (state.value.kind === 'ready' ? state.value : undefined))
-const options = computed(() => roundOptions(ready.value?.rounds ?? []))
+const options = computed(() => roundOptions(ready.value?.rounds ?? [], ready.value?.calendar ?? []))
 const round = computed(() => (shown.value.kind === 'round' ? shown.value.round : undefined))
 const first = computed(() => options.value[0]?.value)
 // De dónde sale la clasificación que se ve: de la Federación, o calculada por la aplicación (D-29).
@@ -105,9 +107,10 @@ async function loadCompetition() {
       state.value = { kind: 'error', error: competitionNotFound, notFound: true }
       return
     }
-    const [competitions, rounds] = await Promise.all([
+    const [competitions, rounds, calendar] = await Promise.all([
       asResult(api.GET('/competitions', { params: { query: { seasonId: season.id } }, signal })),
       asResult(api.GET('/rounds', { params: { query: { competitionId: id } }, signal })),
+      fetchAllMatches({ competitionId: id }, signal),
     ])
     const competition = competitions.ok ? competitions.data.find((c) => c.id === id) : undefined
     if (!competitions.ok) state.value = { kind: 'error', error: competitions.error, notFound: false }
@@ -115,7 +118,8 @@ async function loadCompetition() {
       state.value = { kind: 'error', error: competitionNotFound, notFound: true }
     else if (!rounds.ok) state.value = { kind: 'error', error: rounds.error, notFound: false }
     else {
-      state.value = { kind: 'ready', competition, season, rounds: rounds.data }
+      // Si el calendario falla, el selector dice las fechas de cada jornada, como antes.
+      state.value = { kind: 'ready', competition, season, rounds: rounds.data, calendar: calendar.ok ? calendar.data : [] }
       await loadRound(signal)
     }
   } catch (error) {

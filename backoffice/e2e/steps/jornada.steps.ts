@@ -123,7 +123,9 @@ When('elijo una jornada jugada en el selector de jornada', async function (this:
   const number = aPlayedRound(this)
   this.data.round = number
   await roundPicker(this).click()
-  await this.page.getByRole('option', { name: roundLabel(roundNumbered(theCompetition(this), number)), exact: true }).click()
+  // La opción empieza por «Jornada 5 · 24 oct»; detrás, si juega en casa o fuera y el rival (plan R7, R7.15).
+  const label = roundLabel(roundNumbered(theCompetition(this), number))
+  await this.page.getByRole('option', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( · |$)`) }).click()
   await this.page.getByRole('listbox').waitFor({ state: 'detached' })
   await roundShown(this)
 })

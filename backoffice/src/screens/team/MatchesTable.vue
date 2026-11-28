@@ -1,12 +1,14 @@
 <!-- La tabla de la pestaña Resultados: un partido por fila, en orden de jornada (plan R4, §3.3 y decisión 6). A la
      derecha, sin título de grupo, la línea del equipo tras la jornada, solo en los jugados; y ☰, que lleva a esa
-     jornada en la pantalla de su competición. -->
+     jornada en la pantalla de su competición. El resultado, o lo que ocupa su sitio, es el enlace al acta del partido
+     (plan R7, §3); en la jornada de descanso, no hay acta ni enlace (decisión 8). -->
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import ScrollBox from '../../components/ScrollBox.vue'
 import IconAction from '../../components/IconAction.vue'
 import OutcomeLetter from '../../components/OutcomeLetter.vue'
 import PositionBadge from '../../components/PositionBadge.vue'
-import { competitionPath } from './header'
+import { competitionPath, matchPath } from './header'
 import type { MatchRow } from './matches'
 
 const props = defineProps<{ rows: MatchRow[]; caption: string; seasonLabel: string }>()
@@ -21,6 +23,19 @@ const lineColumns = [
   { short: 'DG', long: 'Diferencia de goles' },
 ]
 
+
+// Lo que el lector oye en el enlace: lo que se ve, delante (WCAG 2.5.3), y adónde lleva.
+function reportLabel(row: MatchRow): string {
+  const shown =
+    row.result.kind === 'score' || row.result.kind === 'time'
+      ? row.result.text
+      : row.result.kind === 'unset'
+        ? 'por fijar'
+        : row.result.kind === 'postponed'
+          ? 'Aplazado'
+          : [row.result.text, 'Suspendido'].filter(Boolean).join(' ')
+  return `${shown}, ver el acta de la jornada ${row.round}`
+}
 
 function roundTarget(row: MatchRow) {
   return { path: competitionPath(props.seasonLabel, row.competitionId), query: { jornada: String(row.round) } }
@@ -93,24 +108,30 @@ function roundTarget(row: MatchRow) {
             </div>
           </td>
           <td class="result center">
-            <template v-if="row.result.kind === 'score' || row.result.kind === 'time'">
-              {{ row.result.text }}
-            </template>
-            <span
-              v-else-if="row.result.kind === 'unset'"
-              class="muted"
-            >por fijar</span>
-            <span
-              v-else-if="row.result.kind === 'postponed'"
-              class="postponed"
-            >Aplazado</span>
-            <template v-else>
+            <component
+              :is="row.rest ? 'span' : RouterLink"
+              v-bind="row.rest ? {} : { to: matchPath(seasonLabel, row.id), 'aria-label': reportLabel(row) }"
+              class="report-link"
+            >
+              <template v-if="row.result.kind === 'score' || row.result.kind === 'time'">
+                {{ row.result.text }}
+              </template>
               <span
-                v-if="row.result.text"
+                v-else-if="row.result.kind === 'unset'"
                 class="muted"
-              >{{ row.result.text }}</span>
-              <span class="suspended">Suspendido</span>
-            </template>
+              >por fijar</span>
+              <span
+                v-else-if="row.result.kind === 'postponed'"
+                class="postponed"
+              >Aplazado</span>
+              <template v-else>
+                <span
+                  v-if="row.result.text"
+                  class="muted"
+                >{{ row.result.text }}</span>
+                <span class="suspended">Suspendido</span>
+              </template>
+            </component>
           </td>
           <td :class="['team', 'away', { own: row.away.own }]">
             <div class="side">

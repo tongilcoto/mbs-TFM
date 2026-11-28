@@ -166,9 +166,9 @@ public struct CreateCard: Sendable {
     }
 }
 
-/// `PATCH /v1/cards/{id}` (R7.8): corregir el minuto, reclasificar la sanción o
-/// escribir el comentario. **Lo que no llega no cambia** (R7.6). En una del acta,
-/// solo el comentario (`D-136`, punto 4).
+/// `PUT /v1/cards/{id}` (R7.8, R7.17): corregir el minuto, reclasificar la sanción
+/// o escribir el comentario, con **la tarjeta entera**: lo que no llega queda vacío.
+/// En una del acta, solo cambia el comentario (`D-136`, punto 4).
 public struct UpdateCard: Sendable {
     private let r: CardRepositories
     private let clock: any Clock
@@ -179,19 +179,17 @@ public struct UpdateCard: Sendable {
     }
 
     public struct Command: Sendable {
-        public let type: CardType?
-        public let isSecondYellow: Bool?
+        public let type: CardType
+        public let isSecondYellow: Bool
         public let minute: Int?
         public let comment: String?
 
-        public init(type: CardType? = nil, isSecondYellow: Bool? = nil, minute: Int? = nil, comment: String? = nil) {
+        public init(type: CardType, isSecondYellow: Bool = false, minute: Int? = nil, comment: String? = nil) {
             self.type = type
             self.isSecondYellow = isSecondYellow
             self.minute = minute
             self.comment = comment
         }
-
-        public var isEmpty: Bool { type == nil && isSecondYellow == nil && minute == nil && comment == nil }
     }
 
     public func execute(_ id: CardID, _ command: Command) async throws -> Card {
@@ -200,9 +198,9 @@ public struct UpdateCard: Sendable {
         try RosterRules.requireNotArchived(context.season)
         let updated = Card(
             id: card.id, playerID: card.playerID, matchID: card.matchID, teamID: card.teamID,
-            type: command.type ?? card.type, isSecondYellow: command.isSecondYellow ?? card.isSecondYellow,
-            minute: try command.minute.map(MatchMinute.init) ?? card.minute,
-            comment: try command.comment.map(EntryComment.make) ?? card.comment, fromReport: card.fromReport,
+            type: command.type, isSecondYellow: command.isSecondYellow,
+            minute: try command.minute.map(MatchMinute.init), comment: try EntryComment.make(command.comment),
+            fromReport: card.fromReport,
             createdAt: card.createdAt, updatedAt: clock.now())
         if card.fromReport { try MatchReportRules.requireReportCardChange(from: card.shape, to: updated.shape) }
         try await r.requireFits(updated)

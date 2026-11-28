@@ -165,21 +165,21 @@ struct GoalEndpointTests {
 
     // ── Corregir y borrar ───────────────────────────────────────────────────
 
-    @Test("updateGoal completa el desglose y deja lo demás como estaba")
-    func updateCompletes() async throws {
+    @Test("updateGoal guarda el gol entero: un `null` deja vacío su campo (R7.17)")
+    func updateReplaces() async throws {
         try await A.withSeededClub(slug: Self.slug) { app, s in
-            let id = try await Self.create(app, Self.goalJSON(s, extra: #""scorerPlayerId": "\#(s.juan)", "minute": 10"#))
-            try await Self.send(app, .PATCH, "/v1/goals/\(id)", json: #"{"playType": "falta_directa"}"#) {
+            let id = try await Self.create(app, Self.goalJSON(
+                s, extra: #""scorerPlayerId": "\#(s.juan)", "minute": 10, "zone": "area_chica", "comment": "rebote""#))
+            let body = #"{"scorerPlayerId": "\#(s.juan)", "assistPlayerId": null, "assisted": false, "minute": 10, "zone": null, "attackSide": null, "shotSide": null, "bodyPart": null, "playType": "falta_directa", "comment": null}"#
+            try await Self.send(app, .PUT, "/v1/goals/\(id)", json: body) {
                 (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .ok)
                 let goal = try A.decode(Components.Schemas.GoalResponse.self, response)
                 #expect(goal.playType == .falta_directa)
                 #expect(goal.minute == 10)
                 #expect(goal.scorerPlayerId == "\(s.juan)")
-            }
-            try await Self.send(app, .PATCH, "/v1/goals/\(id)", json: "{}") { (response: TestingHTTPResponse) async throws in
-                #expect(response.status == .badRequest)
-                #expect(try A.code(response) == "EMPTY_PATCH")
+                #expect(goal.zone == nil)
+                #expect(goal.comment == nil)
             }
         }
     }
@@ -189,7 +189,7 @@ struct GoalEndpointTests {
         try await A.withSeededClub(slug: Self.slug) { app, s in
             let id = try await Self.create(app, Self.goalJSON(s, extra: #""scorerPlayerId": "\#(s.juan)""#))
             try await Self.markFromReport(app, id)
-            try await Self.send(app, .PATCH, "/v1/goals/\(id)", json: #"{"scorerPlayerId": "\#(s.pedro)"}"#) {
+            try await Self.send(app, .PUT, "/v1/goals/\(id)", json: #"{"scorerPlayerId": "\#(s.pedro)", "assisted": false}"#) {
                 (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .unprocessableEntity)
                 #expect(try A.code(response) == "LOCKED_BY_MATCH_REPORT")

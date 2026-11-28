@@ -494,7 +494,8 @@ El catálogo dice que, al modificar, **un campo que no se envía no se toca** y 
 
 #### 5.4 Al guardar bien
 
-Sale un **aviso breve, «Guardado»**, y la pantalla vuelve a pedir sus datos (§3.3). **Adónde se va después
+Sale un **aviso breve, «Guardado»**, y la pantalla vuelve a pedir sus datos (§3.3). **El aviso flota** arriba en
+el centro, justo debajo de la cabecera, por encima de la pantalla, y no la mueve ([DW-27]). **Adónde se va después
 de un alta** lo dice la ficha de cada pantalla (en el plan de desarrollo).
 
 #### 5.5 Salir con cambios sin guardar
@@ -813,6 +814,8 @@ nada [DW-26]:
 - **No cambian** la forma de las tablas, las letras ni los colores con significado (victoria, aviso, los estados):
   se lee igual que una temporada en curso, con el contraste AA en los dos modos (§9.4).
 - Son **otros valores de los mismos nombres de color** (§9.2), uno por modo (§9.3): no hay colores escritos a mano.
+  Incluido el texto suave, que sobre el papel viejo no llegaba al contraste. Cómo se pone: el atributo
+  `data-archivo` en `<html>` mientras se ve la pantalla, y `src/theme/archive.css` (R7.19).
 
 ### 10. La accesibilidad en concreto
 
@@ -1073,3 +1076,4 @@ Recogido de §4.5 y §11.3, para que el plan lo reparta:
 [DW-24]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-25]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-26]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-27]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

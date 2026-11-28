@@ -215,6 +215,33 @@ struct AppearanceEndpointTests {
         }
     }
 
+    @Test("con el acta cargada, cada fila dice cómo la trajo, y lo del acta no se quita: 422 LOCKED_BY_MATCH_REPORT")
+    func reportRowsAreLocked() async throws {
+        try await Self.withSeededClub { app, s in
+            let juan = try await Self.create(app, Self.appearanceJSON(
+                player: s.juan, match: s.played, team: s.cadeteA, status: "jugado"))
+            let lineup = #"{"players":[{"playerId":"\#(s.juan)","teamId":"\#(s.cadeteA)","status":"jugado"}]}"#
+            try await (app.db(.control) as! any SQLDatabase).raw("""
+                UPDATE \(ident: Self.schema).matches
+                SET report_loaded_at = '2025-10-04T22:00:00Z', report_lineup = \(bind: lineup)::jsonb
+                WHERE id = \(bind: s.played.raw)
+                """).run()
+            try await Self.send(app, .GET, "/v1/appearances?matchId=\(s.played)") { (response: TestingHTTPResponse) async throws in
+                let rows = try Self.decode([Components.Schemas.AppearanceResponse].self, response)
+                #expect(rows.map { $0.reportStatus?.value1 } == [.jugado])
+            }
+            try await Self.send(app, .DELETE, "/v1/appearances/\(juan)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try Self.code(response) == "LOCKED_BY_MATCH_REPORT")
+            }
+            try await Self.send(app, .PATCH, "/v1/appearances/\(juan)", json: #"{"status":"convocado_sin_minutos"}"#
+            ) { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try Self.code(response) == "LOCKED_BY_MATCH_REPORT")
+            }
+        }
+    }
+
     @Test("un partido entre dos rivales, o un id que no es UUID, es 404 MATCH_NOT_FOUND (D-130)")
     func getMatchNotFound() async throws {
         try await Self.withSeededClub { app, s in
@@ -244,6 +271,7 @@ struct AppearanceEndpointTests {
                 #expect(row.minutes == 70)
                 #expect(row.shirtNumber == 7)
                 #expect(row.changedFromReport == false)
+                #expect(row.reportStatus == nil)
             }
         }
     }

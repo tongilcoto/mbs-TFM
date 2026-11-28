@@ -21,4 +21,11 @@ export const palette = {
     texto: '#334155',
     textoSuave: '#64748b',
   },
+  // Una temporada archivada (DW-26, LLD-B §9.9): otros valores de los mismos nombres, cálidos y apagados, de papel
+  // viejo. La cabecera de las tablas, un punto más oscura. El texto suave de siempre no llega a 4,5 sobre estos
+  // fondos: el de archivo es del mismo tono que ellos, más oscuro en claro y más claro en oscuro.
+  archivo: {
+    claro: { fondo: '#efe8d8', superficie: '#f6f1e5', cabecera: '#ebe3d0', textoSuave: '#5a5347' },
+    oscuro: { fondo: '#15120c', superficie: '#1d1a13', cabecera: '#29241a', textoSuave: '#9a907c' },
+  },
 }

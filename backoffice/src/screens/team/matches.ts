@@ -1,6 +1,8 @@
 // Las filas de la pestaña Resultados: un partido por fila, ya en español (plan R4, §3.3 y decisiones 1, 2 y 6).
+import { api } from '../../api/client'
+import { asResult, type Result } from '../../api/result'
 import type { components } from '../../api/schema'
-import { formatGoalDifference, formatKickoff, formatMatchDay } from '../../theme/format'
+import { formatDayRange, formatGoalDifference, formatKickoff, formatMatchDay } from '../../theme/format'
 
 type Match = components['schemas']['MatchResponse']
 type MatchTeam = components['schemas']['MatchTeam']
@@ -128,4 +130,38 @@ function lineOf(own: MatchTeam): OwnLine | undefined {
     lost: standing.lost,
     goalDifference: formatGoalDifference(standing.goalsFor - standing.goalsAgainst),
   }
+}
+
+// ── Los partidos de un equipo en un selector (plan R7, §3) ──
+
+// Todos los partidos de un ámbito (un equipo en una temporada, o una competición), página a página hasta el total:
+// un equipo juega unos 30, y una competición de 16 equipos, unos 240.
+export async function fetchAllMatches(
+  query: { teamId?: string; seasonId?: string; competitionId?: string },
+  signal: AbortSignal,
+): Promise<Result<Match[]>> {
+  const all: Match[] = []
+  for (let page = 1; ; page++) {
+    const answer = await asResult(api.GET('/matches', { params: { query: { ...query, page, perPage: 100 } }, signal }))
+    if (!answer.ok) return answer
+    all.push(...answer.data.data)
+    if (all.length >= answer.data.total || answer.data.data.length === 0) return { ok: true, data: all }
+  }
+}
+
+// Si el partido es la jornada de descanso de ese equipo (D-105).
+export function isRestFor(match: Match, teamId: string): boolean {
+  const other = match.home.teamId === teamId ? match.away : match.home
+  return other.nameWithLetter.includes(restDayName)
+}
+
+// Lo que dice un partido del equipo en un selector: «Jornada 10 · 14 nov · 🏠 C.D. Los Almendros B», con 🏠 en casa
+// y ✈️ fuera; en la jornada de descanso, «Jornada 8 · 7 nov · Descansa».
+export function ownMatchLabel(match: Match, teamId: string): string {
+  const day = formatDayRange(match.matchDate, match.matchDate)
+  const start = `Jornada ${match.roundNumber} · ${day}`
+  if (isRestFor(match, teamId)) return `${start} · Descansa`
+  const home = match.home.teamId === teamId
+  const rival = home ? match.away : match.home
+  return `${start} · ${home ? '🏠' : '✈️'} ${rival.nameWithLetter}`
 }

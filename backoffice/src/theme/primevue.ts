@@ -39,6 +39,8 @@ const preset = definePreset(Aura, {
         fondo: palette.claro.fondo,
         estado: states.claro,
         secundario: secondary.claro,
+        // El tono de archivo (DW-26): salen como --p-archivo-fondo… y los pone en uso src/theme/archive.css.
+        archivo: palette.archivo.claro,
       },
       dark: {
         primary: { color: '{primary.500}', hoverColor: '{primary.400}', activeColor: '{primary.300}' },
@@ -49,6 +51,7 @@ const preset = definePreset(Aura, {
         fondo: palette.oscuro.fondo,
         estado: states.oscuro,
         secundario: secondary.oscuro,
+        archivo: palette.archivo.oscuro,
       },
     },
   },

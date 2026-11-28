@@ -3,7 +3,7 @@ import type { components } from '../../api/schema'
 import { formatDayRange, formatGoalDifference, formatKickoff, formatMatchDay } from '../../theme/format'
 import { namesOf } from '../../theme/names'
 import type { StreakBox } from '../../components/streak'
-import { type ResultCell, restDayName, resultOf } from '../team/matches'
+import { ownMatchLabel, type ResultCell, restDayName, resultOf } from '../team/matches'
 
 type Competition = components['schemas']['CompetitionResponse']
 type Round = components['schemas']['RoundResponse']
@@ -23,11 +23,25 @@ export function competitionDetails(competition: Competition, seasonLabel: string
   )
 }
 
-// Cada jornada en el selector: «Jornada 5 · 24 – 25 oct». Ordenadas por número.
-export function roundOptions(rounds: Round[]): { value: number; label: string }[] {
+// Cada jornada en el selector, con el partido del equipo del club en ella (plan R7, §3): «Jornada 10 · 14 nov · 🏠
+// C.D. Los Almendros B», o «Jornada 8 · 7 nov · Descansa», que aquí sí se elige: tiene partidos y clasificación. Sin
+// partido del club en esa jornada (o sin los partidos, si no se pudieron pedir), sus fechas: «Jornada 5 · 24 – 25
+// oct». Ordenadas por número. `matches`, los de la competición: valen los del club.
+export function roundOptions(rounds: Round[], matches: Match[] = []): { value: number; label: string }[] {
+  const ownByRound = new Map<number, { match: Match; teamId: string }>()
+  for (const match of matches) {
+    const own = match.home.isOwn ? match.home : match.away.isOwn ? match.away : undefined
+    if (own && !ownByRound.has(match.roundNumber)) ownByRound.set(match.roundNumber, { match, teamId: own.teamId })
+  }
   return [...rounds]
     .sort((a, b) => a.number - b.number)
-    .map((round) => ({ value: round.number, label: `Jornada ${round.number} · ${formatDayRange(round.startDate, round.endDate)}` }))
+    .map((round) => {
+      const own = ownByRound.get(round.number)
+      return {
+        value: round.number,
+        label: own ? ownMatchLabel(own.match, own.teamId) : `Jornada ${round.number} · ${formatDayRange(round.startDate, round.endDate)}`,
+      }
+    })
 }
 
 // La jornada de la dirección (`?jornada=5`). `unknown`, si no existe o no es un número. Sin jornada en la dirección,

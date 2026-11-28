@@ -127,7 +127,9 @@ pantalla lleva la rebanada (§4) que la construye; **una pantalla puede llegar e
 portada, que empieza sencilla y se completa cuando el servidor sirve partidos y clasificación. El detalle de
 cada pantalla se revisa al escribir su ficha (§2.2).
 
-**Al cerrar cada rebanada, lo que construye pasa a la clase `hecha`**; lo que esté en marcha, a `enCurso`.
+**Al cerrar cada rebanada, lo que construye pasa a la clase `hecha`**; lo que esté en marcha, a `enCurso`. **Una
+pantalla que llega en varias rebanadas es `hecha` solo cuando están todas**; mientras, `enCurso`, con un ✅ delante de
+cada rebanada suya ya cerrada (la Plantilla, `✅ R6, ✅ R7, R8, R10`).
 
 ```mermaid
 flowchart TB
@@ -144,7 +146,7 @@ flowchart TB
 
     subgraph EQUIPOS["Equipos"]
         direction TB
-        P["<b>Portada</b> · R1, R4, R5<br/>/ · ?temporada=2025-26<br/>R1: equipos de una temporada, competición y estado de la ingesta<br/>R4: relanzar la ingesta de cada competición<br/>R5: posición, racha, último y próximo partido<br/><i>boceto 1</i>"]
+        P["<b>Portada</b> · ✅ R1, ✅ R4, ✅ R5<br/>/ · ?temporada=2025-26<br/>R1: equipos de una temporada, competición y estado de la ingesta<br/>R4: relanzar la ingesta de cada competición<br/>R5: posición, racha, último y próximo partido<br/><i>boceto 1</i>"]
         A["<b>Alta de equipo</b> · R2<br/>/equipos/nuevo"]
         F["<b>Sincronizar con la Federación</b> · R3<br/>/equipos/:id/federacion"]
     end
@@ -153,13 +155,13 @@ flowchart TB
         direction TB
         R["<b>Resultados</b> · R4<br/>/temporadas/:temporada/equipos/:id/resultados<br/><i>boceto 2</i>"]
         E["<b>Estadísticas</b> · R10<br/>…/equipos/:id/estadisticas<br/><i>boceto 4</i>"]
-        PL["<b>Plantilla</b> · R6, R7, R8, R10<br/>…/equipos/:id/plantilla<br/>R6: lista · R7: refuerzos · R8: disponibilidad · R10: cifras<br/><i>boceto 5</i>"]
+        PL["<b>Plantilla</b> · ✅ R6, ✅ R7, R8, R10<br/>…/equipos/:id/plantilla<br/>R6: lista · R7: refuerzos · R8: disponibilidad · R10: cifras<br/><i>boceto 5</i>"]
         AX["<b>Menú ⋮ del equipo</b> · R13<br/>corregir, borrar, liberar, reclamar"]
     end
 
     J["<b>Jornada + clasificación</b> · R4<br/>/temporadas/:temporada/competiciones/:id<br/>?jornada=22<br/><i>boceto 3</i>"]
     ACTA["<b>Acta del partido</b> · R7<br/>/temporadas/:temporada/partidos/:id"]
-    JUG["<b>Ficha del jugador</b> · R6, R8, R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras"]
+    JUG["<b>Ficha del jugador</b> · ✅ R6, R8, R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras"]
 
     subgraph GESTION["Gestión"]
         direction TB
@@ -199,12 +201,13 @@ flowchart TB
     classDef enCurso fill:#6b4a12,stroke:#f0b54a,color:#fff
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
-    class mEq,NF,P,A,F,R,J,JUG hecha
-    class ACTA,PL enCurso
+    class mEq,NF,P,A,F,R,J,ACTA hecha
+    class PL,JUG enCurso
     class mTem,mCom,mRiv,mIng,mClub,mPer,E,AX,GT,GCo,GR,GI,GC,GP pendiente
 ```
 
-Colores: **verde** = hecha · **ámbar** = en curso · **gris** = pendiente · **borde discontinuo** = sale en un
+Colores: **verde** = hecha · **ámbar** = en curso, o a medias si llega en varias rebanadas (✅ = esa rebanada, ya
+cerrada) · **gris** = pendiente · **borde discontinuo** = sale en un
 boceto pero el LLD-B no le da camino. **Flecha discontinua** = navegación aún sin decidir.
 
 ---

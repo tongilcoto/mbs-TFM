@@ -101,7 +101,7 @@ function inventedCalendar(competition: Competition): string {
     return {
       codjornada: String(round.number),
       jornada: `${round.number} (${date})`,
-      equipos: round.matches.map(({ home, away, time, score, rest }, m) => ({
+      equipos: round.matches.map(({ home, away, time, score, rest, venue }, m) => ({
         codacta: reportCode(competition, round.number, m),
         codigo_equipo_local: home.code,
         equipo_local: home.rawName,
@@ -113,7 +113,7 @@ function inventedCalendar(competition: Competition): string {
         escudo_equipo_visitante: '',
         goles_visitante: score ? String(score.away) : '',
         codigo_campo: '',
-        campo: '',
+        campo: venue ?? '',
         // El descanso, sin fecha (D-105): el servidor le pone la del primer día de su jornada.
         fecha: rest ? '' : date,
         hora: time ?? '',

@@ -6,14 +6,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
-import { asResult, type Result } from '../../api/result'
 import type { components } from '../../api/schema'
 import LoadError from '../../components/LoadError.vue'
 import type { Season } from '../home/seasons'
 import MatchesTable from './MatchesTable.vue'
-import { matchRows } from './matches'
+import { fetchAllMatches, matchRows } from './matches'
 
 type Match = components['schemas']['MatchResponse']
 type Standing = components['schemas']['StandingResponse']
@@ -53,18 +51,9 @@ const rows = computed(() =>
     : [],
 )
 
-// Todos los partidos del equipo en la temporada, de todas sus competiciones: unos 30, y la página llega a 100. Por
-// si un día son más, página a página hasta el total.
-async function fetchMatches(signal: AbortSignal): Promise<Result<Match[]>> {
-  const all: Match[] = []
-  for (let page = 1; ; page++) {
-    const answer = await asResult(
-      api.GET('/matches', { params: { query: { teamId: props.teamId, seasonId: props.season.id, page, perPage: 100 } }, signal }),
-    )
-    if (!answer.ok) return answer
-    all.push(...answer.data.data)
-    if (all.length >= answer.data.total || answer.data.data.length === 0) return { ok: true, data: all }
-  }
+// Todos los partidos del equipo en la temporada, de todas sus competiciones: unos 30, y la página llega a 100.
+function fetchMatches(signal: AbortSignal) {
+  return fetchAllMatches({ teamId: props.teamId, seasonId: props.season.id }, signal)
 }
 
 // Al abrir y con *Reintentar*, con «Cargando partidos…»; en el refresco (`quiet`), sin él, y si falla se deja como

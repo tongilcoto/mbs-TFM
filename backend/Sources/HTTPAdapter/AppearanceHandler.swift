@@ -173,6 +173,7 @@ extension AppearanceLine {
             id: "\(appearance.id)", playerId: "\(appearance.playerID)", matchId: "\(appearance.matchID)",
             teamId: "\(appearance.teamID)", status: appearance.status.toContract(),
             shirtNumber: appearance.shirtNumber?.value, changedFromReport: changedFromReport,
+            reportStatus: reportStatus.map { .init(value1: $0.toContract()) },
             minutes: appearance.minutes?.value, createdAt: appearance.createdAt, updatedAt: appearance.updatedAt)
     }
 }

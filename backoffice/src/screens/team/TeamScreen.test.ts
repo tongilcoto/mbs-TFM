@@ -92,6 +92,8 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
     server.asked.push(`${request.method} ${path}${url.search}`)
     if (path === '/seasons') return Response.json(server.seasons)
     if (path.endsWith('/roster-sync') && request.method === 'POST') return server.syncAnswer(server)
+    if (path.endsWith('/reinforcements'))
+      return server.reinforcements instanceof Response ? server.reinforcements : Response.json(server.reinforcements)
     const registration = path.match(/^\/teams\/.+\/registrations\/(.+)$/)
     if (registration) {
       if (!server.playsIn.includes(registration[1]!)) return problem(404, 'TEAM_NOT_REGISTERED')
@@ -152,6 +154,8 @@ const defaults = {
   players: [player('a', 'MARCOS DÍAZ', 1), player('b', 'JUAN CARLOS GARCÍA DE LA FUENTE', null)] as unknown[],
   playersFail: false,
   removeFails: false,
+  // Los refuerzos de la plantilla (plan R7, decisión 3): por omisión, ninguno.
+  reinforcements: [] as unknown[] | Response,
   // La sincronización de la plantilla (R6.16): la fecha de la inscripción, si el equipo está enganchado, y qué
   // contesta el servidor al sincronizar (por omisión, todos federados y un resumen).
   rosterSyncedAt: null as string | null,
@@ -387,6 +391,24 @@ describe('los otros estados de la cabecera', () => {
 })
 
 describe('la temporada', () => {
+  test('una temporada archivada, en tono de archivo y con el sello junto al título (DW-26)', async () => {
+    fakeServer({ seasons: [{ ...season('2026/27', true), archivedAt: '2027-08-01T00:00:00Z' }, season('2025/26')] })
+    await openTeam()
+    await positionShown()
+
+    expect(screen.getByTestId('sello-archivo')).toHaveTextContent('Temporada 2026-27 · archivada')
+    expect(document.documentElement).toHaveAttribute('data-archivo')
+  })
+
+  test('una sin archivar, ni tono de archivo ni sello', async () => {
+    fakeServer()
+    await openTeam()
+    await positionShown()
+
+    expect(screen.queryByTestId('sello-archivo')).not.toBeInTheDocument()
+    expect(document.documentElement).not.toHaveAttribute('data-archivo')
+  })
+
   test('sin temporada en la dirección, la en curso, puesta en la dirección', async () => {
     fakeServer()
     const router = await openTeam(`/equipos/${TEAM}`)
@@ -518,6 +540,22 @@ describe('la pestaña Resultados (§3.3)', () => {
     expect(screen.getByRole('link', { name: 'Ver la jornada 5 y la clasificación' })).toHaveAttribute(
       'href',
       '/temporadas/2026-27/competiciones/liga?jornada=5',
+    )
+  })
+
+  // El marcador, o lo que ocupa su sitio, lleva al acta (plan R7, §3, P1).
+  test('el resultado lleva al acta del partido; en uno por jugar, «por fijar»', async () => {
+    fakeServer()
+    await openTeam()
+    await matchesTable()
+
+    expect(screen.getByRole('link', { name: '2 - 1, ver el acta de la jornada 5' })).toHaveAttribute(
+      'href',
+      '/temporadas/2026-27/partidos/liga-p5',
+    )
+    expect(screen.getByRole('link', { name: 'por fijar, ver el acta de la jornada 6' })).toHaveAttribute(
+      'href',
+      '/temporadas/2026-27/partidos/liga-p6',
     )
   })
 
@@ -724,6 +762,56 @@ describe('la pestaña Plantilla (plan R6, §3)', () => {
     server.playersFail = false
     await fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await rosterTable()).toBeInTheDocument()
+  })
+
+  describe('los refuerzos (plan R7, decisión 3)', () => {
+    const reinforcement = {
+      playerId: 'x',
+      fullName: 'JUAN DEL OTRO',
+      team: { teamId: 'b', displayName: 'Celtic Cadete B', shortDisplayName: 'Celtic B', nameWithLetter: 'Celtic B', isOwn: true },
+      reportCount: 4,
+      playedCount: 2,
+      convokedWithoutMinutesCount: 1,
+      lastMatch: { matchId: 'm7', roundNumber: 7, matchDate: '2026-11-14' },
+    }
+    const reinforcementsTable = () => screen.findByRole('table', { name: 'Refuerzos de Cadete A en la temporada 2026/27' })
+
+    test('al final, cada refuerzo con su equipo, sus actas, las jugadas, las de sin minutos y el último partido', async () => {
+      const server = fakeServer({ reinforcements: [reinforcement] })
+      await openTeam(plantilla)
+
+      const row = within(await reinforcementsTable()).getAllByRole('row')[1]!
+      const cells = within(row).getAllByRole('cell').map((cell) => cell.textContent?.trim())
+      expect(cells).toEqual(['Juan del Otro', 'Celtic Cadete B', '4', '2', '1', 'Jornada 7 · Sáb 14 nov'])
+      expect(server.asked).toContain(`GET /teams/${TEAM}/registrations/id-2026/reinforcements`)
+    })
+
+    test('el nombre lleva a su ficha; el último partido, a su acta', async () => {
+      fakeServer({ reinforcements: [reinforcement] })
+      await openTeam(plantilla)
+
+      const table = within(await reinforcementsTable())
+      expect(table.getByRole('link', { name: 'Juan del Otro' })).toHaveAttribute('href', '/temporadas/2026-27/jugadores/x')
+      expect(table.getByRole('link', { name: 'Jornada 7 · Sáb 14 nov' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/m7')
+    })
+
+    test('sin refuerzos, la sección no sale', async () => {
+      fakeServer()
+      await openTeam(plantilla)
+      await rosterTable()
+
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Refuerzos' })).not.toBeInTheDocument())
+      expect(screen.getAllByRole('table')).toHaveLength(1)
+    })
+
+    test('si no se han podido pedir, lo dice en su sección, y la plantilla se queda', async () => {
+      fakeServer({ reinforcements: problem(503, 'DATABASE_UNAVAILABLE') })
+      await openTeam(plantilla)
+
+      expect(await screen.findByRole('heading', { name: 'Refuerzos' })).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('No se ha podido conectar con el servidor')
+      expect(await rosterTable()).toBeInTheDocument()
+    })
   })
 
   describe('dar de alta un jugador (R6.12)', () => {

@@ -59,6 +59,24 @@ const messages: Record<ProblemCode, string> = {
   TEAM_NOT_OWN: 'Solo los equipos del club tienen plantilla.',
   REFERENCE_NOT_FOUND: 'Uno de los datos elegidos ya no existe. Recarga la página y prueba otra vez.',
 
+  // El acta de un partido (plan R7). Lo que no se encuentra: el partido entre dos rivales tampoco tiene acta (D-130).
+  MATCH_NOT_FOUND: 'No se ha encontrado el partido',
+  APPEARANCE_NOT_FOUND: 'Ese jugador ya no está en la convocatoria. Recarga la página.',
+  GOAL_NOT_FOUND: 'Ese gol ya no está en el acta. Recarga la página.',
+  CARD_NOT_FOUND: 'Esa tarjeta ya no está en el acta. Recarga la página.',
+  // Lo que ya está apuntado.
+  PLAYER_ALREADY_CONVOKED: 'Ese jugador ya está en la convocatoria de este partido.',
+  CARD_ALREADY_RECORDED: 'Ese jugador ya tiene una tarjeta de ese tipo en este partido.',
+  // Lo que no se puede apuntar todavía, o ya no: la hora de comienzo y el acta de la Federación (D-133, D-137).
+  MATCH_NOT_STARTED: 'El partido aún no ha empezado: de momento solo se apunta la convocatoria.',
+  MATCH_REPORT_LOADED: 'El acta de la Federación ya está cargada: los goles y las tarjetas son los suyos.',
+  LOCKED_BY_MATCH_REPORT: 'Eso lo trae el acta de la Federación y no se cambia.',
+  // Quién se apunta y cómo (D-128, D-134, D-45).
+  TEAM_NOT_IN_MATCH: 'Ese equipo no juega este partido.',
+  PLAYER_NOT_IN_SEASON: 'Ese jugador no está en ninguna plantilla del club esta temporada.',
+  STATUS_CHANGE_NOT_ALLOWED: 'Ese cambio no se puede hacer: anula al jugador y vuelve a apuntarlo.',
+  LOOSE_YELLOW_EXISTS: 'Ese jugador tiene una amarilla suelta en este partido: bórrala antes, que queda dentro de la roja por segunda amarilla.',
+
   // La foto de un jugador (plan R6, decisiones 1 a 3)
   NOT_AN_IMAGE: 'El fichero no es una imagen.',
   IMAGE_TOO_LARGE: 'La foto es demasiado grande. Como mucho, 5 MB.',

@@ -6,7 +6,7 @@
      D-120), con la fecha de la última vez, solo en la temporada en curso; al acabar, su resumen o su error en una
      caja encima de la tabla, que se queda hasta cerrarla (decisiones 1 y 4 de R6.16). Cada fila dice si está
      «Federado» o «No federado». Una temporada pasada o archivada se ve,
-     pero no se cambia: sin botones (R6.3; decisión 4 de R6.14). -->
+     pero no se cambia: sin botones (R6.3; decisión 4 de R6.14). Al final, los refuerzos (plan R7, decisión 3). -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -22,6 +22,7 @@ import { club } from '../../club'
 import { announce } from '../../notice'
 import { canChange, type Season, todayHere } from '../home/seasons'
 import PlayerDialog from './PlayerDialog.vue'
+import ReinforcementsSection from './ReinforcementsSection.vue'
 import RemovePlayerDialog from './RemovePlayerDialog.vue'
 import { playerPath } from './header'
 import { rosterRows } from './roster'
@@ -329,6 +330,11 @@ onBeforeUnmount(() => {
           </tbody>
         </table>
       </ScrollBox>
+      <ReinforcementsSection
+        :team-id="teamId"
+        :team-title="teamTitle"
+        :season="season"
+      />
     </template>
     <RemovePlayerDialog
       v-if="dialog?.kind === 'remove'"

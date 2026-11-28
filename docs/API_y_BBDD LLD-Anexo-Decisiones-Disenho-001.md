@@ -4013,6 +4013,10 @@ la documentación publicada; no para el compilador.
   escribir el *spec*; se vio al no haber caso del `Output` que devolver. Es el efecto que esta decisión
   buscaba, en la dirección contraria a la prevista: no solo el código se ata al contrato, también el contrato
   se completa al escribir el código.
+- **En un `PATCH`, `null` es «no lo cambio»** *(nota de R7.17)*: el código generado no distingue un campo que no
+  llega de uno que llega `null`. Donde hace falta vaciar un campo, la corrección **manda la ficha entera**
+  (`PUT`) y lo que no llega queda vacío: el jugador desde R6.6, y el gol y la tarjeta desde R7.17 (la zona o un
+  comentario elegidos por error no tenían manera de quitarse).
 
 [soar-features]: https://swiftpackageindex.com/apple/swift-openapi-generator/documentation/swift-openapi-generator/supported-openapi-features
 
@@ -6054,6 +6058,15 @@ se siguen borrando con el acta cargada.
 acta cargada el club puede corregir la convocatoria; y el partido guarda una copia de la convocatoria del acta, lo
 que esta entrada descartaba para cada apunte.
 
+**Enmienda al punto 5** (2026-11-27, `R7.20`, el desarrollador): **la carga no rebaja un «Jugado» del club**. Si el
+club tenía a un jugador «Jugado» y el acta lo trae como suplente sin cambio, se queda «Jugado», con sus minutos y el
+dorsal del acta; la copia del acta lo guarda como lo trajo, y la diferencia lleva la marca «Cambiado por el club»
+([D-134], punto 4). En las actas sin cambios apuntados (las de cadete, por ejemplo) el suplente que jugó sale así, y
+el club sabe más que el acta. A cambio, el «Jugado» que el club puso por error a quien no jugó ya no lo corrige la
+carga: queda a la vista con la marca, y el club lo anula. Lo que queda pendiente, sin decidir: los minutos oficiales
+de las actas con los cambios apuntados (la duración por categoría y federación, y cómo se sabe qué actas los traen),
+que cambiaría [D-132].
+
 ### D-134 · La convocatoria: sin fila es «no convocado»; «Convocado» y «Convocado sin minutos», un solo estado
 
 **Lo que lo obligó a decidirse** (2026-11-22 y 23, rebanada 7, decisión 5 del plan R7, sobre una maqueta). La
@@ -6100,6 +6113,29 @@ convocatoria, solo en partidos con convocatoria.
 de la convocatoria dice si ha cambiado respecto a la copia (otro estado, o un jugador que el acta no traía), y
 `getMatch` trae la fecha de la carga y los jugadores que el acta traía y ya no tienen fila. Sin acta cargada, no hay
 nada que comparar. Así la regla está en un solo sitio, también para la app.
+
+**Enmienda** (2026-11-26, rebanada 7, `R7.16`, decisión 3; el desarrollador): **lo que trajo el acta no se quita, se
+completa**, como en los goles y las tarjetas ([D-137]). El punto 4 lo dejaba corregir todo, porque el árbitro de
+categorías inferiores no apunta todos los cambios; pero lo que falta son **cambios**, y un cambio solo añade «jugado»,
+nunca lo quita. Medido en un acta de cadete (`5601639`): 11 titulares y 6 suplentes en un lado, 11 y 7 en el otro, y
+ningún cambio. Así que, con el acta cargada, en un jugador que trae la copia del acta:
+
+- **No se borra su fila** (422 `LOCKED_BY_MATCH_REPORT`).
+- **No baja de como lo trajo**: el que trajo `jugado` no pasa a `convocado_sin_minutos` (422
+  `LOCKED_BY_MATCH_REPORT`); el que trajo `convocado_sin_minutos` pasa a `jugado` y vuelve, que es completar y
+  deshacer lo completado.
+- **Sus minutos sí se escriben**: el acta no los trae ([D-132]).
+
+Lo que apunta el club y el acta no traía se apunta, se cambia y se borra igual. **Cada convocatoria dice cómo la
+trajo el acta** (`reportStatus`, nulo si no venía o el acta no está cargada), para que la web no ofrezca lo que el
+servidor rechazaría. La marca «Cambiado por el club» sigue: ahora la llevan el suplente pasado a «Jugado» y lo que
+apunta el club sin venir en el acta; los que el acta traía y ya no tienen fila (`removedFromReport`) solo pueden ser
+de antes de esta enmienda.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Solo el `jugado` del acta, fijo; los suplentes del acta se pueden quitar | Dos reglas en la misma acta; el suplente que el acta trae estuvo en el banquillo |
+| Todo se corrige, con la marca (el punto 4) | Deja quitar lo que la federación dice, que en el resto del acta no se toca |
 
 ### D-135 · El gol: dos lados, pie izquierdo y derecho, cinco tipos de jugada y un comentario
 

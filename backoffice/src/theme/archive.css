@@ -1,0 +1,21 @@
+/* El tono de archivo (DW-26, LLD-B §9.9): con <html data-archivo>, la página, las tablas y los recuadros toman los
+   valores de archivo de los mismos nombres de color, con rayas diagonales muy suaves, y la cabecera de cada tabla un
+   punto más oscura. Los valores, de la paleta (palette.ts → primevue.ts: --p-archivo-…). `html:root` gana a los de
+   PrimeVue, también a los del modo oscuro (`:root.app-dark`). Las letras y los colores con significado no cambian. */
+html:root[data-archivo] {
+  --p-fondo: var(--p-archivo-fondo);
+  --p-content-background: var(--p-archivo-superficie);
+  --p-text-muted-color: var(--p-archivo-texto-suave);
+  --archivo-rayas: repeating-linear-gradient(
+    135deg,
+    transparent 0 14px,
+    color-mix(in srgb, var(--p-text-color) 4%, transparent) 14px 15px
+  );
+}
+html:root[data-archivo] body,
+html:root[data-archivo] table {
+  background-image: var(--archivo-rayas);
+}
+html:root[data-archivo] thead th {
+  background: var(--p-archivo-cabecera);
+}

@@ -287,6 +287,71 @@ struct AppearanceUseCaseTests {
         }
     }
 
+    // ── Con el acta cargada: lo del acta no se quita (enmienda a D-134, R7.16) ──
+
+    /// El acta de `s.match`, cargada, con Juan «Jugado» y Pedro «Convocado sin minutos».
+    static func loadReport(_ s: Seeded) async {
+        await s.store.seed(reportCopy: MatchReportCopy(loadedAt: Self.after, lineup: [
+            ReportLineupEntry(playerID: s.juan.id, teamID: s.cadeteA.id, status: .jugado),
+            ReportLineupEntry(playerID: s.pedro.id, teamID: s.cadeteA.id, status: .convocadoSinMinutos),
+        ]), for: s.match.id)
+    }
+
+    @Test("una fila que trajo el acta no se borra; la que apuntó el club, sí")
+    func reportRowsAreNotDeleted() async throws {
+        let s = try await Self.seed()
+        let juan = try await Self.recorded(s, s.juan, .jugado)
+        let pedro = try await Self.recorded(s, s.pedro, .convocadoSinMinutos)
+        let refuerzo = try await Self.recorded(s, s.refuerzo, .bajaMedica)
+        await Self.loadReport(s)
+        let delete = DeleteAppearance(repositories: Self.repositories(s.store))
+        for row in [juan, pedro] {
+            await #expect(throws: DomainError.lockedByMatchReport(field: "id")) { try await delete.execute(row.id) }
+        }
+        try await delete.execute(refuerzo.id)
+        #expect(await s.store.appearances.map(\.playerID).sorted { "\($0)" < "\($1)" }
+            == [s.juan.id, s.pedro.id].sorted { "\($0)" < "\($1)" })
+    }
+
+    @Test("el «Jugado» del acta no baja a «Convocado sin minutos», y sus minutos sí se escriben")
+    func reportPlayedStaysPlayed() async throws {
+        let s = try await Self.seed()
+        let juan = try await Self.recorded(s, s.juan, .jugado)
+        await Self.loadReport(s)
+        await #expect(throws: DomainError.lockedByMatchReport(field: "status")) {
+            try await Self.update(s).execute(juan.id, .init(status: .convocadoSinMinutos))
+        }
+        let line = try await Self.update(s).execute(juan.id, .init(minutes: 50))
+        #expect(line.appearance.minutes?.value == 50)
+    }
+
+    @Test("el suplente del acta pasa a «Jugado» y vuelve")
+    func reportSubstituteGoesUpAndBack() async throws {
+        let s = try await Self.seed()
+        let pedro = try await Self.recorded(s, s.pedro, .convocadoSinMinutos)
+        await Self.loadReport(s)
+        let up = try await Self.update(s).execute(pedro.id, .init(status: .jugado))
+        #expect(up.appearance.status == .jugado)
+        #expect(up.changedFromReport)
+        let back = try await Self.update(s).execute(pedro.id, .init(status: .convocadoSinMinutos))
+        #expect(back.appearance.status == .convocadoSinMinutos)
+        #expect(!back.changedFromReport)
+    }
+
+    @Test("cada fila dice cómo la trajo el acta; sin acta cargada, nada")
+    func linesSayReportStatus() async throws {
+        let s = try await Self.seed()
+        try await Self.recorded(s, s.juan, .jugado)
+        try await Self.recorded(s, s.pedro, .jugado)
+        try await Self.recorded(s, s.refuerzo, .bajaMedica)
+        let before = try await Self.list(s).execute(.match(s.match.id, teamID: nil))
+        #expect(before.allSatisfy { $0.reportStatus == nil })
+        await Self.loadReport(s)
+        let status = Dictionary(uniqueKeysWithValues: try await Self.list(s).execute(.match(s.match.id, teamID: nil))
+            .map { ($0.appearance.playerID, $0.reportStatus) })
+        #expect(status == [s.juan.id: .jugado, s.pedro.id: .convocadoSinMinutos, s.refuerzo.id: nil])
+    }
+
     // ── Leer, y lo que ha cambiado el club ──────────────────────────────────
 
     static func list(_ s: Seeded) -> ListAppearances {

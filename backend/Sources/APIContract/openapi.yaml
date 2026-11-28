@@ -2905,8 +2905,10 @@ paths:
         **Pasar de `jugado` a `convocado_sin_minutos` borra los minutos** (R7.3, P4): el estado nuevo no los
         admite (D-42), y anular es «no jugó». No hace falta mandar `minutes: null`.
 
-        **Con el acta cargada se corrige igual** (D-134): la respuesta dice si la fila ha quedado distinta
-        del acta (`changedFromReport`).
+        **Con el acta cargada, lo que trajo el acta no baja** (enmienda a D-134, R7.16): el `jugado` del acta
+        no pasa a `convocado_sin_minutos` (422 `LOCKED_BY_MATCH_REPORT`); el `convocado_sin_minutos` del acta
+        pasa a `jugado` y vuelve. Los minutos se escriben siempre. La respuesta dice si la fila ha quedado
+        distinta del acta (`changedFromReport`) y cómo la trajo (`reportStatus`).
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -2929,7 +2931,8 @@ paths:
         '422':
           description: |
             Regla de negocio (§5.4): la temporada está **archivada** (`SEASON_ARCHIVED`); un cambio de estado
-            que no vale (`STATUS_CHANGE_NOT_ALLOWED`, D-134); o `minutes` con un `status` distinto de
+            que no vale (`STATUS_CHANGE_NOT_ALLOWED`, D-134); bajar a `convocado_sin_minutos` un `jugado` que
+            trajo el acta (`LOCKED_BY_MATCH_REPORT`, enmienda a D-134); o `minutes` con un `status` distinto de
             `jugado` (D-42), o fuera de 1 a 120, o el dorsal fuera de 1 a 99 (`INVALID_VALUE`, con el campo).
           content:
             application/problem+json:
@@ -2947,8 +2950,9 @@ paths:
         guarda de dependientes que plantearse.
 
         **Borrar es «no convocado»** (D-134, que enmienda D-41): es como se anula a un convocado, a una baja
-        médica o a un sancionado. Con el acta cargada se borra igual; si el acta lo traía, `getMatch` lo
-        devuelve entre los que el club ha quitado.
+        médica o a un sancionado. **Con el acta cargada, lo que el acta traía no se borra** (422
+        `LOCKED_BY_MATCH_REPORT`, enmienda a D-134 en R7.16): lo del acta no se quita, se completa. Lo que
+        apuntó el club sin venir en el acta, sí.
 
         **La temporada archivada no deja borrar** (422 `SEASON_ARCHIVED`).
 
@@ -2960,7 +2964,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422':
-          description: 'La temporada está **archivada** (`SEASON_ARCHIVED`).'
+          description: |
+            La temporada está **archivada** (`SEASON_ARCHIVED`), o es un jugador que trajo el acta cargada
+            (`LOCKED_BY_MATCH_REPORT`, enmienda a D-134).
           content:
             application/problem+json:
               schema:
@@ -3112,19 +3118,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/DefaultProblem' }
 
-    patch:
+    put:
       tags: [Cards]
       operationId: updateCard
-      summary: Corrige una tarjeta
+      summary: Corrige una tarjeta, con la tarjeta entera
       description: |
-        Actualización **parcial**. Corrige el minuto, reclasifica la sanción o escribe el comentario.
+        **La tarjeta entera** (R7.17, como el gol): lo que no llega, o llega `null`, **queda vacío**; así
+        se puede quitar un minuto o un comentario. Corrige el minuto, reclasifica la sanción o escribe el
+        comentario.
 
         **Sin `playerId`, `matchId` ni `teamId`**: son identidad (D-37).
 
         **`type` e `isSecondYellow` viajan juntos cuando cambian**, o 422 (D-45; mismo criterio que D-42).
 
-        **En una tarjeta del acta** (`fromReport`, D-137) solo se escribe el comentario: el tipo, la
-        segunda amarilla y el minuto son de la federación (D-136, punto 4) → 422 `LOCKED_BY_MATCH_REPORT`.
+        **En una tarjeta del acta** (`fromReport`, D-137) solo cambia el comentario: el tipo, la segunda
+        amarilla y el minuto son de la federación (D-136, punto 4) y llegan igual que estaban; si no → 422
+        `LOCKED_BY_MATCH_REPORT`.
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -3454,17 +3463,20 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/DefaultProblem' }
 
-    patch:
+    put:
       tags: [Goals]
       operationId: updateGoal
-      summary: Corrige un gol o completa su desglose
+      summary: Corrige un gol o completa su desglose, con el gol entero
       description: |
-        Actualización **parcial**. Es, más que en ningún otro recurso, **la operación normal**: el caso de
-        uso real es apuntar el gol en caliente con lo mínimo y volver luego a rellenar zona, lados y parte
-        del cuerpo viendo el vídeo. El desglose y el comentario son editables.
+        **El gol entero** (R7.17, como el jugador en R6.6): lo que no llega, o llega `null`, **queda
+        vacío**. Así se puede quitar una zona, un lado o un comentario elegidos por error; con un `PATCH`
+        parcial no había manera, porque `null` era «no cambia» (D-65). Es, más que en ningún otro recurso,
+        **la operación normal**: el caso de uso real es apuntar el gol en caliente con lo mínimo y volver
+        luego a rellenar zona, lados y parte del cuerpo viendo el vídeo.
 
-        **En un gol del acta** (`fromReport`, D-137) no se cambia lo que trajo la federación (D-135, punto
-        6): el goleador, el minuto, y si fue penalti o en propia puerta → 422 `LOCKED_BY_MATCH_REPORT`. Un
+        **En un gol del acta** (`fromReport`, D-137) lo que trajo la federación **llega igual que estaba**
+        (D-135, punto 6): el goleador, el minuto, y si fue penalti o en propia puerta; si no → 422
+        `LOCKED_BY_MATCH_REPORT`. Un
         gol normal de la federación llega sin tipo (D-131) y el club lo elige, entre los que no son
         `penalti` ni `en_propia_puerta`.
 
@@ -6606,6 +6618,46 @@ components:
         contrato.
       examples: [1]
 
+    NullableAppearanceStatus:
+      type: [string, 'null']
+      description: |
+        Un estado de la convocatoria, o nulo. Escrito como `NullablePlayerPosition` (`type` con `'null'` y
+        `anyOf`), la forma que el generador no descarta (R6.6).
+      anyOf:
+        - $ref: '#/components/schemas/AppearanceStatus'
+
+    NullableGoalZone:
+      type: [string, 'null']
+      description: |
+        Una zona del gol, o nula si no se apuntó. Para el gol entero de la corrección (R7.17). Escrito como `NullablePlayerPosition`
+        (`type` con `'null'` y `anyOf`), la forma que el generador no descarta (R6.6).
+      anyOf:
+        - $ref: '#/components/schemas/GoalZone'
+
+    NullableGoalSide:
+      type: [string, 'null']
+      description: |
+        Un lado del gol, o nulo si no se apuntó. Para el gol entero de la corrección (R7.17). Escrito como `NullablePlayerPosition`
+        (`type` con `'null'` y `anyOf`), la forma que el generador no descarta (R6.6).
+      anyOf:
+        - $ref: '#/components/schemas/GoalSide'
+
+    NullableGoalBodyPart:
+      type: [string, 'null']
+      description: |
+        Una parte del cuerpo, o nula si no se apuntó. Para el gol entero de la corrección (R7.17). Escrito como `NullablePlayerPosition`
+        (`type` con `'null'` y `anyOf`), la forma que el generador no descarta (R6.6).
+      anyOf:
+        - $ref: '#/components/schemas/GoalBodyPart'
+
+    NullableGoalPlayType:
+      type: [string, 'null']
+      description: |
+        Un tipo de jugada, o nulo: «sin clasificar». Para el gol entero de la corrección (R7.17). Escrito como `NullablePlayerPosition`
+        (`type` con `'null'` y `anyOf`), la forma que el generador no descarta (R6.6).
+      anyOf:
+        - $ref: '#/components/schemas/GoalPlayType'
+
     NullablePlayerPosition:
       type: [string, 'null']
       description: |
@@ -7222,7 +7274,7 @@ components:
         cruza por id. Es el criterio de D-32 (*embeber lo que varía dentro de la página*) aplicado a una
         entidad que se lee por sus dos lados, así que embeber cualquiera de los dos sobraría en la mitad de
         las pantallas.
-      required: [id, playerId, matchId, teamId, status, shirtNumber, changedFromReport, createdAt, updatedAt]
+      required: [id, playerId, matchId, teamId, status, shirtNumber, changedFromReport, reportStatus, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -7259,6 +7311,15 @@ components:
             **Con el acta cargada, si esta fila no coincide con ella** (D-134, punto 4, precisado en R7.4):
             otro estado del que trajo el acta, o un jugador que el acta no traía. La web pinta «Cambiado por
             el club» sin comparar nada. **`false` sin el acta cargada**: no hay con qué comparar.
+        reportStatus:
+          $ref: '#/components/schemas/NullableAppearanceStatus'
+          readOnly: true
+          description: |
+            **Cómo trajo el acta a este jugador** (enmienda a D-134, R7.16), de la copia que guarda el
+            partido: `jugado` o `convocado_sin_minutos`. **Nulo** si el acta no está cargada o no lo traía.
+            Lo que trajo el acta no se quita: con `jugado`, la fila no se borra ni baja a
+            `convocado_sin_minutos`; con `convocado_sin_minutos`, no se borra. La web no ofrece lo que el
+            servidor rechazaría.
         minutes:
           type: [integer, 'null']
           description: |
@@ -7328,11 +7389,12 @@ components:
     UpdateCardRequest:
       type: object
       description: |
-        Corrección parcial. **Sin `playerId` ni `matchId`**: son identidad (D-37).
+        **La tarjeta entera** (R7.17): los cuatro campos, siempre; `null` deja vacío el minuto o el
+        comentario. **Sin `playerId` ni `matchId`**: son identidad (D-37).
 
-        **`type` e `isSecondYellow` se mandan juntos cuando cambian**, o 422 (D-45).
+        `isSecondYellow = true` exige `type = roja`, o 422 (D-45).
       additionalProperties: false
-      minProperties: 1
+      required: [type, isSecondYellow, minute, comment]
       properties:
         type:
           $ref: '#/components/schemas/CardType'
@@ -7402,8 +7464,8 @@ components:
       maxLength: 500
       description: |
         **Comentario libre y opcional** de un gol o una tarjeta (D-135, D-136): lo que no cabe en lo
-        catalogado. Se recorta por los dos lados, y vacío se guarda como `null`. `null` en un `PATCH` lo
-        borra (§5.2). Hasta 500 caracteres; la web lo corta en la tabla y lo enseña entero al pasar el
+        catalogado. Se recorta por los dos lados, y vacío se guarda como `null`. `null` en la corrección
+        (el gol o la tarjeta enteros, R7.17) lo borra. Hasta 500 caracteres; la web lo corta en la tabla y lo enseña entero al pasar el
         ratón.
       examples: ['Tras robo en el centro del campo']
 
@@ -7570,8 +7632,9 @@ components:
     UpdateGoalRequest:
       type: object
       description: |
-        Corrección parcial, y **el caso de uso normal de este recurso**: se apunta el gol en caliente con
-        lo mínimo y se completa el desglose después.
+        **El gol entero** (R7.17): los diez campos, siempre; `null` deja vacío el que lo lleve. Es **el caso
+        de uso normal de este recurso**: se apunta el gol en caliente con lo mínimo y se completa el
+        desglose después.
 
         **No incluye `matchId` ni `scoringTeamId`** —identidad (D-37)— ni `concedingTeamId`, que además es
         derivado (D-54).
@@ -7580,7 +7643,7 @@ components:
         el enumerado decide a qué equipo debe pertenecer el goleador, así que cambiarlo solo dejaría la
         fila inválida → 422.
       additionalProperties: false
-      minProperties: 1
+      required: [scorerPlayerId, assistPlayerId, assisted, minute, zone, attackSide, shotSide, bodyPart, playType, comment]
       properties:
         scorerPlayerId:
           type: [string, 'null']
@@ -7595,15 +7658,15 @@ components:
           minimum: 0
           maximum: 120
         zone:
-          $ref: '#/components/schemas/GoalZone'
+          $ref: '#/components/schemas/NullableGoalZone'
         attackSide:
-          $ref: '#/components/schemas/GoalSide'
+          $ref: '#/components/schemas/NullableGoalSide'
         shotSide:
-          $ref: '#/components/schemas/GoalSide'
+          $ref: '#/components/schemas/NullableGoalSide'
         bodyPart:
-          $ref: '#/components/schemas/GoalBodyPart'
+          $ref: '#/components/schemas/NullableGoalBodyPart'
         playType:
-          $ref: '#/components/schemas/GoalPlayType'
+          $ref: '#/components/schemas/NullableGoalPlayType'
         comment:
           $ref: '#/components/schemas/EntryComment'
 

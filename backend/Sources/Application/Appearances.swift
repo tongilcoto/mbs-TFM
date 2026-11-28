@@ -36,20 +36,27 @@ struct MatchContext: Sendable {
     }
 }
 
-/// Una convocatoria **como la lee el acta**: la fila, y si ha cambiado respecto al
-/// acta cargada (`D-134`, punto 4). Sin acta cargada, nunca ha cambiado.
+/// Una convocatoria **como la lee el acta**: la fila, si ha cambiado respecto al
+/// acta cargada (`D-134`, punto 4) y cómo la trajo el acta (enmienda de R7.16). Sin
+/// acta cargada, nunca ha cambiado ni la trajo.
 public struct AppearanceLine: Equatable, Sendable {
     public let appearance: Appearance
     public let changedFromReport: Bool
+    public let reportStatus: AppearanceStatus?
 
-    public init(appearance: Appearance, changedFromReport: Bool) {
+    public init(appearance: Appearance, changedFromReport: Bool, reportStatus: AppearanceStatus? = nil) {
         self.appearance = appearance
         self.changedFromReport = changedFromReport
+        self.reportStatus = reportStatus
     }
 }
 
 func lines(_ rows: [Appearance], copies: [MatchID: MatchReportCopy]) -> [AppearanceLine] {
-    rows.map { AppearanceLine(appearance: $0, changedFromReport: copies[$0.matchID]?.changed($0) ?? false) }
+    rows.map {
+        let copy = copies[$0.matchID]
+        return AppearanceLine(appearance: $0, changedFromReport: copy?.changed($0) ?? false,
+                              reportStatus: copy?.status(of: $0.playerID))
+    }
 }
 
 // ── La cabecera del acta ──────────────────────────────────────────────────────
@@ -207,6 +214,11 @@ public struct AppearanceRepositories: Sendable {
     func line(_ row: Appearance) async throws -> AppearanceLine {
         lines([row], copies: try await matches.reportCopies(of: [row.matchID]))[0]
     }
+
+    /// Cómo trajo el acta cargada al jugador de esta fila, o nada (enmienda a `D-134`).
+    func reportStatus(of row: Appearance) async throws -> AppearanceStatus? {
+        try await matches.reportCopies(of: [row.matchID])[row.matchID]?.status(of: row.playerID)
+    }
 }
 
 /// `POST /v1/appearances` (R7.6): apuntar a un jugador en la convocatoria de un
@@ -317,6 +329,8 @@ public struct UpdateAppearance: Sendable {
         let status = command.status ?? row.status
         try MatchReportRules.requireChange(
             from: row.status, to: status, started: context.match.kickoff.hasStarted(on: now))
+        // Lo que trajo el acta no baja (enmienda a `D-134`, R7.16).
+        try MatchReportRules.requireKeepsReport(status, reportStatus: try await r.reportStatus(of: row))
         // Unos minutos que llegan con un estado que no es «Jugado» no se tiran
         // callando: son un error de quien llama (`D-42`).
         let sentMinutes = try command.minutes.map(MinutesPlayed.init)
@@ -332,6 +346,7 @@ public struct UpdateAppearance: Sendable {
 }
 
 /// `DELETE /v1/appearances/{id}` (R7.6): **«no convocado»** (`D-134`). Borrado lógico.
+/// Con el acta cargada, lo que trajo el acta no se borra (enmienda de R7.16).
 public struct DeleteAppearance: Sendable {
     private let r: AppearanceRepositories
 
@@ -343,6 +358,8 @@ public struct DeleteAppearance: Sendable {
         }
         let context = try await r.context(of: row.matchID) { .matchNotFound(id: "\($0)") }
         try RosterRules.requireNotArchived(context.season)
+        // Lo que trajo el acta no se quita, se completa (enmienda a `D-134`, R7.16).
+        try MatchReportRules.requireCanRemove(reportStatus: try await r.reportStatus(of: row))
         try await r.appearances.delete(id)
     }
 }
