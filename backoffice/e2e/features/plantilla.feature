@@ -159,6 +159,60 @@ Feature: La plantilla de un equipo
     When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
     Then la pestaña Plantilla no tiene la sección de refuerzos
 
+  # ── La disponibilidad (plan R8, decisiones 5 y 6; DW-31, DW-32, D-142) ──
+  # «la columna Disponibilidad»: la de cada fila de la plantilla. Las ausencias de antes de cada escenario se apuntan
+  # por la API (`createAbsence`); «en curso», «aún no ha empezado» y «cerrada», como en ausencias.feature.
+
+  @ui
+  Scenario Outline: Un jugador con una ausencia <cuál> tiene en la columna Disponibilidad «<distintivo>» y su línea
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con una ausencia <cuál>, con vuelta prevista
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna Disponibilidad de la fila del jugador dice "<distintivo>"
+    And la columna Disponibilidad de la fila del jugador tiene el motivo, el inicio y la vuelta prevista de la ausencia
+
+    Examples:
+      | cuál                   | distintivo      |
+      | en curso               | NO DISPONIBLE   |
+      | que aún no ha empezado | A PARTIR DEL    |
+
+  @ui
+  Scenario Outline: Un jugador <con qué> tiene vacía la columna Disponibilidad
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador <con qué>
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna Disponibilidad de la fila del jugador está vacía
+
+    Examples:
+      | con qué                         |
+      | sin ausencias                   |
+      | con solo ausencias cerradas     |
+
+  @ui
+  Scenario: Una ausencia en curso sin vuelta prevista dice «sin fecha de vuelta»
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con una ausencia en curso sin vuelta prevista
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna Disponibilidad de la fila del jugador dice "sin fecha de vuelta"
+
+  @ui
+  Scenario: Una ausencia con la vuelta posterior a hoy sigue «NO DISPONIBLE», con esa vuelta
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con una ausencia en curso, con la vuelta posterior a hoy y una vuelta prevista distinta
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna Disponibilidad de la fila del jugador dice "NO DISPONIBLE"
+    And la columna Disponibilidad de la fila del jugador tiene la vuelta, no la vuelta prevista
+
+  @ui
+  Scenario: Con una ausencia en curso y otra que aún no ha empezado, la columna Disponibilidad tiene las dos, primero la en curso
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con una lesión en curso y una sanción que aún no ha empezado
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna Disponibilidad de la fila del jugador dice primero "NO DISPONIBLE" con la lesión
+    And la columna Disponibilidad de la fila del jugador dice después "A PARTIR DEL" con la sanción
+
+  @ui
+  Scenario: Un refuerzo con una ausencia en curso no tiene disponibilidad en la sección de refuerzos
+    Given un jugador de otro equipo de mi club ha jugado con el equipo en la temporada en curso
+    And el refuerzo tiene una ausencia en curso
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la fila del refuerzo no dice "NO DISPONIBLE"
+
   # ── Sin jugadores ──
 
   @ui

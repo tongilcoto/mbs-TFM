@@ -17,8 +17,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: las ocho decisiones revisadas y los documentos al día, el 2026-11-28** (`R8.1` y `R8.2`),
-> en `feature/r8-ausencias-backend-1`. Lo siguiente, `R8.3`: los escenarios.
+> **Estado del documento: las ocho decisiones revisadas y los documentos al día, el 2026-11-28** (`R8.1` a `R8.3`,
+> con los escenarios), en `feature/r8-ausencias-backend-1`. Lo siguiente, la fase B: el servidor.
 
 ---
 
@@ -56,8 +56,9 @@ se fijan al construir.)*
 **Dos reglas de fechas para las tres pantallas.** Las fechas de una ausencia son días sin hora, y «hoy» es el día de
 Madrid, comparado como texto (LLD-B §9.7):
 
-- **Una ausencia está en curso** si no tiene vuelta real y su inicio ya llegó (`D-38`); **aún no ha empezado** si
-  no tiene vuelta real y su inicio es posterior a hoy.
+- **Una ausencia está en curso** si su inicio ya llegó y no tiene vuelta real, o la tiene y aún no ha llegado
+  (`D-38` con su enmienda, `D-142`); **aún no ha empezado** si su inicio es posterior a hoy; **está cerrada** si su
+  vuelta real es hoy o antes. **Abiertas** son las en curso y las que aún no han empezado.
 - **Una ausencia cubre el día de un partido** si empieza ese día o antes, y su vuelta real, si la tiene, es
   posterior a ese día. La vuelta prevista no cuenta: es una previsión, y quien vuelve antes se da de alta.
 
@@ -65,8 +66,8 @@ Madrid, comparado como texto (LLD-B §9.7):
 
 - **La sección «Ausencias»**, debajo de los datos y la foto: en su título, «NO DISPONIBLE» (rojo) si tiene alguna en
   curso, o «DISPONIBLE»; y «+ Apuntar ausencia» donde se puede escribir.
-- **La tabla**: Motivo, Desde, Vuelta prevista (o una raya), Vuelta («EN CURSO» en rojo, «EMPIEZA EL 13 DIC» en
-  ámbar, o la fecha) y el comentario cortado, entero al pasar el ratón (`D-141`). **Primero las abiertas** (las
+- **La tabla**: Motivo, Desde, Vuelta prevista (o una raya), Vuelta («EN CURSO» en rojo, con la fecha debajo si la vuelta real ya está apuntada; «EMPIEZA EL 13 DIC» en
+  ámbar; o la fecha) y el comentario cortado, entero al pasar el ratón (`D-141`). **Primero las abiertas** (las
   en curso y las que aún no han empezado), después las cerradas; dentro de cada grupo, de la más reciente a la más
   antigua por su inicio. En el móvil, cada ausencia es una ficha.
 - **En cada fila**: «Dar de alta» (solo las abiertas), «Corregir» y «Borrar».
@@ -80,7 +81,8 @@ Madrid, comparado como texto (LLD-B §9.7):
   Debajo del campo, cuáles ha contado («13 dic (J14) y 20 dic (J15)»). Si el calendario no tiene tantos partidos, la
   vuelta prevista se queda vacía y lo dice. Cambiar el número, el inicio o pasar a «Baja» la vuelve a calcular o la
   deja como esté; escribirla a mano manda sobre el cálculo.
-- **«Dar de alta»**: un diálogo con «Vuelve el», hoy si no se cambia.
+- **«Dar de alta»**: un diálogo con «Vuelve el», hoy si no se cambia; puede ser un día posterior a hoy (`D-142`), y
+  hasta ese día sigue en curso.
 - **«Borrar»**: pide confirmación y explica que es para lo apuntado por error; lo que ocurrió, se da de alta
   (`D-40`).
 - **Sin ausencias**: «DISPONIBLE» y «No tiene ausencias apuntadas en esta temporada».
@@ -89,7 +91,7 @@ Madrid, comparado como texto (LLD-B §9.7):
 
 - **La columna «Disponibilidad»**, después de la demarcación. Disponible y sin nada por venir, vacía.
 - **Con una en curso**: «NO DISPONIBLE» en rojo y, debajo, una línea por cada una: «Lesión · desde 5 dic · vuelve 6
-  ene» o «· sin fecha de vuelta».
+  ene» o «· sin fecha de vuelta». La fecha es la vuelta real si está apuntada (`D-142`), y si no, la prevista.
 - **Con una que aún no ha empezado**: «A PARTIR DEL 13 DIC» en ámbar y su línea, sin «NO DISPONIBLE». Con las dos,
   primero la de rojo.
 - **Una sola petición** por plantilla: las ausencias del equipo y la temporada, sin el filtro `active` (`D-38`). Si
@@ -270,7 +272,18 @@ y el de la segunda abierta del mismo tipo).
 
 ## 6. Los escenarios
 
-*(Se escriben en `R8.3`, con la* skill *de escenarios, sobre la lista de casos que apruebe el desarrollador.)*
+*(Escritos en `R8.3`, con la* skill *de escenarios, sobre la lista de casos que aprobó el desarrollador. Sus pasos
+se definen con la web y se ponen en verde en la fase D.)*
+
+| Fichero | Escenarios | Qué cubre |
+|---|---|---|
+| `ausencias.feature` (nuevo) | 32 (41 con los ejemplos) | La sección de la ficha del jugador: el distintivo, la tabla y su orden; apuntar una baja o una sanción, con los partidos de sanción; lo que no se guarda; corregir, vaciar y reabrir; dar de alta, también con una vuelta futura (`D-142`); borrar; la temporada pasada |
+| Añadidos a `plantilla.feature` | 6 (8) | La columna «Disponibilidad»: en curso, por empezar, vacía, sin fecha de vuelta, la vuelta futura, las dos a la vez; y los refuerzos, sin ella |
+| Añadidos a `acta-convocatoria.feature` | 6 (9) | El aviso de la ausencia y «Apuntar como» elegido; «Otro motivo»; la que no cubre el día; lesión y sanción; ya apuntado; los refuerzos |
+
+**Lo que no tiene escenario:** las reglas de fechas una a una, todas las combinaciones de los partidos de sanción, el
+comentario cortado y las peticiones de ausencias que fallan (pruebas de piezas); lo que el servidor rechaza y la web
+no deja mandar (pruebas del servidor); la temporada archivada (la web no la abre, R11).
 
 ---
 
@@ -304,6 +317,7 @@ y el de la segunda abierta del mismo tipo).
 |---|---|---|
 | **R8.1** | ✅ 2026-11-28 | Las ocho decisiones, una a una: la 4, la 5 y la 6 sobre dos maquetas en HTML (fuera del repositorio), con datos inventados; el selector «Baja \| Sanción» lo propuso el desarrollador. En la bitácora del backend, `D-139` a `D-141` y la nota de enmienda en `D-40`; en el anexo de la web, `DW-28` a `DW-32` |
 | **R8.2** | ✅ 2026-11-28 | En el LLD del backend: el comentario en el modelo (§3.2), la unicidad de las abiertas sin las borradas (§3.5, precisado aquí) y `Absence` en §5.1 (`PUT`, la temporada pasada, el cambio de fila); fuera el «Ojo para la R8». En el LLD de la web: la ficha del jugador con sus ausencias (§6.1) y «hoy», un día de Madrid en texto (§9.7). En este plan, la ficha de las pantallas (§3), con dos reglas de fechas y lo que las decisiones 2 y 3 dejaban abierto |
+| **R8.3** | ✅ 2026-11-28 | La lista de casos, aprobada, con una pregunta resuelta que dio `D-142` (la vuelta real puede ser futura y la ausencia sigue en curso hasta ese día, enmienda a `D-38`; en el LLD del backend §5.1 y en §3 de este plan). **44 escenarios nuevos** (58 con los ejemplos, §6). La pasada en seco de Cucumber lee **507**: los 449 de antes, intactos, y 58 sin definir |
 
 ---
 
