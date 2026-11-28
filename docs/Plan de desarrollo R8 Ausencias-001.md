@@ -17,8 +17,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: las ocho decisiones revisadas el 2026-11-28** (`R8.1`), en
-> `feature/r8-ausencias-backend-1`. Lo siguiente, `R8.2`: el LLD del backend y la ficha de las pantallas (§3) al día.
+> **Estado del documento: las ocho decisiones revisadas y los documentos al día, el 2026-11-28** (`R8.1` y `R8.2`),
+> en `feature/r8-ausencias-backend-1`. Lo siguiente, `R8.3`: los escenarios.
 
 ---
 
@@ -50,13 +50,73 @@ sanción por amarillas (R9).
 
 ## 3. La ficha de las pantallas
 
-*(Se escribe con las decisiones de §4.)*
+*(Escrita en `R8.2`, con las decisiones de §4. Las palabras de la pantalla, entre comillas, son las de las maquetas:
+se fijan al construir.)*
 
-### Las ausencias, en la ficha del jugador (`/temporadas/:temporada/jugadores/:id`)
+**Dos reglas de fechas para las tres pantallas.** Las fechas de una ausencia son días sin hora, y «hoy» es el día de
+Madrid, comparado como texto (LLD-B §9.7):
 
-### La disponibilidad, en la Plantilla (`/temporadas/:temporada/equipos/:id/plantilla`)
+- **Una ausencia está en curso** si no tiene vuelta real y su inicio ya llegó (`D-38`); **aún no ha empezado** si
+  no tiene vuelta real y su inicio es posterior a hoy.
+- **Una ausencia cubre el día de un partido** si empieza ese día o antes, y su vuelta real, si la tiene, es
+  posterior a ese día. La vuelta prevista no cuenta: es una previsión, y quien vuelve antes se da de alta.
+
+### Las ausencias, en la ficha del jugador (`/temporadas/:temporada/jugadores/:id`, `DW-30`)
+
+- **La sección «Ausencias»**, debajo de los datos y la foto: en su título, «NO DISPONIBLE» (rojo) si tiene alguna en
+  curso, o «DISPONIBLE»; y «+ Apuntar ausencia» donde se puede escribir.
+- **La tabla**: Motivo, Desde, Vuelta prevista (o una raya), Vuelta («EN CURSO» en rojo, «EMPIEZA EL 13 DIC» en
+  ámbar, o la fecha) y el comentario cortado, entero al pasar el ratón (`D-141`). **Primero las abiertas** (las
+  en curso y las que aún no han empezado), después las cerradas; dentro de cada grupo, de la más reciente a la más
+  antigua por su inicio. En el móvil, cada ausencia es una ficha.
+- **En cada fila**: «Dar de alta» (solo las abiertas), «Corregir» y «Borrar».
+- **El formulario de apuntar y corregir**: arriba, **«Baja | Sanción»**; con «Baja», «Motivo» (Lesión, Enfermedad,
+  Otro motivo); con «Sanción», **«Partidos de sanción»**. Después «Desde» (obligatoria), «Vuelta prevista», «Vuelta»
+  y «Comentario». Corregir abre el mismo formulario con lo que tiene, y en una sanción, «Partidos de sanción»
+  vacío (no se guarda, `DW-28`). Se guarda la ausencia entera (`D-139`).
+- **«Partidos de sanción» rellena la vuelta prevista** (`DW-28`): cuenta los partidos del equipo del jugador en esa
+  temporada, de todas sus competiciones, desde el día de inicio (incluido), por fecha; los descansos no son partido,
+  y los que no tienen fecha no cuentan. La vuelta prevista es **el día siguiente al último partido de la sanción**.
+  Debajo del campo, cuáles ha contado («13 dic (J14) y 20 dic (J15)»). Si el calendario no tiene tantos partidos, la
+  vuelta prevista se queda vacía y lo dice. Cambiar el número, el inicio o pasar a «Baja» la vuelve a calcular o la
+  deja como esté; escribirla a mano manda sobre el cálculo.
+- **«Dar de alta»**: un diálogo con «Vuelve el», hoy si no se cambia.
+- **«Borrar»**: pide confirmación y explica que es para lo apuntado por error; lo que ocurrió, se da de alta
+  (`D-40`).
+- **Sin ausencias**: «DISPONIBLE» y «No tiene ausencias apuntadas en esta temporada».
+
+### La disponibilidad, en la Plantilla (`/temporadas/:temporada/equipos/:id/plantilla`, `DW-31`, `DW-32`)
+
+- **La columna «Disponibilidad»**, después de la demarcación. Disponible y sin nada por venir, vacía.
+- **Con una en curso**: «NO DISPONIBLE» en rojo y, debajo, una línea por cada una: «Lesión · desde 5 dic · vuelve 6
+  ene» o «· sin fecha de vuelta».
+- **Con una que aún no ha empezado**: «A PARTIR DEL 13 DIC» en ámbar y su línea, sin «NO DISPONIBLE». Con las dos,
+  primero la de rojo.
+- **Una sola petición** por plantilla: las ausencias del equipo y la temporada, sin el filtro `active` (`D-38`). Si
+  falla, la tabla se ve igual y la columna dice que no se han podido pedir.
+- **Los refuerzos** (R7) no llevan disponibilidad: son de otro equipo, y su ausencia está en su ficha.
+
+### El aviso, en la convocatoria del acta (`/temporadas/:temporada/partidos/:id`, `DW-29`)
+
+- **Un jugador sin apuntar con una ausencia que cubre el día del partido** lleva junto al nombre su aviso («Lesión
+  desde 5 dic»), **la casilla marcada y «Apuntar como» elegido**: lesión o enfermedad, «Baja médica»; sanción,
+  «Sancionado». Con dos a la vez, gana la sanción. **«Otro motivo», solo el aviso.**
+- Nada se apunta hasta «Apuntar (n)». Desmarcar o cambiar «Apuntar como» se respeta mientras no se recargue.
+- **Ya apuntado** (también por el acta de la Federación), solo el aviso: lo apuntado manda.
+- **Una petición más** al abrir el acta: las ausencias de la plantilla del equipo. Si falla, el acta se ve sin
+  avisos. Los refuerzos, sin aviso.
 
 ### Los casos que el boceto no enseña
+
+- **La temporada archivada**: la sección y la columna se ven, sin botones (`D-140`; la web aún no abre las
+  archivadas, R11).
+- **La temporada pasada sin archivar**: la ficha deja apuntar, corregir, dar de alta y borrar (`D-140`), aunque los
+  datos del jugador ya no se cambien (R6).
+- **La segunda abierta del mismo tipo** (`D-39`): el servidor la rechaza, y el formulario lo dice arriba con su
+  mensaje («Ya tiene una lesión abierta: dale de alta antes»).
+- **Fechas incoherentes** (la vuelta antes del inicio): el formulario lo dice junto al campo, antes de enviar.
+- **Un jugador dado de baja de la plantilla**: su ficha no se abre (R6), y sus ausencias quedan con él.
+- **La ausencia abierta al cambiar de fila** (`D-140`): sin aviso; el club la da de alta y apunta la nueva.
 
 ---
 
@@ -243,6 +303,7 @@ y el de la segunda abierta del mismo tipo).
 | Paso | Hecho | Lo que se comprobó |
 |---|---|---|
 | **R8.1** | ✅ 2026-11-28 | Las ocho decisiones, una a una: la 4, la 5 y la 6 sobre dos maquetas en HTML (fuera del repositorio), con datos inventados; el selector «Baja \| Sanción» lo propuso el desarrollador. En la bitácora del backend, `D-139` a `D-141` y la nota de enmienda en `D-40`; en el anexo de la web, `DW-28` a `DW-32` |
+| **R8.2** | ✅ 2026-11-28 | En el LLD del backend: el comentario en el modelo (§3.2), la unicidad de las abiertas sin las borradas (§3.5, precisado aquí) y `Absence` en §5.1 (`PUT`, la temporada pasada, el cambio de fila); fuera el «Ojo para la R8». En el LLD de la web: la ficha del jugador con sus ausencias (§6.1) y «hoy», un día de Madrid en texto (§9.7). En este plan, la ficha de las pantallas (§3), con dos reglas de fechas y lo que las decisiones 2 y 3 dejaban abierto |
 
 ---
 
