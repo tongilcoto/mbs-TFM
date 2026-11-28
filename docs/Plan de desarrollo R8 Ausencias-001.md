@@ -299,7 +299,25 @@ no deja mandar (pruebas del servidor); la temporada archivada (la web no la abre
 
 ### B · El servidor
 
-*(Se apuntan al cerrar `R8.3`. Cada operación, a la tabla del README del backend en su paso.)*
+*(Apuntados el 2026-11-28, al cerrar `R8.3`. En `feature/r8-ausencias-backend-1`. Cada operación, a la tabla del
+README del backend en su paso.)*
+
+| Paso | Qué |
+|---|---|
+| `R8.4` | **La mini-fase del catálogo**, solo documentos: en `openapi.yaml`, `updateAbsence` pasa a `PUT` con la ausencia entera (`D-139`); `comment` en el alta, la corrección y la respuesta (`D-141`); `isActive` con la vuelta futura (`D-142`); en la temporada pasada se escribe y en la archivada no (`D-140`); los códigos de error nuevos (al menos la ausencia que no existe, 404, y la segunda sin vuelta del mismo tipo, 409); y las cinco operaciones, dentro del filtro del generador (`openapi-generator-config.yaml`). El servidor compila y el censo apunta los huecos hasta su paso. El linter del catálogo lo pasa el desarrollador |
+| `R8.5` | **La tabla y sus reglas**, en ciclos TDD: en el dominio, las fechas (la vuelta prevista y la real, no antes del inicio), en curso, por empezar y cerrada con el reloj inyectado (`D-38`, `D-142`), y el comentario (recortado, hasta 500); **la migración 28.ª**: la tabla `absences` con sus `CHECK`, el índice único parcial de las que no tienen vuelta real, **sin las borradas** (`D-39`, precisado en `R8.2`), y el índice por jugador; probada contra Postgres |
+| `R8.6` | **Apuntar y leer una**, en ciclos TDD: `createAbsence` y `getAbsence`; el jugador del club y no borrado, la temporada archivada no, la pasada sí (`D-140`), y el 409 de la segunda sin vuelta |
+| `R8.7` | **La lista**, en ciclos TDD: `listAbsences` con sus dos ámbitos (el jugador, o el equipo y la temporada; a medias, 400), los filtros `active` y `type`, y el orden por inicio |
+| `R8.8` | **Corregir y borrar**, en ciclos TDD: `updateAbsence` con la ausencia entera (lo que no llega queda vacío, reabrir con el 409 si ya hay otra) y `deleteAbsence` (borrado lógico, y la borrada no cuenta para el 409) |
+| `R8.9` | **El cierre de la fase B**: tests, mutación (su catálogo en `Tools/Mutate/Catalogs/R8-9.json`), censo en verde. El servidor sirve **49 de las 89** |
+
+**Por decidir en `R8.4`**, al escribir el catálogo:
+
+1. **Qué código da una fecha incoherente** (una vuelta antes del inicio): `INVALID_VALUE` con el campo, como las demás
+   reglas de un valor; o uno propio.
+2. **Si las fechas tienen que caer en la temporada de la fila**: una lesión que empieza en junio, apuntada en la
+   temporada que acabó en mayo. Hoy nada lo pide; con `D-140` (la ausencia abierta al cambiar de temporada, a mano)
+   la vuelta de una lesión larga cae a menudo en la temporada siguiente.
 
 ### C · La web
 
