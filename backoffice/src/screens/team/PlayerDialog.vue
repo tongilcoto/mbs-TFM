@@ -127,8 +127,9 @@ function typedText(): string {
 }
 
 // Al abrirse (la pestaña lo monta al pulsar el botón): al corregir, con los datos del jugador. El foco, en el nombre
-// (en el alta, el buscador), al montarse y otra vez al acabar de aparecer: la ventana lo lleva a la ✕ al terminar
-// de mostrarse, y lo pone la web, como en LeaveDialog.
+// (en el alta, el buscador), al montarse y al empezar a aparecer. Y al terminar de aparecer la ventana lo pone en
+// lo que lleve `autofocus`: el nombre lo lleva, porque sin él lo llevaba a la ✕, y lo que se tecleaba en ese rato
+// se perdía (las letras caían en la ✕; lo vieron los escenarios del alta).
 onMounted(async () => {
   const player = props.player
   if (player) {
@@ -395,6 +396,9 @@ async function showSaveError(error: ShownError) {
               disabled
               fluid
             />
+            <!-- El foco va al nombre al abrirse, a propósito (lo pone ya la web, ver onMounted): `autofocus` solo hace
+                 que la ventana, al terminar de aparecer, lo deje ahí y no lo lleve a la ✕. -->
+            <!-- eslint-disable vuejs-accessibility/no-autofocus -->
             <InputText
               v-else-if="editing"
               :id="ids.name"
@@ -402,8 +406,10 @@ async function showSaveError(error: ShownError) {
               :invalid="invalid"
               :aria-describedby="describedBy"
               autocomplete="off"
+              autofocus
               fluid
             />
+            <!-- eslint-enable vuejs-accessibility/no-autofocus -->
             <AutoComplete
               v-else
               v-model="query"
@@ -414,7 +420,7 @@ async function showSaveError(error: ShownError) {
               :delay="0"
               :min-length="1"
               :invalid="invalid"
-              :pt="{ pcInputText: { root: { 'aria-describedby': describedBy } } }"
+              :pt="{ pcInputText: { root: { 'aria-describedby': describedBy, autofocus: true } } }"
               fluid
               :show-empty-message="false"
               @complete="search.type($event.query)"
