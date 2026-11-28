@@ -1551,7 +1551,8 @@ Tres lecturas que no son evidentes en la tabla:
   llamadas, el N+1 que ya se evitó en la clasificación ([D-34]).
 - **Filtros: `?active=true|false` y `?type=`**, el primero resuelto sobre el criterio derivado de [D-38], no
   sobre una columna. Sin paginación, orden fijo por `start_date` descendente (§5.3).
-- **`isActive` es derivado en lectura** ([D-38]): no hay alta real **y** la fecha de inicio ya llegó.
+- **`isActive` es derivado en lectura** ([D-38], enmendada por [D-142]): la fecha de inicio ya llegó **y** no hay
+  alta real o aún no ha llegado (el alta real puede ser futura).
   Depende del día en que se pregunta, como `Season.isCurrent` — una baja apuntada por adelantado pasa sola
   a activa sin que nadie la toque.
 - **Corregir es un `PUT` con la ausencia entera** ([D-139], enmienda a [D-40]): tipo, inicio, alta estimada,
@@ -2997,6 +2998,7 @@ Los dos niveles inferiores son **muchos, rápidos y deterministas** (los puertos
 [D-139]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-140]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-141]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-142]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-64]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-65]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-66]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

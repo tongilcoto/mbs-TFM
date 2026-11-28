@@ -1004,6 +1004,9 @@ dato derivado por segunda vez y con otra consulta; la plantilla pide
 `GET /v1/absences?teamId=&seasonId=&active=true` y cruza por `playerId`. Una llamada más para toda la
 plantilla, no una por jugador.
 
+**Enmendada por [D-142]** (2026-11-28, rebanada 8): la vuelta real puede ser futura, y la ausencia sigue en curso
+hasta ese día. En curso = el inicio ya llegó y no tiene vuelta real o aún no ha llegado.
+
 ---
 
 ### D-39 · Dos ausencias activas sí, dos del mismo tipo no
@@ -6356,6 +6359,28 @@ sus fechas; el gol y la tarjeta ya llevan un comentario ([D-135], [D-136]).
 
 **Lo que se asume a cambio.** Una columna y un campo más; nada que contar con ellos.
 
+---
+
+### D-142 · La vuelta real puede ser futura: la ausencia sigue en curso hasta ese día
+
+**Lo que lo obligó a decidirse** (2026-11-28, rebanada 8, al planear los escenarios, `R8.3`). [D-38] da la ausencia
+por terminada en cuanto tiene alta real. Si el martes el médico dice «vuelve el lunes» y el club lo apunta, el
+jugador saldría disponible desde el martes. Se propuso no dejar una vuelta real posterior a hoy; el desarrollador lo
+rechazó: **si se sabe, se apunta, y el sistema responde solo**.
+
+**Decisión** (el desarrollador):
+
+1. **La vuelta real puede ser cualquier día** desde el inicio, también posterior a hoy.
+2. **`isActive`, enmienda a [D-38]**: la ausencia está en curso si **su inicio ya llegó** y **no tiene vuelta real,
+   o su vuelta real aún no ha llegado** (vuelve ese día: ese día ya está disponible). Pasa sola a terminada el día de
+   la vuelta, sin que nadie la toque, como pasa sola a en curso el día de inicio. El filtro `?active=` usa el mismo
+   criterio.
+3. **La unicidad de [D-39] no cambia**: sigue contando las que no tienen vuelta real. Un índice no puede depender del
+   día de hoy, así que una ausencia con la vuelta apuntada, aunque sea futura, no impide apuntar otra del mismo tipo.
+
+**Lo que se asume a cambio.** Durante esos días puede haber dos abiertas del mismo tipo (la que vuelve el lunes y una
+nueva); es raro, y la segunda la apunta el club a sabiendas.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6537,3 +6562,4 @@ sus fechas; el gol y la tarjeta ya llevan un comentario ([D-135], [D-136]).
 [D-139]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-140]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-141]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-142]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
