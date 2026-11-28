@@ -3140,6 +3140,10 @@ llamadas** — el N+1 que [D-32] y [D-34] ya combatieron. Un ámbito **a medias*
 errata y dar el alta— bajo el mismo verbo. Es exactamente lo que el contrato ya acepta en `Season` o
 `Player`, y el precio de no tener un endpoint por transición.
 
+**Enmendada por [D-139]** (2026-11-28, rebanada 8): corregir es un `PUT` con la ausencia entera, porque el código
+generado no distingue el `null` explícito de un campo que no llega ([D-65]). Lo demás sigue: dar de alta es escribir
+una fecha, y reabrir, mandarla con el alta real vacía.
+
 ---
 
 ### D-43 · Las dos puertas de `Appearance` son excluyentes, no acumulables
@@ -6281,6 +6285,77 @@ motivos); y una petición más por partido del club hasta que su acta se cierra.
 - **La copia del acta y la marca se escriben al final**, en la misma transacción: si algo del acta falla, no queda ni
   la marca, y se vuelve a pedir.
 
+---
+
+### D-139 · Corregir una ausencia manda la ausencia entera (`PUT`), no un `PATCH`
+
+**Lo que lo obligó a decidirse** (2026-11-28, rebanada 8, decisión 1 del plan R8). [D-40] reabre una baja cerrada
+por error con el `null` explícito del `PATCH` (`{"actualReturnDate": null}`). Pero el código generado no distingue
+un campo que no llega de uno que llega `null` (nota de [D-65]): los dos son «no lo cambio». Así no se podría ni
+reabrir una baja ni quitar el alta estimada cuando deja de saberse. Es lo que ya pasó con el jugador (R6.6) y con el
+gol y la tarjeta (R7.17a).
+
+**Decisión** (el desarrollador): **`PUT /v1/absences/{id}` con la ausencia entera** —tipo, inicio, alta estimada y
+alta real—, como el jugador, el gol y la tarjeta. Lo que no llega, o llega `null`, queda vacío; el tipo y el inicio
+tienen que llegar. `playerId` sigue sin estar: la ausencia es de quien es ([D-37], [D-40]).
+
+**Lo que [D-40] sigue diciendo**, intacto: dar de alta es escribir la fecha de alta real, sin un sub-recurso de
+estado; **reabrir es mandarla con el alta real vacía**; y una ausencia apuntada por error se borra, no se cierra.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Un sub-recurso «reabrir» | Va contra el criterio de [D-40] (un sub-recurso orquesta, oculta o transporta, no escribe un valor), y no arregla vaciar el alta estimada |
+| Mantener el `PATCH` y leer a mano el cuerpo, sin el código generado | La única operación fuera del generador, con más código que mantener y probar |
+| **`PUT` con la ausencia entera** | **Elegida**: la misma forma que las otras tres correcciones |
+
+**Lo que se asume a cambio.** La web manda siempre las cuatro cosas, también para cambiar solo una; con una
+ausencia de cuatro campos, nada.
+
+---
+
+### D-140 · Las ausencias de una temporada pasada se completan; la que sigue abierta al cambiar de fila, a mano
+
+**Lo que lo obligó a decidirse** (2026-11-28, rebanada 8, decisión 7 del plan R8). En la plantilla, una temporada
+pasada se ve pero no se cambia (`SEASON_ENDED`, R6); en el acta, la pasada se completa (R7). El contrato de las
+ausencias solo cerraba la archivada. Y una ausencia es de la fila del jugador ([D-28]), que cambia al pasar de
+temporada o de equipo ([D-121]).
+
+**Decisión** (el desarrollador):
+
+1. **La archivada, nada** (`SEASON_ARCHIVED`); **la en curso y la futura, todo**.
+2. **La pasada sin archivar se completa, como el acta**: apuntar lo que se olvidó, corregir, dar de alta y borrar.
+   Una ausencia es lo que pasó, no un dato del jugador como el dorsal; y una lesión abierta en mayo tiene que poder
+   darse de alta.
+3. **La ausencia abierta cuando el jugador cambia de fila** (de temporada, o de equipo a mitad de temporada) **se
+   lleva a mano**: el club da de alta la vieja y apunta la nueva en la fila nueva. Ni el servidor ni la web la
+   trasladan ni avisan.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| La pasada, solo lectura, como la plantilla | Una lesión abierta en mayo se quedaría «en curso» para siempre |
+| Que la web avise en la ficha nueva y la traslade en un paso | Buscar las filas del mismo perfil en otros equipos y temporadas, para un caso raro; se puede hacer después sin cambiar esto |
+
+**Lo que se asume a cambio.** Un jugador lesionado que cambia de fila sale disponible en la nueva hasta que el club
+apunta allí su ausencia.
+
+---
+
+### D-141 · La ausencia lleva un comentario; los cuatro tipos se quedan
+
+**Lo que lo obligó a decidirse** (2026-11-28, rebanada 8, decisión 8 del plan R8). Una ausencia solo decía su tipo y
+sus fechas; el gol y la tarjeta ya llevan un comentario ([D-135], [D-136]).
+
+**Decisión** (el desarrollador):
+
+1. **`Absence.comment`**, texto libre y opcional, hasta 500, recortado como el del gol y la tarjeta: «esguince de
+   tobillo derecho», «2 partidos por protestar», «viaje con el colegio». Llega en el alta y en la corrección
+   ([D-139]: lo que no llega queda vacío).
+2. **Los tipos, los cuatro de siempre**: `lesion`, `enfermedad`, `sancion`, `otro`. El comentario **no sustituye a un
+   tipo**: no se cuenta ni se filtra por él. Si un caso de `otro` se repite, sigue siendo un valor nuevo del
+   enumerado, como dice el contrato.
+
+**Lo que se asume a cambio.** Una columna y un campo más; nada que contar con ellos.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6459,3 +6534,6 @@ motivos); y una petición más por partido del club hasta que su acta se cierra.
 [D-136]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-137]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-138]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-139]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-140]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-141]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
