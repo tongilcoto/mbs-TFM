@@ -193,9 +193,14 @@ async function type(world: ScenarioWorld, text: string) {
   await searchBox(world).pressSequentially(text)
 }
 
-/** Espera a que el buscador conteste: la lista acaba siempre en la opción del jugador nuevo. */
+/**
+ * Espera a que el buscador conteste a lo último escrito: la lista acaba siempre en la opción del jugador nuevo, que
+ * repite lo escrito. Mientras se teclea puede verse la lista de unas letras antes (la de «Jua» cuando ya pone «Juan
+ * G»), así que se espera a la que dice todo lo escrito.
+ */
 async function answered(world: ScenarioWorld) {
-  await options(world).filter({ hasText: 'como jugador nuevo' }).waitFor()
+  const typed = (world.data.typed ?? '').trim().replace(/\s+/g, ' ')
+  await options(world).filter({ hasText: `«${typed}» como jugador nuevo` }).waitFor()
 }
 
 /** Las primeras letras de un nombre, contando solo las letras. */
@@ -252,6 +257,7 @@ When('elijo en el buscador del alta al jugador presente en el club', async funct
 
 async function choosePresent(world: ScenarioWorld) {
   await type(world, shownName(thePresent(world).fullName))
+  await answered(world)
   await optionOf(world, thePresent(world)).click()
   await dialog(world).getByRole('button', { name: 'Elegir otro jugador' }).waitFor()
 }
@@ -444,6 +450,9 @@ Given(
   /^he escrito en el nombre del diálogo del alta un nombre (de una sola palabra|con un número|con un símbolo|de más de 120 letras)$/,
   async function (this: ScenarioWorld, how: string) {
     await type(this, invalidName(this, how))
+    // Antes, a que conteste (busca desde 3 letras): si su respuesta llega con el foco ya fuera, la lista se vuelve a
+    // abrir y no se cierra.
+    if ((this.data.typed!.match(/\p{L}/gu) ?? []).length >= 3) await answered(this)
     // Fuera del buscador, para que su lista se cierre y no tape los botones; y hasta que acaba de irse, que mientras
     // se desvanece sus colores están a medias (y axe los mediría).
     await dialog(this).locator('#player-year').click()
