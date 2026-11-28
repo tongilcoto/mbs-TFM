@@ -1566,7 +1566,11 @@ Tres lecturas que no son evidentes en la tabla:
 - **La temporada archivada, de solo lectura; la pasada sin archivar, se completa** ([D-140]), como el acta y
   al revés que la plantilla (`SEASON_ENDED`): una ausencia es lo que pasó, y una lesión abierta en mayo tiene
   que poder darse de alta. **La ausencia abierta cuando el jugador cambia de fila** (de temporada o de
-  equipo, [D-121]) no se traslada: el club da de alta la vieja y apunta la nueva.
+  equipo, [D-121]) no se traslada: el club da de alta la vieja y apunta la nueva. **El inicio, dentro de la
+  temporada del jugador; las vueltas, libres** (punto 4 de [D-140]): si no, 422 `INVALID_VALUE`.
+- **Los códigos de error**: `ABSENCE_NOT_FOUND` (404), `ABSENCE_ALREADY_OPEN` (409, [D-39]), y en el 422
+  `PLAYER_NOT_FOUND`, `SEASON_ARCHIVED` e `INVALID_VALUE` con el campo (una vuelta antes del inicio, un
+  inicio fuera de la temporada, un comentario largo; `R8.4`).
 - **`playerId` no está en la corrección:** una ausencia registrada en el jugador equivocado se **borra y se
   vuelve a crear**. Misma línea que la identidad inmutable de la plantilla ([D-37]).
 - **`DELETE` frente a "cerrar":** no son intercambiables y conviene decirlo, porque el backoffice tendrá

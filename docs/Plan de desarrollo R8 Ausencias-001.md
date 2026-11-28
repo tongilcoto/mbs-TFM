@@ -73,7 +73,7 @@ Madrid, comparado como texto (LLD-B §9.7):
 - **En cada fila**: «Dar de alta» (solo las abiertas), «Corregir» y «Borrar».
 - **El formulario de apuntar y corregir**: arriba, **«Baja | Sanción»**; con «Baja», «Motivo» (Lesión, Enfermedad,
   Otro motivo); con «Sanción», **«Partidos de sanción»**. Después «Desde» (obligatoria), «Vuelta prevista», «Vuelta»
-  y «Comentario». Corregir abre el mismo formulario con lo que tiene, y en una sanción, «Partidos de sanción»
+  y «Comentario». «Desde» solo deja fechas de la temporada de la ficha (`D-140`, punto 4). Corregir abre el mismo formulario con lo que tiene, y en una sanción, «Partidos de sanción»
   vacío (no se guarda, `DW-28`). Se guarda la ausencia entera (`D-139`).
 - **«Partidos de sanción» rellena la vuelta prevista** (`DW-28`): cuenta los partidos del equipo del jugador en esa
   temporada, de todas sus competiciones, desde el día de inicio (incluido), por fecha; los descansos no son partido,
@@ -304,20 +304,21 @@ README del backend en su paso.)*
 
 | Paso | Qué |
 |---|---|
-| `R8.4` | **La mini-fase del catálogo**, solo documentos: en `openapi.yaml`, `updateAbsence` pasa a `PUT` con la ausencia entera (`D-139`); `comment` en el alta, la corrección y la respuesta (`D-141`); `isActive` con la vuelta futura (`D-142`); en la temporada pasada se escribe y en la archivada no (`D-140`); los códigos de error nuevos (al menos la ausencia que no existe, 404, y la segunda sin vuelta del mismo tipo, 409); y las cinco operaciones, dentro del filtro del generador (`openapi-generator-config.yaml`). El servidor compila y el censo apunta los huecos hasta su paso. El linter del catálogo lo pasa el desarrollador |
+| `R8.4` | **La mini-fase del catálogo**, solo documentos: en `openapi.yaml`, `updateAbsence` pasa a `PUT` con la ausencia entera (`D-139`); `comment` en el alta, la corrección y la respuesta (`D-141`); `isActive` con la vuelta futura (`D-142`); en la temporada pasada se escribe y en la archivada no (`D-140`); los códigos de error nuevos (al menos la ausencia que no existe, 404, y la segunda sin vuelta del mismo tipo, 409), descritos en las operaciones y añadidos a la lista de códigos cuando el servidor los emita. Las operaciones entran en el filtro del generador (`openapi-generator-config.yaml`) en su paso, `R8.6` a `R8.8`: así el servidor compila en cada uno. El servidor compila y el censo apunta los huecos hasta su paso. El linter del catálogo lo pasa el desarrollador |
 | `R8.5` | **La tabla y sus reglas**, en ciclos TDD: en el dominio, las fechas (la vuelta prevista y la real, no antes del inicio), en curso, por empezar y cerrada con el reloj inyectado (`D-38`, `D-142`), y el comentario (recortado, hasta 500); **la migración 28.ª**: la tabla `absences` con sus `CHECK`, el índice único parcial de las que no tienen vuelta real, **sin las borradas** (`D-39`, precisado en `R8.2`), y el índice por jugador; probada contra Postgres |
 | `R8.6` | **Apuntar y leer una**, en ciclos TDD: `createAbsence` y `getAbsence`; el jugador del club y no borrado, la temporada archivada no, la pasada sí (`D-140`), y el 409 de la segunda sin vuelta |
 | `R8.7` | **La lista**, en ciclos TDD: `listAbsences` con sus dos ámbitos (el jugador, o el equipo y la temporada; a medias, 400), los filtros `active` y `type`, y el orden por inicio |
 | `R8.8` | **Corregir y borrar**, en ciclos TDD: `updateAbsence` con la ausencia entera (lo que no llega queda vacío, reabrir con el 409 si ya hay otra) y `deleteAbsence` (borrado lógico, y la borrada no cuenta para el 409) |
 | `R8.9` | **El cierre de la fase B**: tests, mutación (su catálogo en `Tools/Mutate/Catalogs/R8-9.json`), censo en verde. El servidor sirve **49 de las 89** |
 
-**Por decidir en `R8.4`**, al escribir el catálogo:
+**Decisiones de `R8.4`** (2026-11-28), una a una con el desarrollador:
 
-1. **Qué código da una fecha incoherente** (una vuelta antes del inicio): `INVALID_VALUE` con el campo, como las demás
-   reglas de un valor; o uno propio.
-2. **Si las fechas tienen que caer en la temporada de la fila**: una lesión que empieza en junio, apuntada en la
-   temporada que acabó en mayo. Hoy nada lo pide; con `D-140` (la ausencia abierta al cambiar de temporada, a mano)
-   la vuelta de una lesión larga cae a menudo en la temporada siguiente.
+| Qué | Opciones | Elegida |
+|---|---|---|
+| **1 · Qué código da una fecha incoherente** (una vuelta prevista o real anterior al inicio) | `INVALID_VALUE` con el campo, como las demás reglas de un valor (los minutos, el penalti fuera del área); o uno propio | **`INVALID_VALUE`**, con `expectedReturnDate: …` o `actualReturnDate: …` en el `detail`: la web ya lo pinta junto a su campo (`errors.ts`), y los códigos propios quedan para estados y choques con otra fila |
+| **2 · Si las fechas tienen que caer en la temporada de la fila** (del 1 de julio al 30 de junio) | Sin regla; el inicio dentro y las vueltas libres; las tres dentro | **El inicio dentro, las vueltas libres** (punto 4 de `D-140`): un inicio fuera es `INVALID_VALUE` con `startDate`; la vuelta de una lesión larga puede caer en la temporada siguiente. La web limita «Desde» a las fechas de la temporada de la ficha |
+
+
 
 ### C · La web
 
@@ -336,6 +337,7 @@ README del backend en su paso.)*
 | **R8.1** | ✅ 2026-11-28 | Las ocho decisiones, una a una: la 4, la 5 y la 6 sobre dos maquetas en HTML (fuera del repositorio), con datos inventados; el selector «Baja \| Sanción» lo propuso el desarrollador. En la bitácora del backend, `D-139` a `D-141` y la nota de enmienda en `D-40`; en el anexo de la web, `DW-28` a `DW-32` |
 | **R8.2** | ✅ 2026-11-28 | En el LLD del backend: el comentario en el modelo (§3.2), la unicidad de las abiertas sin las borradas (§3.5, precisado aquí) y `Absence` en §5.1 (`PUT`, la temporada pasada, el cambio de fila); fuera el «Ojo para la R8». En el LLD de la web: la ficha del jugador con sus ausencias (§6.1) y «hoy», un día de Madrid en texto (§9.7). En este plan, la ficha de las pantallas (§3), con dos reglas de fechas y lo que las decisiones 2 y 3 dejaban abierto |
 | **R8.3** | ✅ 2026-11-28 | La lista de casos, aprobada, con una pregunta resuelta que dio `D-142` (la vuelta real puede ser futura y la ausencia sigue en curso hasta ese día, enmienda a `D-38`; en el LLD del backend §5.1 y en §3 de este plan). **44 escenarios nuevos** (58 con los ejemplos, §6). La pasada en seco de Cucumber lee **507**: los 449 de antes, intactos, y 58 sin definir |
+| **R8.4** | ✅ 2026-11-28 | **El catálogo**, con dos decisiones revisadas una a una (una fecha incoherente, `INVALID_VALUE` con su campo; el inicio dentro de la temporada de la fila y las vueltas libres, punto 4 de `D-140`). En `openapi.yaml`: `updateAbsence` pasa a `PUT` con la ausencia entera (`D-139`); `AbsenceComment` en el alta, la corrección y la respuesta (`D-141`); `isActive` y el filtro `active` con la vuelta futura (`D-142`); la temporada pasada se escribe y la archivada no, también al borrar (`D-140`); y en cada operación sus códigos: `ABSENCE_NOT_FOUND` (404) y `ABSENCE_ALREADY_OPEN` (409), que entran en la lista de códigos cuando el servidor los emita. En el LLD del backend, §5.1. El servidor compila, **1295 tests** (1292 + 3 omitidos) y el censo, en verde y sin cambios: las operaciones entran en el filtro del generador en su paso. El linter del catálogo lo pasa el desarrollador |
 
 ---
 

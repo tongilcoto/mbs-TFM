@@ -6332,6 +6332,10 @@ temporada o de equipo ([D-121]).
 3. **La ausencia abierta cuando el jugador cambia de fila** (de temporada, o de equipo a mitad de temporada) **se
    lleva a mano**: el club da de alta la vieja y apunta la nueva en la fila nueva. Ni el servidor ni la web la
    trasladan ni avisan.
+4. **El inicio, dentro de la temporada de la fila; las vueltas, libres** (añadido en `R8.4`, 2026-11-28): la
+   ausencia es de la temporada en que empieza, y su vuelta puede caer en la siguiente (lesionado en mayo, vuelve en
+   septiembre). Un inicio fuera es 422 `INVALID_VALUE` con `startDate`. Así una ausencia no se apunta en la fila de
+   otra temporada, donde la Plantilla que importa no la vería; y no hay que cerrarla el 30 de junio sin ser verdad.
 
 | Opción | Por qué se descarta |
 |--------|---------------------|
