@@ -285,6 +285,7 @@ async function changePhoto(file?: File) {
     <AbsencesSection
       :player-id="state.player.id"
       :today="today"
+      :season="state.season"
     />
 
     <PlayerDialog

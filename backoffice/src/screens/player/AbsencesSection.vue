@@ -1,15 +1,24 @@
 <!-- Las ausencias de un jugador en su ficha (plan R8, §3 y decisión 4, DW-30): en el título, «NO DISPONIBLE» si tiene
      alguna en curso, o «DISPONIBLE»; y la tabla, con las abiertas arriba y las cerradas debajo. En el móvil, cada
-     ausencia es una ficha. Si la petición falla, la sección lo dice y deja volver a pedirla; la ficha se ve igual. -->
+     ausencia es una ficha. Si la petición falla, la sección lo dice y deja volver a pedirla; la ficha se ve igual.
+     Donde se puede escribir (todas las temporadas menos la archivada, D-140), «+ Apuntar ausencia» y, en cada fila,
+     «Corregir». -->
 <script setup lang="ts">
+import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
 import { asResult } from '../../api/result'
+import type { components } from '../../api/schema'
+import IconAction from '../../components/IconAction.vue'
 import LoadError from '../../components/LoadError.vue'
+import { announce } from '../../notice'
+import AbsenceDialog from './AbsenceDialog.vue'
 import { type Absence, absenceNames, absenceState, formatAbsenceDay, returnCell, sheetOrder } from './absences'
 
-const props = defineProps<{ playerId: string; today: string }>()
+type Season = components['schemas']['SeasonResponse']
+
+const props = defineProps<{ playerId: string; today: string; season: Season }>()
 
 type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | { kind: 'ready'; absences: Absence[] }
 
@@ -35,13 +44,28 @@ async function load() {
 
 watch(() => props.playerId, () => load(), { immediate: true })
 
-defineExpose({ load })
+// Todo menos la archivada (D-140): la pasada sin archivar también se completa.
+const editable = computed(() => !props.season.archivedAt)
+// El formulario abierto: vacío para apuntar, o con la ausencia que se corrige.
+const dialog = ref<{ absence?: Absence }>()
+
+function saved() {
+  dialog.value = undefined
+  announce('Guardado')
+  load()
+}
+
+function absenceById(id: string): Absence | undefined {
+  return state.value.kind === 'ready' ? state.value.absences.find((absence) => absence.id === id) : undefined
+}
 
 const rows = computed(() => {
   if (state.value.kind !== 'ready') return []
   return sheetOrder(state.value.absences, props.today).map((absence) => ({
     id: absence.id,
     reason: absenceNames[absence.type],
+    // Para distinguir los botones de cada fila en el lector de pantalla: «Corregir, Lesión desde 5 dic 2026».
+    subject: `${absenceNames[absence.type]} desde ${formatAbsenceDay(absence.startDate)}`,
     start: formatAbsenceDay(absence.startDate),
     expected: absence.expectedReturnDate ? formatAbsenceDay(absence.expectedReturnDate) : undefined,
     back: returnCell(absence, props.today),
@@ -68,6 +92,13 @@ const available = computed(
         v-if="state.kind === 'ready'"
         :class="['availability', available ? 'available' : 'unavailable']"
       >{{ available ? 'DISPONIBLE' : 'NO DISPONIBLE' }}</span>
+      <Button
+        v-if="editable && state.kind === 'ready'"
+        class="add"
+        label="+ Apuntar ausencia"
+        size="small"
+        @click="dialog = {}"
+      />
     </div>
 
     <p
@@ -109,6 +140,12 @@ const available = computed(
           </th>
           <th scope="col">
             Comentario
+          </th>
+          <th
+            v-if="editable"
+            scope="col"
+          >
+            <span class="visually-hidden">Acciones</span>
           </th>
         </tr>
       </thead>
@@ -152,9 +189,29 @@ const available = computed(
           >
             {{ row.comment ?? '' }}
           </td>
+          <td
+            v-if="editable"
+            class="row-actions"
+          >
+            <IconAction
+              label="Corregir"
+              :subject="row.subject"
+              icon="pencil"
+              @press="dialog = { absence: absenceById(row.id) }"
+            />
+          </td>
         </tr>
       </tbody>
     </table>
+
+    <AbsenceDialog
+      v-if="dialog"
+      :player-id="playerId"
+      :season="season"
+      :absence="dialog.absence"
+      @close="dialog = undefined"
+      @saved="saved"
+    />
   </section>
 </template>
 
@@ -236,6 +293,23 @@ thead th {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* «+ Apuntar ausencia», al otro lado del título. */
+.add {
+  margin-left: auto;
+}
+.row-actions {
+  width: 1px;
+  white-space: nowrap;
+}
+/* Lo lee el lector de pantalla y no se ve. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 /* En el móvil, cada ausencia es una ficha: el motivo y la vuelta; las dos fechas; y el comentario. */
 @media (max-width: 40rem) {
   .absences-table thead {
@@ -255,7 +329,8 @@ thead th {
     grid-template-areas:
       'reason back'
       'start expected'
-      'comment comment';
+      'comment comment'
+      'actions actions';
     gap: 0.25rem 0.5rem;
     padding: 0.5rem;
     border-bottom: 1px solid var(--p-content-border-color);
@@ -290,6 +365,11 @@ thead th {
   }
   .comment:empty {
     display: none;
+  }
+  .row-actions {
+    grid-area: actions;
+    width: auto;
+    text-align: right;
   }
 }
 </style>
