@@ -389,14 +389,16 @@ struct MigrationIntegrityTests {
     /// **27 con la pasada de actas** (R7.12, [D-138]): sus contadores y el `CHECK`
     /// de `kind` rehecho.
     ///
+    /// **28 con las ausencias** (R8.5): su tabla.
+    ///
     /// **La segunda mitad es la que de verdad puede morder**: Fluent indexa por
     /// **nombre** ([D-90]), así que dos migraciones homónimas serían una sola
     /// aplicada y la otra saltada **en silencio** — sin error y sin nada que lo
     /// diga, que es la misma forma de fallar de H-31.
-    @Test("las migraciones por tenant son 27, y ningún nombre se repite (C-D.7, D-90)")
+    @Test("las migraciones por tenant son 28, y ningún nombre se repite (C-D.7, D-90)")
     func theTenantMigrationListIsAnchored() throws {
         let nombres = TenantMigrations.all().map(\.name)
-        #expect(nombres.count == 27,
+        #expect(nombres.count == 28,
                 "cambió el número de migraciones: \(nombres.joined(separator: " · "))")
         #expect(Set(nombres).count == nombres.count,
                 "hay nombres repetidos: Fluent aplicaría una y saltaría la otra en silencio")
@@ -551,7 +553,10 @@ struct MigrationIntegrityTests {
             // once del gol (el minuto, sus cinco enumerados, el comentario, los dos
             // equipos, el asistente, la propia puerta y el penalti) y uno del
             // partido, la copia del acta solo con su fecha.
-            #expect(before.filter { $0.hasPrefix("c chk_") }.count == 47,
+            //
+            // **51 con las ausencias** (R8.5): el tipo, las dos vueltas no antes del
+            // inicio y el comentario.
+            #expect(before.filter { $0.hasPrefix("c chk_") }.count == 51,
                     "faltan CHECK: \(before.filter { $0.hasPrefix("c chk_") })")
             #expect(before.contains { $0.contains("uq_teams_identity") && $0.contains("NULLS NOT DISTINCT") },
                     "la clave de Team perdió el NULLS NOT DISTINCT: acepta dos «Cadete A» propios (§3.5)")

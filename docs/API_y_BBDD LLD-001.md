@@ -994,6 +994,11 @@ Se prioriza que **añadir un valor a un enumerado sea una migración uniforme** 
   `shot_side`. **Y la 26ª, `AddMatchReportColumns`**: en `matches`, `report_loaded_at` y `report_lineup`
   (`jsonb`, `{"players":[…]}`, como `IngestionRun.skipped`), con un `CHECK` que pide la fecha si hay copia; en
   `player_profiles`, `federation_player_id` con su índice único parcial ([D-126]).
+- **La tabla de las ausencias** (`CreateAbsences`, la 28ª, R8.5): **`CASCADE` desde el jugador**, como el acta;
+  `start_date`, `expected_return_date` y `actual_return_date` como `date`, y `comment` (de 1 a 500, vacío es nulo,
+  [D-141]). **4 `CHECK`**: el tipo, las dos vueltas no antes del inicio (`R8.4`) y el comentario. El inicio dentro
+  de la temporada ([D-140], punto 4) no es un `CHECK`: la temporada está dos tablas más allá, y lo dice el
+  dominio. `uq_absences_open`, sin las borradas, e `idx_absences_player` para el historial.
 - **En `Appearance`, la unicidad *(jugador, partido)* es parcial como la del dorsal** —hay `deleted_at`
   (§3.2)— así que va también por `.sql(raw: "CREATE UNIQUE INDEX uq_appearances ON appearances (player_id,
   match_id) WHERE deleted_at IS NULL")`. Índices por `match_id` (la convocatoria) y por `player_id` (el
