@@ -60,13 +60,13 @@ const seasonStart = (season: Season) => `${season.start}-07-01`
 const seasonEnd = (season: Season) => `${season.start + 1}-06-30`
 
 /** Un día anterior a hoy, de la temporada en curso, entre `from` y `to` días atrás. */
-function daysAgo(world: ScenarioWorld, from: number, to: number): string {
+export function daysAgo(world: ScenarioWorld, from: number, to: number): string {
   const day = plusDays(today(), -world.random.int(from, to))
   return day < seasonStart(currentSeason()) ? seasonStart(currentSeason()) : day
 }
 
 /** Un día posterior a hoy, entre `from` y `to` días, sin pasar del final de la temporada. */
-function daysAhead(world: ScenarioWorld, from: number, to: number): string {
+export function daysAhead(world: ScenarioWorld, from: number, to: number): string {
   const day = plusDays(today(), world.random.int(from, to))
   return day > seasonEnd(currentSeason()) ? seasonEnd(currentSeason()) : day
 }
@@ -93,7 +93,7 @@ function datesFor(world: ScenarioWorld, shape: Shape): Pick<ScenarioAbsence, 'st
 }
 
 /** Apunta una ausencia al jugador del escenario y la deja como «la ausencia». */
-async function absenceFor(world: ScenarioWorld, fields: Omit<ScenarioAbsence, 'id' | 'playerId'>, player = thePlayer(world)) {
+export async function absenceFor(world: ScenarioWorld, fields: Omit<ScenarioAbsence, 'id' | 'playerId'>, player = thePlayer(world)) {
   const absence = await addAbsence(world.club, player, fields)
   notes(world).all.push(absence)
   notes(world).absence = absence
