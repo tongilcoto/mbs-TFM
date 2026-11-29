@@ -900,6 +900,22 @@ jugador no se calculan: se apuntan a mano.».
 
 ---
 
+### DW-36 · En la jornada, el partido del club lleva a su acta, como en Resultados
+
+**Qué hay que decidir** (2026-11-29, mini-fase «Mejora del acta», decisión 9, a propuesta del desarrollador). La R7
+puso el enlace de cada partido a su acta en Resultados, en la ficha del equipo. La pantalla de la jornada y la
+clasificación, la que se abre desde la portada, enseña los mismos partidos sin enlace, y no estaba en ninguna
+rebanada.
+
+**Decisión** (el desarrollador): **la misma regla que en Resultados** (Plan R7, §3). En los partidos del club, el
+marcador es el enlace a su acta; en los que aún no se han jugado, lo que ocupa su sitio (la hora o «por fijar»),
+porque antes del partido ya se apunta la convocatoria. **Entre dos rivales y en la jornada de descanso, sin
+enlace**: no tienen acta (`D-130`).
+
+**Lo que se asume a cambio.** Nada que no tuviera ya Resultados.
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -916,3 +932,4 @@ jugador no se calculan: se apuntan a mano.».
 [DW-33]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-34]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-35]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-36]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

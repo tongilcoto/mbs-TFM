@@ -146,6 +146,14 @@ apuntan a mano.». Sale desde la hora de comienzo (esperando el acta o con ella 
 línea, y no en una temporada archivada. El servidor da la duración en el detalle del partido,
 `matchDurationMinutes` (nula sin línea). **Las líneas mal escritas del fichero**, al log del servidor, como aviso.
 
+### Decisión 9 · En la jornada, el partido del club lleva a su acta, como en Resultados (`DW-36`)
+
+**Decidido** (2026-11-29, a propuesta del desarrollador, al construir `MA.4`). La R7 puso el enlace al acta solo en
+Resultados, en la ficha del equipo; la pantalla de la jornada y la clasificación, la que se abre desde la portada, no
+lo tenía, y no estaba en ninguna rebanada. **La misma regla que en Resultados**: en los partidos del club, el marcador
+lleva al acta; en los que aún no se han jugado, la hora o «por fijar». Entre dos rivales y en la jornada de descanso,
+sin enlace: no tienen acta (`D-130`).
+
 ## 5. Lo que le falta al servidor
 
 **No hay operaciones nuevas ni tablas nuevas.** Cambia lo que hace la carga del acta y lo que dice el resumen de la
@@ -174,6 +182,7 @@ escribirlos.)*
 
 | Fichero | Qué cubre |
 |---|---|
+| Añadidos a `jornada` | El marcador de un partido del club lleva a su acta; en uno por jugar, la hora o «por fijar»; entre dos rivales y en el descanso, sin enlace |
 | Añadidos a la portada | El partido con acta y sin calendario, en «Último» con su marcador; el «Próximo», el siguiente; la racha con esa jornada; el puesto con su jornada en ámbar, y sin ella cuando la clasificación está al día |
 | Añadidos a `acta-*.feature` | La cabecera con el marcador del acta; el aviso de los minutos en una categoría sin línea, y sin él en una con línea o antes del partido; los minutos de un titular, del que sale, del que entra, del que entra y sale y del expulsado; sin línea en el fichero, sin minutos; los minutos del club sustituidos |
 
@@ -206,7 +215,8 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 
 | Paso | Qué |
 |---|---|
-| `MA.6` | Regenerar `schema.d.ts`; en la portada, la etiqueta ámbar de la jornada del puesto (`DW-34`), y en el acta, el aviso de los minutos (`DW-35`), con sus pruebas de piezas; y escribir los escenarios de §6 |
+| `MA.6` | Regenerar `schema.d.ts`; en la portada, la etiqueta ámbar de la jornada del puesto (`DW-34`), en el acta, el aviso de los minutos (`DW-35`), y en la jornada, el enlace al acta de los partidos del club
+(`DW-36`), con sus pruebas de piezas; y escribir los escenarios de §6 |
 
 ### D · Los escenarios en verde y el cierre
 
@@ -226,8 +236,9 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | `MA.1` | La carga del acta escribe su marcador en el partido, con «finalizado» (`D-143`): tres pruebas de la carga (por jugar, con el del calendario, sin marcador) y el marcador en la de Postgres | `e811d60` |
 | `MA.2` | La racha hasta la última jornada jugada (`D-144`) y `positionRoundNumber` en el resumen de la portada (`DW-34`): catálogo, caso de uso, respuesta; dos pruebas del dominio, y el campo en las del caso de uso y de la API. Censo en verde | `37d61c9` |
 | — | La ingesta instalada lleva el diccionario de nombres y las duraciones, fuera del plan | `bb1a9e6` |
+| — | La decisión 9 (`DW-36`): el enlace al acta desde la jornada | este commit |
 | `MA.3` | `duraciones-partido.txt` (juvenil y senior de la RFFM, 90), su lectura en `Domain`, `Application` y `Storage`, y `MATCH_DURATIONS_FILE`; la decisión 8 (`DW-35`, enmienda a `D-145`) y `matchDurationMinutes` en el detalle del partido. Pruebas: el texto, el fichero del repositorio, la configuración, la cabecera con y sin línea, y la API con cadete y senior. Censo en verde | `2848ad9` |
-| `MA.4` | El lector de la RFFM lee de cada cambio el minuto, el que entra y el que sale (`cameOnMinute`, `wentOffMinute`); las expulsiones ya las leía (roja y doble amarilla, con su minuto). Acta de ejemplo: la grabación de las pruebas, ya con los datos cambiados, que trae 7 cambios. Tres pruebas | este commit |
+| `MA.4` | El lector de la RFFM lee de cada cambio el minuto, el que entra y el que sale (`cameOnMinute`, `wentOffMinute`); las expulsiones ya las leía (roja y doble amarilla, con su minuto). Acta de ejemplo: la grabación de las pruebas, ya con los datos cambiados, que trae 7 cambios. Tres pruebas | `7e3233f` |
 
 ---
 
