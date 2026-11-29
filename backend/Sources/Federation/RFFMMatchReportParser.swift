@@ -78,6 +78,15 @@ public enum RFFMMatchReportParser {
         _ list: [Player]?, changes: [Change]?, _ side: FederationReportSide
     ) throws -> [FederationReportPlayer] {
         let cameOn = Set((changes ?? []).map { text($0.codjugadorEntra) })
+        // El minuto de cada cambio, del que entra y del que sale (`D-147`). Un jugador entra una vez y sale una vez
+        // como mucho; si el acta lo repitiera, vale el primero.
+        var cameOnAt: [String: Int] = [:]
+        var wentOffAt: [String: Int] = [:]
+        for change in changes ?? [] {
+            guard let minute = try number(change.minuto, field: "sustituciones.minuto") else { continue }
+            if cameOnAt[text(change.codjugadorEntra)] == nil { cameOnAt[text(change.codjugadorEntra)] = minute }
+            if wentOffAt[text(change.codjugadorSale)] == nil { wentOffAt[text(change.codjugadorSale)] = minute }
+        }
         return try (list ?? []).map { player in
             let code = text(player.codjugador)
             let name = player.nombreJugador ?? ""
@@ -85,7 +94,8 @@ public enum RFFMMatchReportParser {
                 side: side, federationPlayerID: code, publishedName: name,
                 fullName: RFFMTeamSheetParser.flipped(name),
                 shirtNumber: try number(player.dorsal, field: "jugadores_equipo.dorsal"),
-                isStarter: text(player.titular) == "1", cameOn: cameOn.contains(code))
+                isStarter: text(player.titular) == "1", cameOn: cameOn.contains(code),
+                cameOnMinute: cameOnAt[code], wentOffMinute: wentOffAt[code])
         }
     }
 
@@ -211,5 +221,7 @@ public enum RFFMMatchReportParser {
     }
     private struct Change: Decodable {
         let codjugadorEntra: String?
+        let codjugadorSale: String?
+        let minuto: String?
     }
 }

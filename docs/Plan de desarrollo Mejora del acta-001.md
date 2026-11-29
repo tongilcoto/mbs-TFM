@@ -199,7 +199,7 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | `MA.1` | El marcador del acta al partido, con su estado (`D-143`). Pruebas primero; el calendario vacío no lo borra y uno distinto lo cambia |
 | `MA.2` | La racha hasta la última jornada jugada (`D-144`) y la jornada del puesto en el resumen (`DW-34`): catálogo, censo y README del backend |
 | `MA.3` | `duraciones-partido.txt` con sus dos líneas, leído en cada pasada (`D-145`, `D-146`); y `matchDurationMinutes` en el detalle del partido (`DW-35`) |
-| `MA.4` | El lector de la RFFM: minuto y quién sale de cada cambio, y la expulsión. Un acta de ejemplo con cambios en `docs/Federation APIs examples` (sin nombres de jugadores) |
+| `MA.4` | El lector de la RFFM: minuto y quién sale de cada cambio (la expulsión ya la leía). Acta de ejemplo: la grabación de las pruebas, que ya trae cambios con los datos cambiados |
 | `MA.5` | El cálculo de los minutos en la carga, y que manden sobre los del club (`D-147`); la federación falsa de los escenarios, con cambios. Mutación del cálculo |
 
 ### C · La web
@@ -226,7 +226,8 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | `MA.1` | La carga del acta escribe su marcador en el partido, con «finalizado» (`D-143`): tres pruebas de la carga (por jugar, con el del calendario, sin marcador) y el marcador en la de Postgres | `e811d60` |
 | `MA.2` | La racha hasta la última jornada jugada (`D-144`) y `positionRoundNumber` en el resumen de la portada (`DW-34`): catálogo, caso de uso, respuesta; dos pruebas del dominio, y el campo en las del caso de uso y de la API. Censo en verde | `37d61c9` |
 | — | La ingesta instalada lleva el diccionario de nombres y las duraciones, fuera del plan | `bb1a9e6` |
-| `MA.3` | `duraciones-partido.txt` (juvenil y senior de la RFFM, 90), su lectura en `Domain`, `Application` y `Storage`, y `MATCH_DURATIONS_FILE`; la decisión 8 (`DW-35`, enmienda a `D-145`) y `matchDurationMinutes` en el detalle del partido. Pruebas: el texto, el fichero del repositorio, la configuración, la cabecera con y sin línea, y la API con cadete y senior. Censo en verde | este commit |
+| `MA.3` | `duraciones-partido.txt` (juvenil y senior de la RFFM, 90), su lectura en `Domain`, `Application` y `Storage`, y `MATCH_DURATIONS_FILE`; la decisión 8 (`DW-35`, enmienda a `D-145`) y `matchDurationMinutes` en el detalle del partido. Pruebas: el texto, el fichero del repositorio, la configuración, la cabecera con y sin línea, y la API con cadete y senior. Censo en verde | `2848ad9` |
+| `MA.4` | El lector de la RFFM lee de cada cambio el minuto, el que entra y el que sale (`cameOnMinute`, `wentOffMinute`); las expulsiones ya las leía (roja y doble amarilla, con su minuto). Acta de ejemplo: la grabación de las pruebas, ya con los datos cambiados, que trae 7 cambios. Tres pruebas | este commit |
 
 ---
 

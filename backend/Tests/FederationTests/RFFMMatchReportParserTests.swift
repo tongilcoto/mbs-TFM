@@ -30,7 +30,8 @@ struct RFFMMatchReportParserTests {
     static func page(
         homeGoals: String = "[]", awayGoals: String = "[]", homeCards: String = "[]",
         homePlayers: String = #"[{"codjugador":"11","dorsal":"7","nombre_jugador":"GIL, LEO","titular":"1","suplente":"0"}]"#,
-        closed: String = "1", homeScore: String = "1", awayScore: String = "0", homeTeam: String = "821"
+        closed: String = "1", homeScore: String = "1", awayScore: String = "0", homeTeam: String = "821",
+        homeChanges: String = "[]"
     ) -> String {
         let game = """
             {"codacta":"1","acta_cerrada":"\(closed)","codigo_equipo_local":"\(homeTeam)",\
@@ -38,7 +39,7 @@ struct RFFMMatchReportParserTests {
             "jugadores_equipo_local":\(homePlayers),"jugadores_equipo_visitante":[],\
             "goles_equipo_local":\(homeGoals),"goles_equipo_visitante":\(awayGoals),\
             "tarjetas_equipo_local":\(homeCards),"tarjetas_equipo_visitante":[],\
-            "sustituciones_equipo_local":[],"sustituciones_equipo_visitante":[]}
+            "sustituciones_equipo_local":\(homeChanges),"sustituciones_equipo_visitante":[]}
             """
         return """
             <html><body><div id="__next"></div>
@@ -152,6 +153,67 @@ struct RFFMMatchReportParserTests {
         #expect(players.filter { $0.side == .home && $0.cameOn }.count == 4)
         #expect(players.filter { $0.side == .away && $0.cameOn }.count == 3)
         #expect(players.filter(\.cameOn).allSatisfy { !$0.isStarter })
+    }
+
+    // ── Los minutos de los cambios (D-147, MA.4) ──
+
+    static func change(in incoming: String, out outgoing: String, minute: String) -> String {
+        #"{"minuto":"\#(minute)","codjugador_entra":"\#(incoming)","codjugador_sale":"\#(outgoing)","entradorsal":"20","saledorsal":"7","nombre_jugador_entra":"GIL, ANA","nombre_jugador_sale":"GIL, LEO"}"#
+    }
+
+    /// Para calcular los minutos (`D-147`): de cada cambio, el minuto en que entra uno y sale otro.
+    @Test("cada cambio, con su minuto: el que entra y el que sale; los demás, sin minutos de cambio")
+    func readsTheChangeMinutes() throws {
+        let players = try Self.withCards().players
+        func player(_ side: FederationReportSide, _ code: String) -> FederationReportPlayer? {
+            players.first { $0.side == side && $0.federationPlayerID == code }
+        }
+
+        #expect(player(.home, "90000018")?.cameOnMinute == 30)
+        #expect(player(.home, "90000018")?.wentOffMinute == nil)
+        #expect(player(.home, "9000011")?.wentOffMinute == 30)
+        #expect(player(.home, "9000011")?.cameOnMinute == nil)
+        #expect(player(.away, "9000033")?.cameOnMinute == 77)
+        #expect(player(.away, "900024")?.wentOffMinute == 77)
+        #expect(players.filter { $0.side == .home && $0.wentOffMinute != nil }.count == 4)
+        #expect(players.filter { $0.side == .away && $0.wentOffMinute != nil }.count == 3)
+        let wentOff = players.filter { $0.wentOffMinute != nil }
+        #expect(wentOff.allSatisfy { $0.isStarter }, "salen titulares en esta acta")
+        let withMinute = players.filter { $0.cameOnMinute != nil }.map { $0.federationPlayerID }
+        let cameOn = players.filter { $0.cameOn }.map { $0.federationPlayerID }
+        #expect(withMinute == cameOn)
+    }
+
+    @Test("el que entra y luego sale lleva los dos minutos")
+    func cameOnAndWentOff() throws {
+        let report = try RFFMMatchReportParser.parse(Self.page(
+            homePlayers: #"[{"codjugador":"11","dorsal":"7","nombre_jugador":"GIL, LEO","titular":"1","suplente":"0"},"#
+                + #"{"codjugador":"12","dorsal":"20","nombre_jugador":"GIL, ANA","titular":"0","suplente":"1"},"#
+                + #"{"codjugador":"13","dorsal":"21","nombre_jugador":"GIL, EVA","titular":"0","suplente":"1"}]"#,
+            homeChanges: "[\(Self.change(in: "12", out: "11", minute: "40")),\(Self.change(in: "13", out: "12", minute: "75"))]"))
+        let ana = try #require(report.players.first { $0.federationPlayerID == "12" })
+
+        #expect(ana.cameOn && ana.cameOnMinute == 40 && ana.wentOffMinute == 75)
+        #expect(report.players.first { $0.federationPlayerID == "11" }?.wentOffMinute == 40)
+        #expect(report.players.first { $0.federationPlayerID == "13" }?.cameOnMinute == 75)
+    }
+
+    @Test("un cambio sin minuto: entra igual, sin minuto; uno que no es número: malformedResponse")
+    func changeWithoutMinute() throws {
+        let players = #"[{"codjugador":"11","dorsal":"7","nombre_jugador":"GIL, LEO","titular":"1","suplente":"0"},"#
+            + #"{"codjugador":"12","dorsal":"20","nombre_jugador":"GIL, ANA","titular":"0","suplente":"1"}]"#
+        let report = try RFFMMatchReportParser.parse(Self.page(
+            homePlayers: players, homeChanges: "[\(Self.change(in: "12", out: "11", minute: ""))]"))
+        let ana = try #require(report.players.first { $0.federationPlayerID == "12" })
+        #expect(ana.cameOn && ana.cameOnMinute == nil)
+
+        #expect {
+            try RFFMMatchReportParser.parse(Self.page(
+                homePlayers: players, homeChanges: "[\(Self.change(in: "12", out: "11", minute: "diez"))]"))
+        } throws: { error in
+            guard case .malformedResponse = error as? FederationError else { return false }
+            return true
+        }
     }
 
     // ── Los goles (D-131, puntos 1 y 2) ──
