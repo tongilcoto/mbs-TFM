@@ -17,9 +17,9 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: las ocho decisiones revisadas y los documentos al día, el 2026-11-28** (`R8.1` a `R8.3`,
-> con los escenarios) y el servidor (`R8.4` a `R8.9`), en `feature/r8-ausencias-backend-1`. Lo siguiente, la fase C:
-> la web.
+> **Estado del documento: rebanada cerrada el 2026-11-29** (`R8.1` a `R8.19`): las decisiones y los escenarios, el
+> servidor (`feature/r8-ausencias-backend-1`, PR #59), la web (`feature/r8-ausencias-backoffice-1`, PR #60) y los
+> escenarios en verde con el cierre (`feature/r8-ausencias-tests`).
 
 ---
 
@@ -343,9 +343,16 @@ siguen sin definir hasta la fase D.
 |---|---|---|
 | **1 · La ausencia abierta de un jugador dado de baja**, que sin ficha no tiene por dónde cerrarse | Que la baja le dé de alta con hoy y lo diga; lo mismo con una casilla; o dejarlas abiertas | **Que la baja le dé de alta con hoy** ([`DW-33`](./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md)): la confirmación dice cuáles, y al confirmar se dan de alta antes de la baja. La que aún no ha empezado, con su día de inicio; la que ya tiene vuelta futura, con la suya. Sin tocar el servidor |
 
-### D · Los escenarios en verde y el cierre
+### D · Los escenarios en verde y el cierre (`feature/r8-ausencias-tests`)
 
-*(Se apuntan al cerrar la fase C.)*
+*(Apuntados el 2026-11-29, al cerrar la fase C, que se fusionó en el PR #60.)*
+
+| Paso | Qué |
+|---|---|
+| `R8.16` | **Los escenarios y la web, al día entre sí.** El formulario de la ausencia empieza en «Baja», con «Motivo» a la vista, como dicen el escenario y la maqueta (se construyó sin nada elegido); en la web y en sus pruebas de piezas. Los escenarios que leían el estado en «Vuelta» pasan a «Estado» (`R8.12b`, enmienda a `DW-30`), enseñados antes de grabar. Otro desajuste que salga al definir los pasos, se plantea aquí |
+| `R8.17` | **`ausencias.feature` en verde** (41 con los ejemplos), con axe en los dos modos. Antes, el apoyo de los escenarios: apuntar ausencias por la API (`createAbsence`) con las fechas contadas desde hoy en Madrid, y un calendario con un descanso para los partidos de sanción, con la federación falsa |
+| `R8.18` | **Lo añadido a `plantilla.feature` (8) y a `acta-convocatoria.feature` (9) en verde**, un commit por fichero |
+| `R8.19` | **El cierre**: la pasada entera (507), en segundo plano; el mapa de pantallas, la Plantilla, la ficha y el acta de 🚧 R8 a ✅ R8; `AGENTS.md`; el estado de este plan y lo aprendido; y la descripción del PR. Después, la mini-fase de antes de la R9 |
 
 ---
 
@@ -369,7 +376,31 @@ siguen sin definir hasta la fase D.
 | **R8.13** | ✅ 2026-11-29 | **Dar de alta y borrar.** En cada fila, «Dar de alta» (solo las abiertas, un botón con texto), y los iconos «Corregir» y «Borrar». «Dar de alta» (`DischargeDialog.vue`): «Vuelve el», hoy si no se cambia (o su inicio, si aún no ha empezado), no antes del inicio, y un día futuro la deja en curso (`D-142`); manda la ausencia entera con la vuelta (`D-139`); aviso «Dado de alta». «Borrar» (`DeleteAbsenceDialog.vue`): confirmación con el foco en «Cancelar», que dice que es para lo apuntado por error y que lo que ocurrió se da de alta (`D-40`); aviso «Borrada». **La decisión del jugador dado de baja** (`DW-33`): el diálogo «Dar de baja» de la plantilla y de la ficha pide sus ausencias, dice cuáles se cierran y las da de alta antes de la baja (`closingOnLeave`). **Salió al probarlo**: en el móvil, los botones de la fila se salían 20 px de la ficha; la rejilla, con `minmax(0, 1fr)`. 5 pruebas de la ficha, 1 de las reglas y 2 de la plantilla: **817 pruebas de piezas**. Visto en el navegador contra el servidor de trabajo, abriendo y cancelando los dos diálogos (sin cambiar la ausencia que hay) |
 | **R8.14** | ✅ 2026-11-29 | **La columna «Disponibilidad» de la Plantilla** (`DW-31`, `DW-32`), detrás de la demarcación. Una sola petición por plantilla, `GET /absences?teamId=&seasonId=` sin `active`, a la vez que los jugadores, y otra vez tras una baja (`DW-33`). En `absences.ts`, `availabilityOf`: vacía si no hay nada; «NO DISPONIBLE» (rojo) con una línea por ausencia en curso; «A PARTIR DEL 13 DIC» (ámbar) con cada una que aún no ha empezado, después de la de rojo. La línea, «Lesión · desde 5 dic · vuelve 6 ene» (la vuelta real si está apuntada, si no la prevista) o «· sin fecha de vuelta», y el comentario detrás, cortado y entero al pasar el ratón (`D-141`). Si la petición falla, la tabla se ve igual y un aviso encima lo dice, con «Reintentar». Los refuerzos, en su tabla, sin la columna. 6 pruebas de las reglas y 4 de la Plantilla: **827 pruebas de piezas**. Visto contra el servidor de trabajo (la petición, la columna vacía) y, con la respuesta cambiada en el navegador, con cuatro ausencias en tres jugadores; a 375 px, la tabla se desplaza en su caja, como antes |
 | **R8.15** | ✅ 2026-11-29 | **El aviso en la convocatoria del acta** (`DW-29`). Una petición más al abrir el acta, las ausencias de la plantilla del equipo (`GET /absences?teamId=&seasonId=`); si falla, el acta sin avisos. En `absences.ts`, `matchNotices`: las que cubren el día del partido (la vuelta prevista no cuenta), con su aviso («Lesión desde 15 nov»; con dos, las dos) y lo que se deja elegido: lesión o enfermedad, «Baja médica»; sanción, «Sancionado», que gana si hay las dos; «Otro motivo», nada. En la convocatoria, el aviso debajo del nombre, en ámbar; al que no está apuntado, la casilla marcada y «Apuntar como» elegido, **una vez por jugador y partido**: lo que el club desmarque o cambie se respeta hasta recargar, también tras guardar a otro. Ya apuntado (también por el acta), solo el aviso; los refuerzos, sin aviso. Nada se apunta hasta «Apuntar (n)». 5 pruebas de las reglas y 8 del acta: **840 pruebas de piezas**; rota a propósito la regla de «una vez» (la prueba de desmarcar avisa). Visto en un acta del 13 dic de un equipo de la base de trabajo, con la respuesta de las ausencias cambiada en el navegador y sin apuntar nada: lesión con «Baja médica», sanción con «Sancionado», «Otro motivo» sin marcar, «Apuntar (2)»; a 375 px, sin desplazamiento lateral. **Fase C cerrada**; lo siguiente, la fase D (los 58 escenarios en verde y el cierre), con sus pasos por apuntar |
+| **R8.16** | ✅ 2026-11-29 | **Los escenarios y la web, al día entre sí.** Repasados los 58 escenarios contra lo construido; dos desajustes, los dos en `ausencias.feature`. **El formulario empieza en «Baja»**, con «Motivo» a la vista y el título «Apuntar baja», como decían el escenario y la maqueta (se había construido sin nada elegido); en la web (`emptyAbsenceDraft`) y en 3 pruebas de piezas: **842**. **El estado, en su columna** (`R8.12b`): el esquema «La vuelta de una ausencia … dice» pasa a «El estado … dice …, y su vuelta …» con «Cerrada» y la raya, y cinco pasos más leen el estado en «Estado»; en la cabecera, el vocabulario y los textos ya fijados. `plantilla.feature` y `acta-convocatoria.feature`, sin cambios. La pasada en seco lee **507** (449 + 58 sin definir) |
+| **R8.17** | ✅ 2026-11-29 | **`ausencias.feature` en verde: 41 de 41**, con axe en los dos modos, en 1 min 33 s. El apoyo: `e2e/support/absences.ts` (apuntar ausencias por la API, `createAbsence`; hoy en Madrid y los días contados desde él; cómo escribe la web los días, «5 dic 2026», y cómo se escriben en el calendario, `05/12/2026`), `calendarWithRest` en `invented.ts` (cinco equipos y tres jornadas desde hoy: a los dos días juega el del club, a los nueve descansa, a los dieciséis juega otra vez) y `ausencias` en los datos del escenario. Los pasos, en `e2e/steps/ausencias.steps.ts`. **Para escribir una vuelta anterior a «Desde»**, que el calendario no deja elegir, el paso la pone antes que «Desde». Roto a propósito el texto «Cerrada» en la web: fallan los 2 escenarios que lo miran, y no otros |
+| **R8.18** | ✅ 2026-11-29 | **Lo añadido a `plantilla.feature` y a `acta-convocatoria.feature`, en verde**, con axe en los dos modos: `plantilla.feature` **29 de 29** (los 8 de la disponibilidad) y `acta-convocatoria.feature` **55 de 55** (los 9 del aviso). Los pasos, en `e2e/steps/disponibilidad.steps.ts`, con lo de `ausencias.steps.ts` (`absenceFor`, `daysAgo`, `daysAhead`). **Salió al pasarlos**: dos escenarios de antes de la Plantilla leían el año en su columna de antes; la columna «Disponibilidad» (`R8.14`) la movió un sitio, y el mapa de columnas de `plantilla.steps.ts` no se había puesto al día (en su commit). Roto a propósito que el acta deje elegido «Apuntar como»: fallan los 4 escenarios que llegan marcados, y no otros |
+| **R8.19** | ✅ 2026-11-29 | **El cierre.** La pasada entera: **507 de 507 escenarios** en 19 min 31 s, con axe en los dos modos, también los ficheros de antes que usan el mapa de columnas de la Plantilla (la ficha del jugador, el alta, la sincronización). **842 pruebas de piezas**; el backend no cambia en las fases C y D: **1343 tests**. El mapa de pantallas del plan del backoffice: el acta, `✅ R7, ✅ R8`, a verde; la Plantilla (`✅ R6, ✅ R7, ✅ R8, R10`) y la ficha del jugador (`✅ R6, ✅ R8, R10`), en ámbar hasta la R10. `AGENTS.md` al día, el estado de este documento y lo aprendido (§9). **Rebanada 8 cerrada** |
 
 ---
 
 ## 9. Lo aprendido
+
+- **Una columna nueva en una tabla mueve las de detrás, también para los escenarios.** La «Disponibilidad» (`R8.14`)
+  corrió el año un sitio, y dos escenarios antiguos de la Plantilla lo leían en la columna de antes; no se vio hasta
+  pasar el fichero en `R8.18`. Como en la R7: en cada paso de la web, pasar los ficheros de escenarios de las
+  pantallas que toca, no solo los nuevos.
+- **Revisar los escenarios contra lo construido antes de definir sus pasos.** Dos desajustes (el formulario que debía
+  empezar en «Baja» y el estado que se leía en «Vuelta») salieron en `R8.16`, en un rato, en vez de como fallos
+  sueltos al pasarlos.
+- **Un calendario que no deja elegir un día tampoco deja escribirlo.** El `DatePicker` de PrimeVue descarta lo escrito
+  fuera de `min-date`; para probar el error de la vuelta anterior al inicio, el paso escribe la vuelta antes que
+  «Desde» (`R8.17`). Y abierto al llegar con el tabulador tapaba los campos de debajo: se abre con su icono
+  (`:show-on-focus="false"`, `R8.12`).
+- **Lo que se deja elegido para el usuario, una sola vez.** La convocatoria marca a quien tiene una ausencia, pero si
+  el club lo desmarca no se vuelve a marcar al guardar a otro (`R8.15`): lo elegido de oficio no pisa lo que ya ha
+  cambiado alguien.
+- **Una prueba que pasa a la primera se rompe a propósito.** En `R8.17` y `R8.18`, cambiar un texto o una regla de la
+  web hizo fallar justo los escenarios que la miran, y no otros: así se sabe que miran lo que dicen.
+- **Enseñar datos inventados en el navegador del desarrollador**, cambiando la respuesta de la API, vale para todas las
+  fichas a la vez y se quita recargando: decirlo al darle el código (`R8.10`).
+

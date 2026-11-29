@@ -44,8 +44,11 @@ const bodyRows = (world: ScenarioWorld) => rosterTable(world).locator('tbody tr'
 /** La fila de un jugador: la que tiene su nombre como enlace. */
 export const rowOfPlayer = (world: ScenarioWorld, player: Pick<ScenarioPlayer, 'fullName'>) =>
   bodyRows(world).filter({ has: world.page.getByRole('link', { name: shownName(player.fullName), exact: true }) })
-/** Las celdas de la fila, por su columna: la foto, el dorsal, el nombre, la demarcación, el año y las acciones. */
-const column = { photo: 0, shirtNumber: 1, name: 2, position: 3, birthYear: 4 }
+/**
+ * Las celdas de la fila, por su columna: la foto, el dorsal, el nombre, la demarcación, la disponibilidad (plan R8,
+ * R8.14), el año y las acciones.
+ */
+const column = { photo: 0, shirtNumber: 1, name: 2, position: 3, availability: 4, birthYear: 5 }
 export const cellOf = (world: ScenarioWorld, player: Pick<ScenarioPlayer, 'fullName'>, which: keyof typeof column) =>
   rowOfPlayer(world, player).locator('td').nth(column[which])
 export const textOf = async (world: ScenarioWorld, player: Pick<ScenarioPlayer, 'fullName'>, which: keyof typeof column) =>

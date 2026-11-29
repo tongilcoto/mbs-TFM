@@ -11,6 +11,8 @@
 # - «en curso»: el inicio ya llegó, y no tiene vuelta real o aún no ha llegado. «Aún no ha empezado»: el inicio es
 #   posterior a hoy. «Cerrada»: la vuelta real es hoy o antes. «Abiertas»: las en curso y las que aún no han empezado.
 # - «la vuelta prevista» y «la vuelta»: la fecha estimada y la real.
+# - «el estado de la fila»: la columna «Estado» de la tabla, con «EN CURSO», «EMPIEZA EL …» o «Cerrada»; la columna
+#   «Vuelta» lleva solo la fecha de la vuelta, o una raya (R8.12b, enmienda a DW-30).
 #
 # Lo que no tiene escenario, y por qué:
 # - Las reglas de fechas una a una (en curso, aún no ha empezado, cerrada, el día de la vuelta), el cálculo de
@@ -20,8 +22,9 @@
 # - La temporada archivada: la web aún no la abre (lo dice la cabecera de jugador.feature).
 # - La ausencia abierta cuando el jugador cambia de fila (D-140): no hay nada que ver; el club la lleva a mano.
 #
-# Inventado, se fija al construir: los textos de la maqueta («+ Apuntar ausencia», «Dar de alta», «Partidos de
-# sanción», «EN CURSO», «EMPIEZA EL») y el aviso de la segunda abierta del mismo motivo.
+# Fijado al construir (R8.10–R8.13): «+ Apuntar ausencia», «Dar de alta», «Partidos de sanción», «EN CURSO»,
+# «EMPIEZA EL», «Cerrada» y el aviso de la segunda abierta del mismo motivo («Ya tiene una lesión abierta: dale de alta
+# antes.»).
 Feature: Las ausencias de un jugador
 
   # ── La sección ──
@@ -62,17 +65,18 @@ Feature: Las ausencias de un jugador
     Then la fila de la ausencia tiene una raya en la vuelta prevista
 
   @ui
-  Scenario Outline: La vuelta de una ausencia <cuál> dice <qué>
+  Scenario Outline: El estado de una ausencia <cuál> dice <estado>, y su vuelta <vuelta>
     Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con una ausencia <cuál>
     When abro la ficha del jugador, en la temporada en curso
-    Then la vuelta de la fila de la ausencia dice <qué>
+    Then el estado de la fila de la ausencia dice <estado>
+    And la vuelta de la fila de la ausencia <vuelta>
 
     Examples:
-      | cuál                                  | qué                                    |
-      | en curso, sin vuelta                  | "EN CURSO"                             |
-      | en curso, con la vuelta posterior a hoy | "EN CURSO" y la fecha de su vuelta   |
-      | que aún no ha empezado                | "EMPIEZA EL" y la fecha de su inicio   |
-      | cerrada                               | la fecha de su vuelta                  |
+      | cuál                                    | estado                                 | vuelta                     |
+      | en curso, sin vuelta                    | "EN CURSO"                             | tiene una raya             |
+      | en curso, con la vuelta posterior a hoy | "EN CURSO"                             | dice la fecha de su vuelta |
+      | que aún no ha empezado                  | "EMPIEZA EL" y la fecha de su inicio   | tiene una raya             |
+      | cerrada                                 | "Cerrada"                              | dice la fecha de su vuelta |
 
   @ui
   Scenario: Las ausencias abiertas van primero, y cada grupo de la más reciente a la más antigua
@@ -116,7 +120,7 @@ Feature: Las ausencias de un jugador
     When pulso "Guardar" en el formulario de la ausencia
     Then la tabla de ausencias tiene una ausencia con ese motivo y ese inicio
     And la fila de la ausencia tiene una raya en la vuelta prevista
-    And la vuelta de la fila de la ausencia dice "EN CURSO"
+    And el estado de la fila de la ausencia dice "EN CURSO"
     And la fila de la ausencia no tiene comentario
 
   @e2e
@@ -215,7 +219,7 @@ Feature: Las ausencias de un jugador
   Scenario: Vaciar la vuelta de una ausencia cerrada la vuelve a abrir
     Given en la ficha de un jugador de mi club con una ausencia cerrada, en la temporada en curso, he vaciado la vuelta en el formulario de la ausencia
     When pulso "Guardar" en el formulario de la ausencia
-    Then la vuelta de la fila de la ausencia dice "EN CURSO"
+    Then el estado de la fila de la ausencia dice "EN CURSO"
 
   @ui
   Scenario: Reabrir una lesión cuando ya hay otra sin vuelta no se guarda
@@ -237,21 +241,23 @@ Feature: Las ausencias de un jugador
   Scenario: Dar de alta con hoy cierra la ausencia
     Given en la ficha de un jugador de mi club con una ausencia en curso, en la temporada en curso, he abierto el diálogo de dar de alta
     When pulso "Dar de alta" en el diálogo de dar de alta
-    Then la vuelta de la fila de la ausencia dice la fecha de hoy
+    Then el estado de la fila de la ausencia dice "Cerrada"
+    And la vuelta de la fila de la ausencia dice la fecha de hoy
     And el título de la sección Ausencias dice "DISPONIBLE"
 
   @e2e
   Scenario: Dar de alta con una vuelta posterior a hoy la deja en curso, con su vuelta
     Given en la ficha de un jugador de mi club con una ausencia en curso, en la temporada en curso, he puesto en el diálogo de dar de alta un día posterior a hoy
     When pulso "Dar de alta" en el diálogo de dar de alta
-    Then la vuelta de la fila de la ausencia dice "EN CURSO" y ese día
+    Then el estado de la fila de la ausencia dice "EN CURSO"
+    And la vuelta de la fila de la ausencia dice ese día
     And el título de la sección Ausencias dice "NO DISPONIBLE"
 
   @e2e
   Scenario: Cancelar «Dar de alta» deja la ausencia en curso
     Given en la ficha de un jugador de mi club con una ausencia en curso, en la temporada en curso, he abierto el diálogo de dar de alta
     When pulso "Cancelar" en el diálogo de dar de alta
-    Then la vuelta de la fila de la ausencia dice "EN CURSO"
+    Then el estado de la fila de la ausencia dice "EN CURSO"
 
   # ── Borrar ──
 
