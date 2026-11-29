@@ -6022,6 +6022,10 @@ sin minutos» hasta que el club los revisa; la R10 los contará aparte de los qu
 
 **Enmienda** a [D-41] (los cuatro estados de la convocatoria).
 
+**Enmendada por [D-147]** (2026-11-29, mini-fase «Mejora del acta»): en las competiciones cuya federación apunta
+todos los cambios (las que tienen línea en el fichero de duraciones, [D-145] y [D-146]), la carga calcula los
+minutos, y mandan sobre los del club.
+
 ### D-133 · El acta se carga una vez, cuando la federación la cierra; en la convocatoria manda el acta
 
 **Lo que lo obligó a decidirse** (2026-11-22, rebanada 7, decisión 11 del plan R7). [D-130] hacía leer el acta en
@@ -6385,6 +6389,133 @@ rechazó: **si se sabe, se apunta, y el sistema responde solo**.
 **Lo que se asume a cambio.** Durante esos días puede haber dos abiertas del mismo tipo (la que vuelve el lunes y una
 nueva); es raro, y la segunda la apunta el club a sabiendas.
 
+### D-143 · Al cargar el acta, el partido toma su marcador y queda «finalizado»; el calendario puede cambiarlo después
+
+**Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 1). El acta se carga el mismo día
+del partido ([D-133]); el calendario de la RFFM, el domingo por la noche o el lunes de madrugada. Mientras, la portada
+y la cabecera del acta enseñaban el partido «por jugar», con el acta y sus goles ya cargados. El acta trae el marcador
+(`goles_local`, `goles_visitante`) y el lector ya lo leía, pero la carga no lo escribía. Medido en la base de trabajo:
+de los 37 partidos con acta, 36 con marcador del calendario, y en los 36 los goles del acta coinciden con él.
+
+**Decisión** (el desarrollador):
+
+1. **Al cargar el acta, el partido toma su marcador**, y con él el estado `finalizado` (el estado sale del marcador,
+   [D-57]).
+2. **El calendario puede cambiarlo después**, con la regla de lo volátil de siempre ([D-75]): si trae un marcador,
+   pisa el que hay; si no trae nada, el del acta se queda.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Con el acta cargada, manda el acta y el calendario ya no toca el marcador | Una corrección de la federación (un resultado cambiado en los despachos) no llegaría nunca: el partido es de solo lectura para el club |
+
+**Lo que se asume a cambio.** Si la federación cambia el resultado, el marcador puede dejar de cuadrar con los goles
+apuntados del acta. No se sabe qué casos se dan de verdad: se elige este «por probar», y se revisa si aparece uno.
+
+### D-144 · La racha de la portada llega hasta el último partido con marcador, no hasta la última clasificación
+
+**Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 2). Con [D-143] el partido toma
+el marcador del acta el mismo día, y el «Último» de la portada pasa a ser ese partido. Pero la racha ([D-34],
+[D-113]) se calculaba solo hasta la jornada de la última clasificación de la federación, que llega con el
+calendario. La portada decía «Último: perdido con tal» y la racha no lo tenía.
+
+**Decisión** (el desarrollador): **la racha llega hasta la última jornada jugada**, la de la última clasificación o la
+del último partido con marcador, la que vaya más lejos (la misma frontera que ya usan el «Último» y el «Próximo»).
+Sigue saliendo de los partidos, como siempre, y con las mismas cinco jornadas.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| La racha, hasta la última clasificación, como antes | No cuadra con el «Último», que ya enseña el partido del acta |
+
+**Lo que se asume a cambio.** Mientras la federación no publique la clasificación, la racha va una jornada por delante
+del puesto; cómo se avisa en la portada es de la web.
+
+### D-145 · La duración del partido, en un fichero leído en caliente, por federación, modalidad y categoría
+
+**Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 4). Para calcular los minutos
+con los cambios del acta (enmienda pendiente a [D-132]) hace falta la duración del partido, y el acta no la trae.
+Depende de la federación, la modalidad (fútbol 11, fútbol 7) y la categoría; la división, no.
+
+**Decisión** (el desarrollador): **un fichero del servidor**, `duraciones-partido.txt`, una línea por federación,
+modalidad y categoría con los minutos del partido. Se lee en cada pasada, como el diccionario de nombres ([D-123]):
+se cambia sin compilar ni relanzar. **Si una competición no tiene línea, sus minutos no se calculan**, y la carga del
+acta lo apunta en su registro.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Un campo de la competición, editable en la web | Base, API y pantalla para un dato que casi no cambia |
+| Una tabla dentro del código | Cambiarla obliga a compilar y relanzar |
+
+**Lo que se asume a cambio.** La duración la cambia quien tiene acceso al servidor, no el club desde la web.
+
+### D-146 · Los minutos se calculan solo en las categorías cuya federación apunta los cambios: las que tienen línea en el fichero de duraciones
+
+**Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 5). Los minutos solo salen
+bien si el acta trae **todos** los cambios. Medido en la base de trabajo: en Preferente Aficionado, las 11 actas
+cargadas traen cambios del club; en cadete y alevín, ninguna de 26. Y según el desarrollador, en la RFFM **juvenil y
+senior apuntan los cambios en todas sus divisiones**: lo que manda es la categoría, no la división.
+
+**Decisión** (el desarrollador):
+
+1. **Se calcula por competición, no acta por acta**: los minutos se calculan en las competiciones que tienen línea en
+   `duraciones-partido.txt` ([D-145]). Tener línea quiere decir «su federación apunta todos los cambios».
+2. **Hoy, dos líneas en la RFFM**: fútbol 11, juvenil y senior, de 90 minutos. Las categorías de fútbol base no llevan línea.
+3. **Un acta de esas competiciones sin ningún cambio también se calcula**: los titulares, el partido entero.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Acta por acta, si trae algún cambio | Un partido de senior sin cambios no se calcularía, y un acta con cambios a medias daría minutos falsos |
+| Por división | La federación apunta los cambios por categoría: todas las divisiones de juvenil y senior los traen |
+
+**Lo que se asume a cambio.** Si una categoría empieza a traer los cambios, hay que añadir su línea a mano.
+
+### D-147 · Los minutos del acta, calculados con sus cambios, mandan sobre los del club (enmienda a [D-132])
+
+**Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 6). Con [D-145] y [D-146] hay
+competiciones cuyas actas traen todos los cambios. [D-132] decía que los minutos no se calculan y que la carga no los
+escribe. Medido: en la base de trabajo, de 202 convocatorias de senior, ninguna tiene minutos del club.
+
+**Decisión** (el desarrollador):
+
+1. **En las competiciones con línea en el fichero, la carga del acta calcula los minutos** de los que juegan, con la
+   duración de su línea:
+   - el titular que no sale, la duración entera; el que sale, hasta el minuto del cambio;
+   - el que entra, desde el minuto del cambio hasta el final, o hasta que sale;
+   - el expulsado (roja, o doble amarilla), hasta el minuto de la tarjeta;
+   - si el cálculo da 0, se apunta 1 (un «Jugado» no admite 0, [D-42]). El descuento no cuenta: el acta no lo trae.
+   El suplente que no entra sigue en «Convocado sin minutos», sin minutos.
+2. **Mandan sobre los del club**: al cargar el acta, sus minutos sustituyen a los que hubiera. Antes del partido lo
+   del club era una previsión ([D-133]). Después, el club los puede corregir, con la marca «Cambiado por el club»
+   ([D-134]).
+3. **Lo de `R7.20` no cambia**: si el club tenía «Jugado» a quien el acta trae como suplente sin cambio, se queda
+   «Jugado», con sus minutos.
+4. **En las demás competiciones, como hasta ahora** ([D-132]): los minutos no se calculan.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Manda el club: el acta solo rellena los vacíos | Un número puesto a ojo durante el partido ganaría al oficial |
+
+**Lo que se asume a cambio.** Lo que el club apuntó antes de la carga se pierde. Sin descuento, los minutos son los
+del reloj del acta, no los reales.
+
+**Enmienda** a [D-132] (punto 1: los minutos no se calculan y la carga no los escribe).
+
+### D-148 · Las actas cargadas antes de calcular minutos no se vuelven a leer
+
+**Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 7). El acta se lee una vez
+([D-133]). Las cargadas antes de [D-147], o antes de que su competición tuviera línea en el fichero ([D-146]), se
+quedan sin minutos calculados.
+
+**Decisión** (el desarrollador): **no se hace nada**. Solo se calculan las actas que se cargan desde entonces. Las de
+la base de trabajo no valen para nada, y las instalaciones de los clubes empiezan de cero.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Volver a leerlas solas, con una marca en el partido | Un dato y una lectura más para unas actas que no hay |
+| Una orden a mano | Lo mismo, y hay que acordarse de lanzarla |
+
+**Lo que se asume a cambio.** Si un día se añade una línea al fichero en una instalación con actas cargadas, las
+anteriores de esa competición se quedan sin minutos; el club los apunta a mano.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6567,3 +6698,9 @@ nueva); es raro, y la segunda la apunta el club a sabiendas.
 [D-140]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-141]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-142]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-143]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-144]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-145]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-146]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-147]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-148]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

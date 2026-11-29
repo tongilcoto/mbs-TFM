@@ -857,6 +857,28 @@ queda a medias si el alta va bien y la baja falla: se vuelve a pulsar y ya no ha
 
 ---
 
+### DW-34 · En la portada, el puesto que va por detrás de la racha lleva su jornada al lado, en ámbar
+
+**Qué hay que decidir** (2026-11-29, mini-fase «Mejora del acta», decisión 3). Con `D-143` y `D-144` la racha y el
+«Último» de la portada llegan hasta el partido del acta, el mismo día. El puesto sale de la clasificación de la
+federación, que llega con el calendario uno o dos días después: mientras, es el de la jornada anterior.
+
+| Opción | Veredicto |
+|---|---|
+| **(a) Al lado del puesto, una etiqueta ámbar con su jornada («15º J9»)** | **Elegida** (el desarrollador) |
+| (b) El puesto en gris, con «de la J9» debajo | Descartada: la tarjeta crece y el número pierde fuerza |
+| (c) Un asterisco y una nota al pie de la tarjeta | Descartada: una línea más en cada tarjeta |
+| (d) Sin puesto hasta que llegue la clasificación | Descartada: se pierde un dato que vale |
+
+**Decisión: (a).** La etiqueta sale **solo cuando el puesto es de una jornada anterior a la última de la racha**; si
+no, la tarjeta es la de siempre (se rotula la excepción, [DW-25]). El servidor dice en el resumen de qué jornada es
+el puesto. El puesto de los rivales en «Último» y «Próximo» no lleva marca.
+
+**Lo que se asume a cambio.** Hay que saber leer «J9»; el lector de pantalla lo dice entero («puesto de la jornada
+9»).
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -871,3 +893,4 @@ queda a medias si el alta va bien y la baja falla: se vuelve a pulsar y ya no ha
 [DW-31]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-32]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-33]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-34]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
