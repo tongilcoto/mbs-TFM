@@ -210,7 +210,8 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | Paso | Qué | Commit |
 |------|-----|--------|
 | — | El aviso de Foundation, fuera del plan | `66be4ce` |
-| `MA.0` | Las siete decisiones, este plan y las bitácoras (`D-143` a `D-148`, `DW-34`) | este commit |
+| `MA.0` | Las siete decisiones, este plan y las bitácoras (`D-143` a `D-148`, `DW-34`) | `bfcd2c2` |
+| `MA.1` | La carga del acta escribe su marcador en el partido, con «finalizado» (`D-143`): tres pruebas de la carga (por jugar, con el del calendario, sin marcador) y el marcador en la de Postgres | este commit |
 
 ---
 

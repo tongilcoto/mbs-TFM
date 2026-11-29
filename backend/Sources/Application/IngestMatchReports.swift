@@ -361,6 +361,16 @@ public struct IngestMatchReports: Sendable {
         try await loadGoals(due, plan: plan, rows: loaded.rows, now: now, in: r)
         try await loadCards(due, plan: plan, rows: loaded.rows, now: now, in: r)
 
+        // **El marcador del acta, al partido** (`D-143`): sin esperar al calendario, que llega uno o dos días después.
+        // Con la regla de lo volátil (`D-75`), como el calendario: el del acta pisa al que hubiera, y uno vacío no
+        // borra nada. El estado sale del marcador (`D-57`). El calendario lo puede cambiar después.
+        if let home = due.report.homeScore, let away = due.report.awayScore {
+            let scored = try due.match.merging(
+                roundID: nil, date: nil, time: nil, result: try MatchResult(homeScore: home, awayScore: away),
+                venue: nil, federationMatchID: nil)
+            if scored != due.match { try await r.matches.save(scored) }
+        }
+
         // **La copia y la marca, al final y en la misma transacción** (`D-133` punto 3, `D-134`): con ella el partido
         // queda cargado y no se vuelve a pedir; si algo de arriba falla, no queda ni la marca.
         try await r.matches.saveReportCopy(MatchReportCopy(loadedAt: now, lineup: loaded.lineup), for: due.match.id)

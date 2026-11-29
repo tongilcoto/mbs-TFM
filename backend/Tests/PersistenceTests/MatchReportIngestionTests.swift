@@ -83,7 +83,7 @@ struct MatchReportIngestionTests {
         ],
         skipped: [])
 
-    @Test("un acta entera se carga en la base: convocatoria, goles, tarjetas, altas, copia y la fila de la pasada")
+    @Test("un acta entera se carga en la base: convocatoria, goles, tarjetas, altas, marcador, copia y la fila de la pasada")
     func loadsAWholeReport() async throws {
         let slug = "reportload"
         try await TestEnvironment.withApp { app in
@@ -109,7 +109,7 @@ struct MatchReportIngestionTests {
                                  federationTeamID: "900", createdAt: now, updatedAt: now)
             let match = try Match(id: MatchID(raw: UUID()), competitionID: competition.id, roundID: round.id,
                                   kickoff: Kickoff(date: day, time: WallClockTime(hour: 11, minute: 0)),
-                                  homeTeamID: own.id, awayTeamID: rival.id, status: .finalizado,
+                                  homeTeamID: own.id, awayTeamID: rival.id, status: .programado,
                                   federationMatchID: "5589189", createdAt: now, updatedAt: now)
             // Juan ya está en la plantilla, sin código: casa por el nombre y se le guarda.
             let juan = PlayerProfile(id: PlayerProfileID(raw: UUID()), fullName: try PlayerName("Juan García"),
@@ -167,6 +167,10 @@ struct MatchReportIngestionTests {
                 // La copia y la marca.
                 let copy = try #require(try await r.matches.reportCopies(of: [match.id])[match.id])
                 #expect(copy.loadedAt == now && copy.lineup.count == 4)
+                // El marcador del acta, en el partido, y la marca sigue (D-143).
+                let scored = try #require(try await r.matches.find(match.id))
+                #expect(scored.result == (try MatchResult(homeScore: 2, awayScore: 1)))
+                #expect(scored.status == .finalizado)
                 // Y la fila de la pasada, como se escribió.
                 let stored = try await r.ingestionRuns.list(competitionID: competition.id, limit: 5)
                 #expect(stored.map(\.kind) == [.matchReports])

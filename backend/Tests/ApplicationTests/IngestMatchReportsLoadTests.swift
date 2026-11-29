@@ -721,4 +721,61 @@ struct IngestMatchReportsLoadTests {
         #expect(run == nil)
         #expect(await f.store.ingestionRuns.isEmpty)
     }
+
+    // ── El marcador del acta (D-143) ─────────────────────────────────────────
+
+    /// Un acta cerrada con este marcador y nada más.
+    static func scored(_ home: Int?, _ away: Int?) -> FederationMatchReport {
+        FederationMatchReport(
+            isClosed: true, homeTeamFederationID: "821", awayTeamFederationID: "900",
+            homeScore: home, awayScore: away, players: [], goals: [], cards: [], skipped: [])
+    }
+
+    static func stored(_ f: T.Fixture, _ id: MatchID) async -> Match? {
+        await f.store.matches.first { $0.id == id }
+    }
+
+    @Test("el partido por jugar toma el marcador del acta y queda «finalizado»")
+    func reportScoreGoesToTheMatch() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+
+        let (match, _) = try await Self.load(f, report: Self.scored(1, 2))
+
+        let saved = await Self.stored(f, match.id)
+        #expect(saved?.result == (try MatchResult(homeScore: 1, awayScore: 2)))
+        #expect(saved?.status == .finalizado)
+    }
+
+    @Test("el marcador del acta pisa el que ya trajo el calendario")
+    func reportScoreReplacesTheCalendarOne() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let seeded = try await T.match(f, code: "1")
+        await f.store.save(try Match(
+            id: seeded.id, competitionID: seeded.competitionID, roundID: seeded.roundID, kickoff: seeded.kickoff,
+            homeTeamID: seeded.homeTeamID, awayTeamID: seeded.awayTeamID,
+            result: MatchResult(homeScore: 0, awayScore: 0), status: .finalizado,
+            federationMatchID: "1", createdAt: Self.now, updatedAt: Self.now))
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.scored(3, 1))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let saved = await Self.stored(f, seeded.id)
+        #expect(saved?.result == (try MatchResult(homeScore: 3, awayScore: 1)))
+        #expect(saved?.status == .finalizado)
+    }
+
+    @Test("el acta sin marcador deja el partido como estaba")
+    func reportWithoutScoreLeavesTheMatch() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+
+        let (match, _) = try await Self.load(f, report: Self.scored(nil, nil))
+
+        let saved = await Self.stored(f, match.id)
+        #expect(saved?.result == nil)
+        #expect(saved?.status == .programado)
+    }
 }
