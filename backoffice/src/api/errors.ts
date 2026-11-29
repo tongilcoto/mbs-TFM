@@ -77,6 +77,11 @@ const messages: Record<ProblemCode, string> = {
   STATUS_CHANGE_NOT_ALLOWED: 'Ese cambio no se puede hacer: anula al jugador y vuelve a apuntarlo.',
   LOOSE_YELLOW_EXISTS: 'Ese jugador tiene una amarilla suelta en este partido: bórrala antes, que queda dentro de la roja por segunda amarilla.',
 
+  // Las ausencias (plan R8). El aviso de la segunda abierta dice además de qué tipo es: lo pone el formulario,
+  // que sabe lo que se ha intentado apuntar (D-39).
+  ABSENCE_NOT_FOUND: 'Esa ausencia ya no está apuntada. Recarga la página.',
+  ABSENCE_ALREADY_OPEN: 'Ya tiene una ausencia de ese tipo sin cerrar: dale de alta antes.',
+
   // La foto de un jugador (plan R6, decisiones 1 a 3)
   NOT_AN_IMAGE: 'El fichero no es una imagen.',
   IMAGE_TOO_LARGE: 'La foto es demasiado grande. Como mucho, 5 MB.',

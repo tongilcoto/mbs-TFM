@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { club } from '../../club'
 import { notice } from '../../notice'
 import { primeVueOptions } from '../../theme/primevue'
 import TeamScreen from './TeamScreen.vue'
+import { madridToday } from '../player/absences'
 
 // La ficha del equipo: su cabecera, con sus estados (plan R4, §3.2). Lo demás lo prueban sus escenarios.
 
@@ -84,6 +85,7 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
     ...defaults,
     ...fields,
     asked: [] as string[],
+    sentAbsences: [] as unknown[],
     finish: (() => {}) as (answer: Response) => void,
   }
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -118,6 +120,15 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
       const perPage = Number(url.searchParams.get('perPage'))
       const data = server.matches.slice((page - 1) * perPage, page * perPage)
       return Response.json({ page, perPage, total: server.matches.length, data })
+    }
+    if (path === '/absences') {
+      if (server.absencesFail) return problem(503, 'DATABASE_UNAVAILABLE')
+      const playerId = url.searchParams.get('playerId')
+      return Response.json(server.absences.filter((a) => !playerId || (a as { playerId: string }).playerId === playerId))
+    }
+    if (path.startsWith('/absences/') && request.method === 'PUT') {
+      server.sentAbsences.push({ path, body: await request.json() })
+      return Response.json({})
     }
     const removing = path.match(/^\/players\/([^/]+)$/)
     if (removing && request.method === 'DELETE') {
@@ -156,6 +167,9 @@ const defaults = {
   removeFails: false,
   // Los refuerzos de la plantilla (plan R7, decisión 3): por omisión, ninguno.
   reinforcements: [] as unknown[] | Response,
+  // Las ausencias (plan R8): por omisión, ninguna. Lo que se manda al darlas de alta, en `sentAbsences`.
+  absences: [] as unknown[],
+  absencesFail: false,
   // La sincronización de la plantilla (R6.16): la fecha de la inscripción, si el equipo está enganchado, y qué
   // contesta el servidor al sincronizar (por omisión, todos federados y un resumen).
   rosterSyncedAt: null as string | null,
@@ -897,6 +911,68 @@ describe('la pestaña Plantilla (plan R6, §3)', () => {
     })
   })
 
+  describe('la columna «Disponibilidad» (plan R8, DW-31, DW-32)', () => {
+    // Hoy, 10 de diciembre en Madrid.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const absence = (fields: Record<string, unknown>) => ({
+      id: String(fields.id ?? 'x'),
+      playerId: 'a',
+      type: 'lesion',
+      startDate: '2026-12-05',
+      isActive: true,
+      createdAt: 'x',
+      updatedAt: 'x',
+      ...fields,
+    })
+    // La celda de la disponibilidad de cada jugador, en el orden de la tabla.
+    async function availabilityCells() {
+      const table = await rosterTable()
+      const column = within(table).getAllByRole('columnheader').findIndex((th) => th.textContent?.trim() === 'Disponibilidad')
+      return within(table).getAllByRole('row').slice(1).map((row) => row.querySelectorAll('td')[column]!)
+    }
+
+    test('una sola petición, las de la plantilla sin el filtro de en curso; disponible, vacía', async () => {
+      const server = fakeServer()
+      await openTeam(plantilla)
+
+      const cells = await availabilityCells()
+      expect(cells.map((cell) => cell.textContent?.trim())).toEqual(['', ''])
+      expect(server.asked.filter((asked) => asked.startsWith('GET /absences'))).toEqual([`GET /absences?teamId=${TEAM}&seasonId=id-2026`])
+    })
+
+    test('con una en curso, «NO DISPONIBLE» y su línea', async () => {
+      fakeServer({ absences: [absence({ expectedReturnDate: '2027-01-06', comment: 'Esguince' })] })
+      await openTeam(plantilla)
+
+      const [marcos] = await availabilityCells()
+      await waitFor(() => expect(marcos).toHaveTextContent('NO DISPONIBLE'))
+      expect(within(marcos!).getByText(/Lesión · desde 5 dic · vuelve 6 ene/)).toHaveAttribute('title', 'Esguince')
+    })
+
+    test('con una que aún no ha empezado, «A PARTIR DEL 13 DIC», sin «NO DISPONIBLE»', async () => {
+      fakeServer({ absences: [absence({ type: 'sancion', startDate: '2026-12-13' })] })
+      await openTeam(plantilla)
+
+      const [marcos] = await availabilityCells()
+      await waitFor(() => expect(marcos).toHaveTextContent('A PARTIR DEL 13 DIC'))
+      expect(marcos).toHaveTextContent('Sanción · desde 13 dic · sin fecha de vuelta')
+      expect(marcos).not.toHaveTextContent('NO DISPONIBLE')
+    })
+
+    test('si no se pueden pedir, la tabla se ve igual y un aviso lo dice', async () => {
+      fakeServer({ absencesFail: true })
+      await openTeam(plantilla)
+
+      expect(await screen.findByText(/No se han podido pedir las ausencias/)).toBeInTheDocument()
+      expect(within(await rosterTable()).getAllByRole('row')).toHaveLength(3)
+    })
+  })
+
   describe('dar de baja a un jugador (R6.12)', () => {
     const confirmation = () => screen.findByRole('dialog', { name: 'Dar de baja' })
 
@@ -947,6 +1023,35 @@ describe('la pestaña Plantilla (plan R6, §3)', () => {
       await fireEvent.click(within(await confirmation()).getByRole('button', { name: 'Dar de baja' }))
 
       expect(await within(await confirmation()).findByRole('alert')).toHaveTextContent('No se ha podido conectar con el servidor')
+    })
+
+    test('con una lesión abierta, lo dice y le da de alta con hoy antes de darle de baja (R8.13)', async () => {
+      const lesion = { id: 'lesion', playerId: 'a', type: 'lesion', startDate: '2026-09-01', expectedReturnDate: null, comment: 'Rodilla', isActive: true, createdAt: 'x', updatedAt: 'x' }
+      const server = fakeServer({ absences: [lesion] })
+      await openTeam(plantilla)
+      await rosterTable()
+      await fireEvent.click(screen.getByRole('button', { name: 'Dar de baja, Marcos Díaz' }))
+
+      const dialog = await confirmation()
+      expect(await within(dialog).findByText('Tiene una lesión abierta (desde el 1 sept 2026): se le da de alta con fecha de hoy.')).toBeInTheDocument()
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Dar de baja' }))
+
+      await waitFor(() => expect(server.asked).toContain('DELETE /players/a'))
+      expect(server.sentAbsences).toEqual([
+        { path: '/absences/lesion', body: { type: 'lesion', startDate: '2026-09-01', expectedReturnDate: null, actualReturnDate: madridToday(), comment: 'Rodilla' } },
+      ])
+      expect(server.asked.indexOf('PUT /absences/lesion')).toBeLessThan(server.asked.indexOf('DELETE /players/a'))
+    })
+
+    test('sin ausencias abiertas, ni lo dice ni da de alta nada', async () => {
+      const server = fakeServer()
+      await openTeam(plantilla)
+      await rosterTable()
+      await fireEvent.click(screen.getByRole('button', { name: 'Dar de baja, Marcos Díaz' }))
+      await fireEvent.click(within(await confirmation()).getByRole('button', { name: 'Dar de baja' }))
+
+      await waitFor(() => expect(server.asked).toContain('DELETE /players/a'))
+      expect(server.sentAbsences).toEqual([])
     })
 
     test('en una temporada archivada, sin 🗑', async () => {

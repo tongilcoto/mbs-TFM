@@ -67,6 +67,8 @@ interface Fake {
   calendar?: unknown[]
   // La temporada 2026/27, archivada (5f).
   archived?: boolean
+  // Las ausencias de la plantilla (plan R8, DW-29), o una respuesta de error.
+  absences?: unknown[] | Response
 }
 
 // Lo que la pantalla ha escrito, en orden, y la convocatoria guardada, que cambia con lo escrito.
@@ -121,6 +123,7 @@ function fakeServer(fake: Fake = {}) {
     if (path === '/appearances') return Response.json(stored)
     if (path === '/goals') return Response.json({ data: storedGoals, total: storedGoals.length, page: 1, perPage: 100 })
     if (path === '/cards') return Response.json(storedCards)
+    if (path === '/absences') return fake.absences instanceof Response ? fake.absences : Response.json(fake.absences ?? [])
     if (path === '/matches') {
       const data = fake.calendar ?? [match(fake.match instanceof Response ? {} : fake.match)]
       return Response.json({ data, total: data.length, page: 1, perPage: 100 })
@@ -643,6 +646,105 @@ describe('apuntar la convocatoria (R7.16)', () => {
       await waitFor(() => expect(writes).toHaveLength(1))
       expect(writes[0]).toMatchObject({ method: 'POST', body: { playerId: 'b2', teamId: TEAM, status: 'convocado_sin_minutos' } })
     })
+  })
+})
+
+describe('el aviso de las ausencias en la convocatoria (plan R8, DW-29)', () => {
+  const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+  const stateIn = (name: string) => rowOf(name).querySelector('.state')?.textContent
+  const pressed = (name: string, choice: string) => within(rowOf(name)).getByRole('button', { name: choice })
+  // El partido, el 22 de noviembre de 2099.
+  const absence = (playerId: string, fields: Record<string, unknown> = {}) => ({
+    id: `${playerId}-${String(fields.type ?? 'lesion')}`,
+    playerId,
+    type: 'lesion',
+    startDate: '2099-11-15',
+    isActive: true,
+    createdAt: 'x',
+    updatedAt: 'x',
+    ...fields,
+  })
+
+  test('una sola petición más, las ausencias de la plantilla', async () => {
+    const asked = fakeServer({ match: notPlayed })
+    await openReport()
+    await title()
+    expect(asked.filter((a) => a.startsWith('/absences'))).toEqual([`/absences?teamId=${TEAM}&seasonId=id-2026`])
+  })
+
+  test('una lesión que cubre el día: el aviso junto al nombre, la casilla marcada y «Baja médica» elegido; nada se apunta todavía', async () => {
+    fakeServer({ match: notPlayed, absences: [absence('p1')] })
+    await openReport()
+    await title()
+
+    expect(within(rowOf('Luis Pérez')).getByText('Lesión desde 15 nov')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Marcar a Luis Pérez' })).toBeChecked()
+    expect(pressed('Luis Pérez', 'Baja médica')).toHaveAttribute('aria-pressed', 'true')
+    expect(writes).toEqual([])
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Apuntar (1)' }))
+    await waitFor(() => expect(stateIn('Luis Pérez')).toBe('Baja médica'))
+    expect(writes.map((write) => [write.method, write.body?.playerId, write.body?.status])).toEqual([['POST', 'p1', 'baja_medica']])
+  })
+
+  test('una sanción: «Sancionado»; con lesión y sanción a la vez, gana la sanción', async () => {
+    fakeServer({ match: notPlayed, absences: [absence('p1'), absence('p1', { type: 'sancion', startDate: '2099-11-20' }), absence('p2', { type: 'sancion' })] })
+    await openReport()
+    await title()
+
+    expect(pressed('Luis Pérez', 'Sancionado')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(rowOf('Luis Pérez')).getByText('Lesión desde 15 nov · Sanción desde 20 nov')).toBeInTheDocument()
+    expect(pressed('Ana Ruiz', 'Sancionado')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('«Otro motivo», solo el aviso', async () => {
+    fakeServer({ match: notPlayed, absences: [absence('p1', { type: 'otro' })] })
+    await openReport()
+    await title()
+
+    expect(within(rowOf('Luis Pérez')).getByText('Otro motivo desde 15 nov')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Marcar a Luis Pérez' })).not.toBeChecked()
+  })
+
+  test('la que no cubre el día no avisa', async () => {
+    fakeServer({ match: notPlayed, absences: [absence('p1', { actualReturnDate: '2099-11-22' }), absence('p2', { startDate: '2099-11-23' })] })
+    await openReport()
+    await title()
+
+    expect(screen.queryByText(/desde/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apuntar (0)' })).toBeDisabled()
+  })
+
+  test('ya apuntado, solo el aviso: lo apuntado manda', async () => {
+    fakeServer({ match: notPlayed, absences: [absence('p1')], appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+    await openReport()
+    await title()
+
+    expect(within(rowOf('Luis Pérez')).getByText('Lesión desde 15 nov')).toBeInTheDocument()
+    expect(stateIn('Luis Pérez')).toBe('Convocado')
+    expect(screen.getByRole('button', { name: 'Apuntar (0)' })).toBeDisabled()
+  })
+
+  test('desmarcar se respeta al guardar a otro, sin recargar', async () => {
+    fakeServer({ match: notPlayed, absences: [absence('p1'), absence('p2', { type: 'sancion' })] })
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar a Luis Pérez' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Apuntar (1)' }))
+    await waitFor(() => expect(stateIn('Ana Ruiz')).toBe('Sancionado'))
+
+    expect(screen.getByRole('checkbox', { name: 'Marcar a Luis Pérez' })).not.toBeChecked()
+    expect(pressed('Luis Pérez', 'Baja médica')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('si la petición falla, el acta se ve sin avisos', async () => {
+    fakeServer({ match: notPlayed, absences: Response.json({ code: 'DATABASE_UNAVAILABLE', status: 503, title: 'x', type: 'x' }, { status: 503 }) })
+    await openReport()
+    await title()
+
+    expect(stateIn('Luis Pérez')).toBe('No convocado')
+    expect(screen.queryByText(/desde/)).not.toBeInTheDocument()
   })
 })
 

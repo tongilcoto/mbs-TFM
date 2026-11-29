@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { notice } from '../../notice'
@@ -39,7 +39,9 @@ function player(fields: Record<string, unknown> = {}) {
 const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', modality: 'futbol_11', isOwn: true, clubName: 'Celtic', displayName: 'Celtic Cadete A', createdAt: 'x', updatedAt: 'x' }
 const problem = (status: number, code: string) => Response.json({ type: 'about:blank', title: 'x', status, code }, { status })
 
-function fakeServer(fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response } = {}) {
+function fakeServer(
+  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean } = {},
+) {
   const server = { asked: [] as string[], player: player(fields.player) as Record<string, unknown> }
   vi.stubGlobal('fetch', async (request: Request) => {
     const url = new URL(request.url)
@@ -56,6 +58,12 @@ function fakeServer(fields: { player?: Record<string, unknown>; seasons?: unknow
     if (path.startsWith('/players/')) return problem(404, 'PLAYER_NOT_FOUND')
     if (path === '/players') return Response.json([server.player])
     if (path === `/teams/${TEAM}`) return Response.json(team)
+    if (path === '/matches') {
+      if (fields.matchesFail) return problem(500, 'INTERNAL')
+      const data = fields.matches ?? []
+      return Response.json({ data, page: 1, perPage: 100, total: data.length })
+    }
+    if (path.startsWith('/absences')) return fields.absences ? fields.absences(request) : Response.json([])
     throw new Error(`Petición no esperada: ${request.method} ${path}`)
   })
   return server
@@ -255,5 +263,438 @@ describe('corregir y dar de baja desde la ficha', () => {
     await title()
 
     expect(screen.getByRole('button', { name: 'Corregir' })).toBeInTheDocument()
+  })
+})
+
+describe('las ausencias (plan R8, DW-30)', () => {
+  // Hoy, 10 de diciembre en Madrid.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  // Lo que se ve en una celda en el ordenador: sin la etiqueta que solo sale en el móvil («Desde »).
+  function shownText(cell: HTMLElement) {
+    const copy = cell.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.label').forEach((label) => label.remove())
+    return copy.textContent?.trim()
+  }
+
+  function absence(fields: Record<string, unknown>) {
+    return { id: String(fields.id ?? 'a'), playerId: PLAYER, type: 'lesion', startDate: '2026-12-01', isActive: true, createdAt: 'x', updatedAt: 'x', ...fields }
+  }
+
+  test('sin ausencias, «DISPONIBLE» y la frase; pide las del jugador', async () => {
+    const server = fakeServer()
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    expect(await within(section).findByText('No tiene ausencias apuntadas en esta temporada.')).toBeInTheDocument()
+    expect(within(section).getByText('DISPONIBLE')).toBeInTheDocument()
+    expect(server.asked).toContain('GET /absences')
+  })
+
+  test('con una en curso, «NO DISPONIBLE», y las abiertas arriba', async () => {
+    fakeServer({
+      absences: () =>
+        Response.json([
+          absence({ id: 'vieja', type: 'enfermedad', startDate: '2026-10-01', actualReturnDate: '2026-10-08' }),
+          absence({ id: 'lesion', expectedReturnDate: '2027-01-06', comment: 'Esguince de tobillo' }),
+          absence({ id: 'sancion', type: 'sancion', startDate: '2026-12-13' }),
+        ]),
+    })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    await within(section).findByText('NO DISPONIBLE')
+    const rows = within(section).getAllByRole('row').slice(1)
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent?.trim())).toEqual(['Sanción', 'Lesión', 'Enfermedad'])
+    // Motivo, Estado, Desde, Vuelta prevista y Vuelta: el estado en su columna, y la vuelta solo con su fecha.
+    const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 4).map(shownText)
+    expect(cells(rows[0]!)).toEqual(['EMPIEZA EL 13 DIC', '13 dic 2026', '—', '—'])
+    expect(cells(rows[1]!)).toEqual(['EN CURSO', '1 dic 2026', '6 ene 2027', '—'])
+    expect(cells(rows[2]!)).toEqual(['Cerrada', '1 oct 2026', '—', '8 oct 2026'])
+    expect(within(rows[1]!).getByText('Esguince de tobillo')).toHaveAttribute('title', 'Esguince de tobillo')
+  })
+
+  test('solo una que aún no ha empezado: sigue «DISPONIBLE»', async () => {
+    fakeServer({ absences: () => Response.json([absence({ type: 'sancion', startDate: '2026-12-13' })]) })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    expect(await within(section).findByText('EMPIEZA EL 13 DIC')).toBeInTheDocument()
+    expect(within(section).getByText('DISPONIBLE')).toBeInTheDocument()
+  })
+
+  test('con la vuelta apuntada para un día que aún no ha llegado, «EN CURSO» y la vuelta en su columna (D-142)', async () => {
+    fakeServer({ absences: () => Response.json([absence({ actualReturnDate: '2026-12-15' })]) })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    const row = (await within(section).findAllByRole('row'))[1]!
+    const cells = within(row).getAllByRole('cell').map(shownText)
+    expect(cells.slice(0, 4)).toEqual(['EN CURSO', '1 dic 2026', '—', '15 dic 2026'])
+  })
+
+  test('si la petición falla, la sección lo dice y la ficha se ve igual', async () => {
+    fakeServer({ absences: () => problem(500, 'INTERNAL_ERROR') })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    expect(await within(section).findByText(/No se han podido pedir las ausencias/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Juan Carlos/i)
+  })
+})
+
+describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const lesion = { id: 'lesion', playerId: PLAYER, type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', comment: 'Tobillo', isActive: true, createdAt: 'x', updatedAt: 'x' }
+
+  // Un servidor de ausencias que apunta lo que le llega y contesta lo que se le diga.
+  function absencesServer(answer?: (request: Request) => Response | undefined) {
+    const sent: { method: string; path: string; body: unknown }[] = []
+    const stored: unknown[] = []
+    fakeServer({
+      absences: async (request) => {
+        if (request.method === 'GET') return Response.json(stored)
+        const body: unknown = await request.json()
+        sent.push({ method: request.method, path: new URL(request.url).pathname.replace('/api/v1', ''), body })
+        const answered = answer?.(request)
+        if (answered) return answered
+        stored.push({ ...lesion, ...(body as object), id: 'nueva' })
+        return Response.json({ ...lesion, ...(body as object) }, { status: request.method === 'POST' ? 201 : 200 })
+      },
+    })
+    return { sent, stored }
+  }
+
+  async function typeDay(label: string, day: string) {
+    const input = screen.getByLabelText(new RegExp(`^${label}`))
+    await fireEvent.update(input, day)
+    await fireEvent.blur(input)
+  }
+
+  async function openForm() {
+    await openSheet()
+    await fireEvent.click(await screen.findByRole('button', { name: '+ Apuntar ausencia' }))
+    return screen.findByRole('dialog', { name: /^Apuntar/ })
+  }
+
+  test('una baja por lesión: «Baja», el motivo y «Desde»; se manda entera y sale «Guardado»', async () => {
+    const server = absencesServer()
+    const dialog = await openForm()
+
+    await fireEvent.click(within(dialog).getByLabelText('Baja'))
+    await fireEvent.click(await within(dialog).findByLabelText('Lesión'))
+    await typeDay('Desde', '05/12/2026')
+    await fireEvent.update(within(dialog).getByLabelText('Comentario'), '  Esguince  ')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(notice.value).toBe('Guardado'))
+    expect(server.sent).toEqual([
+      {
+        method: 'POST',
+        path: '/absences',
+        body: { playerId: PLAYER, type: 'lesion', startDate: '2026-12-05', expectedReturnDate: null, actualReturnDate: null, comment: 'Esguince' },
+      },
+    ])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByText('Lesión')).toBeInTheDocument()
+  })
+
+  test('con «Sanción» no hay motivo', async () => {
+    absencesServer()
+    const dialog = await openForm()
+
+    await fireEvent.click(within(dialog).getByLabelText('Sanción'))
+    expect(within(dialog).queryByText('Motivo')).not.toBeInTheDocument()
+  })
+
+  test('sin rellenar, lo que falta se dice junto a su campo y no se manda nada', async () => {
+    const server = absencesServer()
+    const dialog = await openForm()
+
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByText('Elige baja o sanción')).toBeInTheDocument()
+    expect(within(dialog).getByText('Este campo es obligatorio')).toBeInTheDocument()
+    expect(server.sent).toEqual([])
+  })
+
+  test('una vuelta prevista antes de «Desde» se dice junto a ella, antes de enviar', async () => {
+    const server = absencesServer()
+    const dialog = await openForm()
+
+    await fireEvent.click(within(dialog).getByLabelText('Sanción'))
+    await typeDay('Desde', '10/12/2026')
+    // El calendario no deja elegir un día anterior: se apunta antes la vuelta y después se adelanta «Desde».
+    await typeDay('Desde', '10/12/2026')
+    await typeDay('Vuelta prevista', '12/12/2026')
+    await typeDay('Desde', '15/12/2026')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByText('No puede ser antes de «Desde»')).toBeInTheDocument()
+    expect(server.sent).toEqual([])
+  })
+
+  test('la segunda lesión abierta: el servidor la rechaza y el formulario lo dice arriba, con su tipo (D-39)', async () => {
+    absencesServer(() => problem(409, 'ABSENCE_ALREADY_OPEN'))
+    const dialog = await openForm()
+
+    await fireEvent.click(within(dialog).getByLabelText('Baja'))
+    await fireEvent.click(await within(dialog).findByLabelText('Lesión'))
+    await typeDay('Desde', '05/12/2026')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(dialog).findByText('Ya tiene una lesión abierta: dale de alta antes.')).toBeInTheDocument()
+  })
+
+  test('«Corregir» abre con lo que tiene, y vaciar el comentario lo manda vacío (D-139)', async () => {
+    const sent: unknown[] = []
+    fakeServer({
+      absences: async (request) => {
+        if (request.method === 'GET') return Response.json([lesion])
+        sent.push(await request.json())
+        return Response.json(lesion)
+      },
+    })
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Corregir, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Corregir baja' })
+    expect(within(dialog).getByLabelText('Baja')).toBeChecked()
+    expect(within(dialog).getByLabelText('Lesión')).toBeChecked()
+    expect(within(dialog).getByLabelText(/^Desde/)).toHaveValue('01/12/2026')
+    expect(within(dialog).getByLabelText('Comentario')).toHaveValue('Tobillo')
+
+    await fireEvent.update(within(dialog).getByLabelText('Comentario'), '')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(sent).toEqual([{ type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: null, comment: null }]))
+  })
+
+  test('en una temporada pasada sin archivar, sí se apunta y se corrige (D-140)', async () => {
+    fakeServer({
+      player: { seasonId: 'id-2025' },
+      seasons: [season('2026/27'), season('2025/26')],
+      absences: () => Response.json([{ ...lesion, startDate: '2026-03-01', expectedReturnDate: null }]),
+    })
+    await openSheet(`/temporadas/2025-26/jugadores/${PLAYER}`)
+
+    expect(await screen.findByRole('button', { name: '+ Apuntar ausencia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Corregir, Lesión/ })).toBeInTheDocument()
+  })
+
+  test('en una temporada archivada, ni apuntar ni corregir', async () => {
+    fakeServer({
+      seasons: [season('2026/27', { archivedAt: '2027-08-01T00:00:00Z' })],
+      absences: () => Response.json([lesion]),
+    })
+    await openSheet()
+
+    await screen.findByText('Lesión')
+    expect(screen.queryByRole('button', { name: '+ Apuntar ausencia' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Corregir, / })).not.toBeInTheDocument()
+  })
+})
+
+describe('los partidos de sanción (plan R8, DW-28)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  function game(matchDate: string, roundNumber: number) {
+    return {
+      id: `m${roundNumber}`,
+      competitionId: 'liga',
+      roundId: `r${roundNumber}`,
+      roundNumber,
+      matchDate,
+      kickoffTime: '12:00',
+      isKickoffConfirmed: true,
+      status: 'programado',
+      home: { teamId: TEAM, nameWithLetter: 'Celtic A', displayName: 'Celtic A', shortDisplayName: 'Celtic A', isOwn: true },
+      away: { teamId: 'rival', nameWithLetter: 'Rival', displayName: 'Rival', shortDisplayName: 'Rival', isOwn: false },
+    }
+  }
+  const calendar = [game('2026-12-13', 14), game('2026-12-20', 15), game('2027-01-10', 16)]
+
+  async function typeDay(label: string, day: string) {
+    const input = screen.getByLabelText(new RegExp(`^${label}`))
+    await fireEvent.update(input, day)
+    await fireEvent.blur(input)
+  }
+
+  async function sanctionForm(server: ReturnType<typeof fakeServer>) {
+    await openSheet()
+    await fireEvent.click(await screen.findByRole('button', { name: '+ Apuntar ausencia' }))
+    const dialog = await screen.findByRole('dialog', { name: /^Apuntar/ })
+    await fireEvent.click(within(dialog).getByLabelText('Sanción'))
+    await waitFor(() => expect(server.asked).toContain('GET /matches'))
+    return screen.findByRole('dialog', { name: 'Apuntar sanción' })
+  }
+
+  async function typeGames(dialog: HTMLElement, games: string) {
+    const input = within(dialog).getByLabelText('Partidos de sanción')
+    await fireEvent.update(input, games)
+    await fireEvent.blur(input)
+  }
+
+  test('dos partidos desde el 10 de diciembre: la vuelta prevista, el 21, y debajo cuáles ha contado', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '2')
+
+    expect(await within(dialog).findByText('Cuenta los partidos del 13 dic (J14) y 20 dic (J15).')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('21/12/2026')
+  })
+
+  test('cambiar «Desde» la vuelve a calcular', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '1')
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('14/12/2026'))
+    await typeDay('Desde', '15/12/2026')
+
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('21/12/2026'))
+  })
+
+  test('si el calendario no tiene tantos, la vuelta prevista se queda vacía y lo dice', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '5')
+
+    expect(await within(dialog).findByText(/El calendario solo tiene 3 partidos desde ese día/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('')
+  })
+
+  test('escrita a mano después, se queda la escrita', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '2')
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('21/12/2026'))
+    await typeDay('Vuelta prevista', '28/12/2026')
+
+    expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('28/12/2026')
+  })
+
+  test('si no se puede pedir el calendario, lo dice y la vuelta se escribe a mano', async () => {
+    const server = fakeServer({ matchesFail: true })
+    const dialog = await sanctionForm(server)
+
+    expect(await within(dialog).findByText('No se ha podido pedir el calendario: escribe la vuelta prevista a mano.')).toBeInTheDocument()
+  })
+})
+
+describe('dar de alta y borrar (plan R8, decisiones 4c a 4e)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const lesion = { id: 'lesion', playerId: PLAYER, type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', comment: 'Tobillo', isActive: true, createdAt: 'x', updatedAt: 'x' }
+  const closed = { ...lesion, id: 'vieja', type: 'enfermedad', startDate: '2026-10-01', expectedReturnDate: null, actualReturnDate: '2026-10-08', comment: null }
+
+  function server() {
+    const sent: { method: string; path: string; body?: unknown }[] = []
+    fakeServer({
+      absences: async (request) => {
+        if (request.method === 'GET') return Response.json([lesion, closed])
+        const path = new URL(request.url).pathname.replace('/api/v1', '')
+        if (request.method === 'DELETE') {
+          sent.push({ method: 'DELETE', path })
+          return new Response(null, { status: 204 })
+        }
+        sent.push({ method: request.method, path, body: await request.json() })
+        return Response.json(lesion)
+      },
+    })
+    return sent
+  }
+
+  test('«Dar de alta» solo en las abiertas; «Corregir» y «Borrar», en todas', async () => {
+    server()
+    await openSheet()
+
+    await screen.findByRole('button', { name: 'Dar de alta, Lesión desde 1 dic 2026' })
+    expect(screen.queryByRole('button', { name: /^Dar de alta, Enfermedad/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Borrar, Enfermedad desde 1 oct 2026' })).toBeInTheDocument()
+  })
+
+  test('dar de alta con hoy, si no se cambia: la ausencia entera con la vuelta, y «Dado de alta»', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Dar de alta, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Dar de alta' })
+    expect(within(dialog).getByLabelText(/^Vuelve el/)).toHaveValue('10/12/2026')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Dar de alta' }))
+
+    await waitFor(() => expect(notice.value).toBe('Dado de alta'))
+    expect(sent).toEqual([
+      {
+        method: 'PUT',
+        path: '/absences/lesion',
+        body: { type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: '2026-12-10', comment: 'Tobillo' },
+      },
+    ])
+  })
+
+  test('con un día que aún no ha llegado (D-142)', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Dar de alta, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Dar de alta' })
+    const input = within(dialog).getByLabelText(/^Vuelve el/)
+    await fireEvent.update(input, '15/12/2026')
+    await fireEvent.blur(input)
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Dar de alta' }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.body).toMatchObject({ actualReturnDate: '2026-12-15' })
+  })
+
+  test('«Borrar» pide confirmación y dice que es para lo apuntado por error; «Cancelar» no borra', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Borrar, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Borrar la ausencia' })
+    expect(dialog).toHaveTextContent('Es para lo apuntado por error')
+    expect(dialog).toHaveTextContent('dale de alta')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sent).toEqual([])
+  })
+
+  test('confirmado, la borra y sale «Borrada»', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Borrar, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Borrar la ausencia' })
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Borrar' }))
+
+    await waitFor(() => expect(notice.value).toBe('Borrada'))
+    expect(sent).toEqual([{ method: 'DELETE', path: '/absences/lesion' }])
   })
 })
