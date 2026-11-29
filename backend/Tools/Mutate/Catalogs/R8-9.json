@@ -1,0 +1,222 @@
+{
+  "title": "R8.9 · el cierre de la fase B: las reglas, la tabla y las cinco operaciones de las ausencias",
+  "filter": "AbsenceTests|AbsenceSchemaTests|AbsenceEndpointTests",
+  "mutations": [
+    {
+      "id": "D1-prevista-antes",
+      "description": "una vuelta prevista anterior al inicio vale",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "if let expectedReturn, expectedReturn < start {",
+      "replace": "if let expectedReturn, expectedReturn < start, false {",
+      "filter": "AbsenceTests|AbsenceEndpointTests"
+    },
+    {
+      "id": "D2-real-antes",
+      "description": "una vuelta real anterior al inicio vale",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "if let actualReturn, actualReturn < start {",
+      "replace": "if let actualReturn, actualReturn < start, false {",
+      "filter": "AbsenceTests|AbsenceEndpointTests"
+    },
+    {
+      "id": "D3-dia-de-la-vuelta",
+      "description": "el día de la vuelta sigue en curso",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "if let actualReturn, actualReturn <= today {",
+      "replace": "if let actualReturn, actualReturn < today {",
+      "filter": "AbsenceTests|AbsenceEndpointTests"
+    },
+    {
+      "id": "D4-dia-del-inicio",
+      "description": "el día del inicio aún no está en curso",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "return start <= today ? .active : .notStarted",
+      "replace": "return start < today ? .active : .notStarted",
+      "filter": "AbsenceTests|AbsenceEndpointTests"
+    },
+    {
+      "id": "D5-1-de-julio",
+      "description": "el 1 de julio queda fuera de la temporada",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "guard season.startDate <= start, start <= season.endDate else {",
+      "replace": "guard season.startDate < start, start <= season.endDate else {",
+      "filter": "AbsenceTests|AbsenceEndpointTests"
+    },
+    {
+      "id": "D6-30-de-junio",
+      "description": "el 30 de junio queda fuera de la temporada",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "guard season.startDate <= start, start <= season.endDate else {",
+      "replace": "guard season.startDate <= start, start < season.endDate else {",
+      "filter": "AbsenceTests|AbsenceEndpointTests"
+    },
+    {
+      "id": "D7-abierta",
+      "description": "con la vuelta apuntada sigue contando como abierta",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "public var isOpen: Bool { dates.actualReturn == nil }",
+      "replace": "public var isOpen: Bool { true }",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A1-cualquier-tipo",
+      "description": "la segunda abierta choca aunque sea de otro tipo",
+      "file": "Sources/Application/Absences.swift",
+      "find": "$0.id != absence.id && $0.isOpen && $0.type == absence.type",
+      "replace": "$0.id != absence.id && $0.isOpen",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A2-consigo-misma",
+      "description": "una ausencia choca consigo misma al corregirla",
+      "file": "Sources/Application/Absences.swift",
+      "find": "$0.id != absence.id && $0.isOpen && $0.type == absence.type",
+      "replace": "$0.isOpen && $0.type == absence.type",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A3-solo-la-nueva",
+      "description": "solo mira si la nueva está abierta, no las otras",
+      "file": "Sources/Application/Absences.swift",
+      "find": "$0.id != absence.id && $0.isOpen && $0.type == absence.type",
+      "replace": "$0.id != absence.id && $0.type == absence.type",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A4-alta-archivada",
+      "description": "se apunta en una temporada archivada",
+      "file": "Sources/Application/Absences.swift",
+      "find": "let season = try await r.season(of: player)\n        try RosterRules.requireNotArchived(season)",
+      "replace": "let season = try await r.season(of: player)",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A5-corregir-archivada",
+      "description": "se corrige en una temporada archivada",
+      "file": "Sources/Application/Absences.swift",
+      "find": "let (absence, season) = try await r.absenceAndSeason(id)\n        try RosterRules.requireNotArchived(season)",
+      "replace": "let (absence, season) = try await r.absenceAndSeason(id)",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A6-borrar-archivada",
+      "description": "se borra en una temporada archivada",
+      "file": "Sources/Application/Absences.swift",
+      "find": "let (_, season) = try await r.absenceAndSeason(id)\n        try RosterRules.requireNotArchived(season)",
+      "replace": "let (_, season) = try await r.absenceAndSeason(id)",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A7-alta-fuera",
+      "description": "el alta no mira que el inicio caiga en la temporada",
+      "file": "Sources/Application/Absences.swift",
+      "find": "        try dates.requireStart(in: season)\n        let now = clock.now()",
+      "replace": "        let now = clock.now()",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A8-corregir-fuera",
+      "description": "la corrección no mira que el inicio caiga en la temporada",
+      "file": "Sources/Application/Absences.swift",
+      "find": "        try dates.requireStart(in: season)\n        let updated",
+      "replace": "        let updated",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A9-orden",
+      "description": "la lista, de la más antigua a la más reciente",
+      "file": "Sources/Application/Absences.swift",
+      "find": "($0.dates.start, $0.id.raw.uuidString) > ($1.dates.start, $1.id.raw.uuidString)",
+      "replace": "($0.dates.start, $0.id.raw.uuidString) < ($1.dates.start, $1.id.raw.uuidString)",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A10-active",
+      "description": "el filtro active al revés",
+      "file": "Sources/Application/Absences.swift",
+      "find": "$0.dates.state(on: instant).isActive == active",
+      "replace": "$0.dates.state(on: instant).isActive != active",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A11-type",
+      "description": "el filtro type no filtra",
+      "file": "Sources/Application/Absences.swift",
+      "find": ".filter { type == nil || $0.type == type }",
+      "replace": ".filter { _ in true }",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A12-plantilla",
+      "description": "la plantilla no trae las de sus jugadores",
+      "file": "Sources/Application/Absences.swift",
+      "find": "rows = try await absences.list(playerIDs: roster.map(\\.id))",
+      "replace": "rows = []",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A13-jugador-del-ambito",
+      "description": "el jugador del ámbito que no existe no es 404",
+      "file": "Sources/Application/Absences.swift",
+      "find": "guard try await players.find(id) != nil else { throw ApplicationError.playerNotFound",
+      "replace": "guard true else { throw ApplicationError.playerNotFound",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "A14-alta-comentario",
+      "description": "el alta no guarda el comentario",
+      "file": "Sources/Application/Absences.swift",
+      "find": "id: AbsenceID(raw: ids.next()), playerID: player.id, type: command.type, dates: dates,\n            comment: try EntryComment.make(command.comment)",
+      "replace": "id: AbsenceID(raw: ids.next()), playerID: player.id, type: command.type, dates: dates,\n            comment: nil",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "P1-bajas",
+      "description": "la temporada de un jugador dado de baja no se encuentra",
+      "file": "Sources/Persistence/AbsenceRecord.swift",
+      "find": "PlayerRecord.query(on: database).withDeleted()",
+      "replace": "PlayerRecord.query(on: database)",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "P2-borradas-cuentan",
+      "description": "las borradas cuentan para una sin vuelta de cada tipo",
+      "file": "Sources/Persistence/AbsenceRecord.swift",
+      "find": "where: \"actual_return_date IS NULL AND deleted_at IS NULL\")",
+      "replace": "where: \"actual_return_date IS NULL\")",
+      "filter": "AbsenceSchemaTests"
+    },
+    {
+      "id": "P3-check-prevista",
+      "description": "la base deja una vuelta prevista anterior al inicio",
+      "file": "Sources/Persistence/AbsenceRecord.swift",
+      "find": "(\"chk_absences_expected_return\", \"expected_return_date >= start_date\")",
+      "replace": "(\"chk_absences_expected_return\", \"expected_return_date >= start_date - 1\")",
+      "filter": "AbsenceSchemaTests"
+    },
+    {
+      "id": "P4-check-comentario",
+      "description": "la base deja un comentario vacío",
+      "file": "Sources/Persistence/AbsenceRecord.swift",
+      "find": "\"char_length(comment) BETWEEN 1 AND",
+      "replace": "\"char_length(comment) BETWEEN 0 AND",
+      "filter": "AbsenceSchemaTests"
+    },
+    {
+      "id": "H1-isActive",
+      "description": "la respuesta dice siempre que está en curso",
+      "file": "Sources/HTTPAdapter/AbsenceHandler.swift",
+      "find": "isActive: dates.state(on: instant).isActive",
+      "replace": "isActive: true",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "H2-fecha-real",
+      "description": "la fecha real no se devuelve",
+      "file": "Sources/HTTPAdapter/AbsenceHandler.swift",
+      "find": "actualReturnDate: dates.actualReturn?.formatted(.isoDay),",
+      "replace": "actualReturnDate: nil,",
+      "filter": "AbsenceEndpointTests"
+    }
+  ]
+}
