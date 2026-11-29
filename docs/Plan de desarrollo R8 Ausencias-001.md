@@ -343,9 +343,16 @@ siguen sin definir hasta la fase D.
 |---|---|---|
 | **1 · La ausencia abierta de un jugador dado de baja**, que sin ficha no tiene por dónde cerrarse | Que la baja le dé de alta con hoy y lo diga; lo mismo con una casilla; o dejarlas abiertas | **Que la baja le dé de alta con hoy** ([`DW-33`](./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md)): la confirmación dice cuáles, y al confirmar se dan de alta antes de la baja. La que aún no ha empezado, con su día de inicio; la que ya tiene vuelta futura, con la suya. Sin tocar el servidor |
 
-### D · Los escenarios en verde y el cierre
+### D · Los escenarios en verde y el cierre (`feature/r8-ausencias-tests`)
 
-*(Se apuntan al cerrar la fase C.)*
+*(Apuntados el 2026-11-29, al cerrar la fase C, que se fusionó en el PR #60.)*
+
+| Paso | Qué |
+|---|---|
+| `R8.16` | **Los escenarios y la web, al día entre sí.** El formulario de la ausencia empieza en «Baja», con «Motivo» a la vista, como dicen el escenario y la maqueta (se construyó sin nada elegido); en la web y en sus pruebas de piezas. Los escenarios que leían el estado en «Vuelta» pasan a «Estado» (`R8.12b`, enmienda a `DW-30`), enseñados antes de grabar. Otro desajuste que salga al definir los pasos, se plantea aquí |
+| `R8.17` | **`ausencias.feature` en verde** (41 con los ejemplos), con axe en los dos modos. Antes, el apoyo de los escenarios: apuntar ausencias por la API (`createAbsence`) con las fechas contadas desde hoy en Madrid, y un calendario con un descanso para los partidos de sanción, con la federación falsa |
+| `R8.18` | **Lo añadido a `plantilla.feature` (8) y a `acta-convocatoria.feature` (9) en verde**, un commit por fichero |
+| `R8.19` | **El cierre**: la pasada entera (507), en segundo plano; el mapa de pantallas, la Plantilla, la ficha y el acta de 🚧 R8 a ✅ R8; `AGENTS.md`; el estado de este plan y lo aprendido; y la descripción del PR. Después, la mini-fase de antes de la R9 |
 
 ---
 
