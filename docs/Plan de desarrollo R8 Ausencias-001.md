@@ -321,9 +321,19 @@ README del backend en su paso.)*
 
 
 
-### C · La web
+### C · La web (`feature/r8-ausencias-backoffice-1`)
 
-*(Se apuntan al cerrar la fase B.)*
+*(Apuntados el 2026-11-29, al abrir la fase C.)* Cada paso se ve en el navegador antes del siguiente; sus escenarios
+siguen sin definir hasta la fase D.
+
+| Paso | Qué |
+|---|---|
+| `R8.10` | **El arranque y la sección de la ficha, de solo lectura**: los tipos de datos sacados otra vez del catálogo (cambió en `R8.4`: `PUT` y el comentario); los mensajes de `ABSENCE_ALREADY_OPEN` y `ABSENCE_NOT_FOUND`, en su commit aparte. **Las dos reglas de fechas** de §3 (en curso, por empezar o cerrada; cubre el día de un partido) en una pieza aparte con sus pruebas, para las tres pantallas. **La sección «Ausencias»** sin botones: «DISPONIBLE» o «NO DISPONIBLE», la tabla con las abiertas arriba, «EN CURSO» o «EMPIEZA EL …», el comentario cortado, las fichas en el móvil y la frase sin ausencias |
+| `R8.11` | **Apuntar y corregir**: «+ Apuntar ausencia» y «Corregir» abren el mismo formulario, con «Baja \| Sanción», el motivo, «Desde» (solo fechas de la temporada de la ficha), «Vuelta prevista», «Vuelta» y «Comentario»; se guarda la ausencia entera (`D-139`). La fecha incoherente, junto a su campo antes de enviar; la segunda abierta del mismo tipo, arriba con su mensaje (`D-39`) |
+| `R8.12` | **Los partidos de sanción** (`DW-28`): la cuenta de los partidos del equipo desde el inicio, sin descansos ni partidos sin fecha; la vuelta prevista, el día siguiente al último; debajo, cuáles ha contado, o que el calendario no tiene tantos; recalculada al cambiar el número, el inicio o el tipo, y la escrita a mano manda |
+| `R8.13` | **Dar de alta y borrar**: «Vuelve el», hoy si no se cambia y también un día futuro (`D-142`); «Borrar», con confirmación y la explicación de que es para lo apuntado por error (`D-40`). **Se decide aquí**, con la web más hecha, cómo se cierra la ausencia abierta de un jugador dado de baja de la plantilla, cuya ficha no se abre (R6; el servidor ya lo deja, `D-140`, punto 3) |
+| `R8.14` | **La columna «Disponibilidad» de la Plantilla** (`DW-31`, `DW-32`): vacía, «NO DISPONIBLE» en rojo con una línea por ausencia en curso, o «A PARTIR DEL …» en ámbar; una sola petición por plantilla, y si falla, la columna lo dice; los refuerzos, sin ella |
+| `R8.15` | **El aviso en la convocatoria del acta** (`DW-29`): junto al nombre, la ausencia que cubre el día del partido, con la casilla marcada y «Apuntar como» elegido; «Otro motivo» y lo ya apuntado, solo el aviso; nada se apunta hasta «Apuntar (n)»; si la petición falla, el acta sin avisos |
 
 ### D · Los escenarios en verde y el cierre
 
