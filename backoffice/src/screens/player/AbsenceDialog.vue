@@ -2,13 +2,16 @@
      «Corregir», con lo que tiene. Arriba, «Baja | Sanción»; con «Baja», el motivo (Lesión, Enfermedad, Otro motivo).
      Después «Desde» (obligatoria, solo días de la temporada de la ficha, D-140 punto 4), «Vuelta prevista», «Vuelta» y
      «Comentario». Se guarda la ausencia entera (D-139). La fecha incoherente se dice junto a su campo antes de enviar;
-     la segunda abierta del mismo tipo la rechaza el servidor, y el formulario lo dice arriba con su tipo (D-39). -->
+     la segunda abierta del mismo tipo la rechaza el servidor, y el formulario lo dice arriba con su tipo (D-39).
+     Con «Sanción», «Partidos de sanción» rellena la vuelta prevista con el calendario del equipo (DW-28, sanction.ts):
+     se vuelve a calcular al cambiar el número o «Desde»; escrita a mano después, se queda la escrita. -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
 import Dialog from 'primevue/dialog'
+import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import { placeSaveError, type ShownError } from '../../api/errors'
 import { asResult } from '../../api/result'
@@ -30,11 +33,15 @@ import {
   type LeaveReason,
 } from './absenceForm'
 import { type Absence, absenceNames } from './absences'
+import { countSanction, sanctionNote } from './sanction'
+import { fetchAllMatches } from '../team/matches'
 
 type Season = components['schemas']['SeasonResponse']
 
 const props = defineProps<{
   playerId: string
+  // Su equipo: el calendario de los partidos de sanción.
+  teamId: string
   // La temporada de la ficha: «Desde» solo deja sus días.
   season: Season
   // La ausencia que se corrige; sin ella, una nueva.
@@ -47,7 +54,11 @@ const problems = ref<AbsenceProblems>({})
 const saving = ref(false)
 const failure = ref<ShownError>()
 
-const title = computed(() => (props.absence ? 'Corregir la ausencia' : 'Apuntar una ausencia'))
+// «Apuntar baja» o «Apuntar sanción» en cuanto se elige (DW-30).
+const title = computed(() => {
+  const verb = props.absence ? 'Corregir' : 'Apuntar'
+  return draft.value.group === 'baja' ? `${verb} baja` : draft.value.group === 'sancion' ? `${verb} sanción` : `${verb} ausencia`
+})
 const groups = [
   { value: 'baja', label: 'Baja' },
   { value: 'sancion', label: 'Sanción' },
@@ -65,6 +76,57 @@ for (const field of ['group', 'reason', 'startDate', 'expectedReturnDate', 'actu
   )
 }
 
+// ── Los partidos de sanción (DW-28) ──
+type Match = components['schemas']['MatchResponse']
+type Calendar = { kind: 'idle' | 'loading' | 'error' } | { kind: 'ready'; matches: Match[] }
+
+// No se guarda: al corregir una sanción, vacío.
+const games = ref<number | null>(null)
+const calendar = ref<Calendar>({ kind: 'idle' })
+const leaving = new AbortController()
+onBeforeUnmount(() => leaving.abort())
+
+// El calendario del equipo en la temporada, la primera vez que se elige «Sanción».
+watch(
+  () => draft.value.group,
+  async (group) => {
+    if (group !== 'sancion' || calendar.value.kind !== 'idle') return
+    calendar.value = { kind: 'loading' }
+    try {
+      const found = await fetchAllMatches({ teamId: props.teamId, seasonId: props.season.id }, leaving.signal)
+      calendar.value = found.ok ? { kind: 'ready', matches: found.data } : { kind: 'error' }
+    } catch (error) {
+      if (leaving.signal.aborted) return
+      throw error
+    }
+  },
+  { immediate: true },
+)
+
+const sanctionCount = computed(() => {
+  const start = draft.value.startDate
+  const wanted = games.value
+  if (calendar.value.kind !== 'ready' || !start || !wanted || wanted < 1) return undefined
+  return countSanction(calendar.value.matches, props.teamId, start, wanted)
+})
+
+// Al cambiar el número o «Desde» (o al llegar el calendario), la vuelta prevista se vuelve a calcular; si el
+// calendario no tiene tantos partidos, se queda vacía. Pasar a «Baja» no la toca.
+watch([games, () => draft.value.startDate, () => calendar.value.kind], () => {
+  const count = sanctionCount.value
+  if (draft.value.group !== 'sancion' || !count) return
+  draft.value.expectedReturnDate = count.kind === 'enough' ? count.returnDate : undefined
+})
+
+const gamesHelp = computed(() => {
+  if (calendar.value.kind === 'loading') return 'Mirando el calendario del equipo…'
+  if (calendar.value.kind === 'error') return 'No se ha podido pedir el calendario: escribe la vuelta prevista a mano.'
+  const count = sanctionCount.value
+  if (count && games.value) return sanctionNote(count, games.value)
+  return 'Con «Desde», rellena la vuelta prevista con el calendario del equipo.'
+})
+
+// El calendario se abre con su icono, no al llegar con el tabulador: si no, tapa los campos de debajo.
 // El calendario trabaja con días de JavaScript; el formulario, con el texto que se guarda.
 function dayModel(field: 'startDate' | 'expectedReturnDate' | 'actualReturnDate') {
   return computed({
@@ -202,6 +264,26 @@ async function save() {
         >{{ problems.reason }}</small>
       </fieldset>
 
+      <FormField
+        v-if="draft.group === 'sancion'"
+        id="absence-games"
+        label="Partidos de sanción"
+        :required="false"
+        :help="gamesHelp"
+      >
+        <template #default="{ describedBy }">
+          <InputNumber
+            v-model="games"
+            input-id="absence-games"
+            class="games"
+            :min="1"
+            :max="99"
+            :use-grouping="false"
+            :aria-describedby="describedBy"
+          />
+        </template>
+      </FormField>
+
       <div class="dates">
         <FormField
           id="absence-start"
@@ -218,6 +300,7 @@ async function save() {
               :max-date="seasonEnd"
               show-icon
               icon-display="input"
+              :show-on-focus="false"
               :invalid="invalid"
               :aria-invalid="invalid || undefined"
               :aria-describedby="describedBy"
@@ -238,6 +321,7 @@ async function save() {
               :min-date="startDay ?? undefined"
               show-icon
               icon-display="input"
+              :show-on-focus="false"
               show-button-bar
               :invalid="invalid"
               :aria-invalid="invalid || undefined"
@@ -260,6 +344,7 @@ async function save() {
               :min-date="startDay ?? undefined"
               show-icon
               icon-display="input"
+              :show-on-focus="false"
               show-button-bar
               :invalid="invalid"
               :aria-invalid="invalid || undefined"
@@ -366,6 +451,12 @@ legend {
   align-items: center;
   gap: 0.5rem;
   cursor: pointer;
+}
+.games {
+  width: 6rem;
+}
+.games :deep(input) {
+  width: 100%;
 }
 .dates {
   display: grid;

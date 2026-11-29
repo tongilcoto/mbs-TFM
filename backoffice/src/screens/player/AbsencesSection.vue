@@ -18,7 +18,7 @@ import { type Absence, absenceNames, absenceState, formatAbsenceDay, returnCell,
 
 type Season = components['schemas']['SeasonResponse']
 
-const props = defineProps<{ playerId: string; today: string; season: Season }>()
+const props = defineProps<{ playerId: string; teamId: string; today: string; season: Season }>()
 
 type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | { kind: 'ready'; absences: Absence[] }
 
@@ -207,6 +207,7 @@ const available = computed(
     <AbsenceDialog
       v-if="dialog"
       :player-id="playerId"
+      :team-id="teamId"
       :season="season"
       :absence="dialog.absence"
       @close="dialog = undefined"

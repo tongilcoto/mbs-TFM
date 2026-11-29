@@ -40,7 +40,7 @@ const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', m
 const problem = (status: number, code: string) => Response.json({ type: 'about:blank', title: 'x', status, code }, { status })
 
 function fakeServer(
-  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response> } = {},
+  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean } = {},
 ) {
   const server = { asked: [] as string[], player: player(fields.player) as Record<string, unknown> }
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -58,6 +58,11 @@ function fakeServer(
     if (path.startsWith('/players/')) return problem(404, 'PLAYER_NOT_FOUND')
     if (path === '/players') return Response.json([server.player])
     if (path === `/teams/${TEAM}`) return Response.json(team)
+    if (path === '/matches') {
+      if (fields.matchesFail) return problem(500, 'INTERNAL')
+      const data = fields.matches ?? []
+      return Response.json({ data, page: 1, perPage: 100, total: data.length })
+    }
     if (path.startsWith('/absences')) return fields.absences ? fields.absences(request) : Response.json([])
     throw new Error(`Petición no esperada: ${request.method} ${path}`)
   })
@@ -369,7 +374,7 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
   async function openForm() {
     await openSheet()
     await fireEvent.click(await screen.findByRole('button', { name: '+ Apuntar ausencia' }))
-    return screen.findByRole('dialog', { name: 'Apuntar una ausencia' })
+    return screen.findByRole('dialog', { name: /^Apuntar/ })
   }
 
   test('una baja por lesión: «Baja», el motivo y «Desde»; se manda entera y sale «Guardado»', async () => {
@@ -453,7 +458,7 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
     await openSheet()
 
     await fireEvent.click(await screen.findByRole('button', { name: 'Corregir, Lesión desde 1 dic 2026' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Corregir la ausencia' })
+    const dialog = await screen.findByRole('dialog', { name: 'Corregir baja' })
     expect(within(dialog).getByLabelText('Baja')).toBeChecked()
     expect(within(dialog).getByLabelText('Lesión')).toBeChecked()
     expect(within(dialog).getByLabelText(/^Desde/)).toHaveValue('01/12/2026')
@@ -487,5 +492,103 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
     await screen.findByText('Lesión')
     expect(screen.queryByRole('button', { name: '+ Apuntar ausencia' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Corregir, / })).not.toBeInTheDocument()
+  })
+})
+
+describe('los partidos de sanción (plan R8, DW-28)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  function game(matchDate: string, roundNumber: number) {
+    return {
+      id: `m${roundNumber}`,
+      competitionId: 'liga',
+      roundId: `r${roundNumber}`,
+      roundNumber,
+      matchDate,
+      kickoffTime: '12:00',
+      isKickoffConfirmed: true,
+      status: 'programado',
+      home: { teamId: TEAM, nameWithLetter: 'Celtic A', displayName: 'Celtic A', shortDisplayName: 'Celtic A', isOwn: true },
+      away: { teamId: 'rival', nameWithLetter: 'Rival', displayName: 'Rival', shortDisplayName: 'Rival', isOwn: false },
+    }
+  }
+  const calendar = [game('2026-12-13', 14), game('2026-12-20', 15), game('2027-01-10', 16)]
+
+  async function typeDay(label: string, day: string) {
+    const input = screen.getByLabelText(new RegExp(`^${label}`))
+    await fireEvent.update(input, day)
+    await fireEvent.blur(input)
+  }
+
+  async function sanctionForm(server: ReturnType<typeof fakeServer>) {
+    await openSheet()
+    await fireEvent.click(await screen.findByRole('button', { name: '+ Apuntar ausencia' }))
+    const dialog = await screen.findByRole('dialog', { name: /^Apuntar/ })
+    await fireEvent.click(within(dialog).getByLabelText('Sanción'))
+    await waitFor(() => expect(server.asked).toContain('GET /matches'))
+    return screen.findByRole('dialog', { name: 'Apuntar sanción' })
+  }
+
+  async function typeGames(dialog: HTMLElement, games: string) {
+    const input = within(dialog).getByLabelText('Partidos de sanción')
+    await fireEvent.update(input, games)
+    await fireEvent.blur(input)
+  }
+
+  test('dos partidos desde el 10 de diciembre: la vuelta prevista, el 21, y debajo cuáles ha contado', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '2')
+
+    expect(await within(dialog).findByText('Cuenta los partidos del 13 dic (J14) y 20 dic (J15).')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('21/12/2026')
+  })
+
+  test('cambiar «Desde» la vuelve a calcular', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '1')
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('14/12/2026'))
+    await typeDay('Desde', '15/12/2026')
+
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('21/12/2026'))
+  })
+
+  test('si el calendario no tiene tantos, la vuelta prevista se queda vacía y lo dice', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '5')
+
+    expect(await within(dialog).findByText(/El calendario solo tiene 3 partidos desde ese día/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('')
+  })
+
+  test('escrita a mano después, se queda la escrita', async () => {
+    const server = fakeServer({ matches: calendar })
+    const dialog = await sanctionForm(server)
+
+    await typeDay('Desde', '10/12/2026')
+    await typeGames(dialog, '2')
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('21/12/2026'))
+    await typeDay('Vuelta prevista', '28/12/2026')
+
+    expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('28/12/2026')
+  })
+
+  test('si no se puede pedir el calendario, lo dice y la vuelta se escribe a mano', async () => {
+    const server = fakeServer({ matchesFail: true })
+    const dialog = await sanctionForm(server)
+
+    expect(await within(dialog).findByText('No se ha podido pedir el calendario: escribe la vuelta prevista a mano.')).toBeInTheDocument()
   })
 })
