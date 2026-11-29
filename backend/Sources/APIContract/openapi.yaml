@@ -6380,7 +6380,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/MatchResponse'
         - type: object
-          required: [removedFromReport]
+          required: [removedFromReport, matchDurationMinutes]
           properties:
             removedFromReport:
               type: array
@@ -6391,6 +6391,17 @@ components:
                 convocado · Cambiado por el club». **Vacía sin el acta cargada.**
               items:
                 $ref: '#/components/schemas/ReportLineupEntry'
+            matchDurationMinutes:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 120
+              readOnly: true
+              description: |
+                **La duración del partido de su competición**, en minutos (D-145): la de su línea en el fichero
+                de duraciones del servidor, por federación, modalidad y categoría. **Nula si no tiene línea**:
+                su federación no apunta todos los cambios en el acta, y los minutos de los jugadores no se
+                calculan (D-146); la web lo avisa (DW-35).
+              examples: [90]
 
     ReportLineupEntry:
       type: object

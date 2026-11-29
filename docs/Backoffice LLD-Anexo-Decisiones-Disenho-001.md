@@ -879,6 +879,27 @@ el puesto. El puesto de los rivales en «Último» y «Próximo» no lleva marca
 
 ---
 
+### DW-35 · En el acta, un aviso cuando la categoría no calcula los minutos
+
+**Qué hay que decidir** (2026-11-29, mini-fase «Mejora del acta», decisión 8, a propuesta del desarrollador). Los
+minutos de cada jugador solo se calculan en las competiciones cuya federación apunta todos los cambios en el acta
+(`D-146`): en las demás se apuntan a mano. Hay que decirlo en algún sitio, y el registro de la pasada no es el sitio
+(se llenaría de avisos de fútbol base, enmienda a `D-145`).
+
+**Decisión** (el desarrollador): en la pantalla del acta, **un segundo aviso «info»**, bajo el de la situación, con el
+mismo estilo: «⏱️ En esta categoría la Federación no apunta los cambios en el acta, así que los minutos de cada
+jugador no se calculan: se apuntan a mano.».
+
+- **Cuándo**: desde la hora de comienzo (esperando el acta o con ella cargada), y solo si el partido llega con
+  `matchDurationMinutes` nulo. Antes del partido no hay minutos que apuntar; en una temporada archivada no se cambia
+  nada.
+- **El servidor** da `matchDurationMinutes` en el detalle del partido: la duración de su línea en el fichero de
+  duraciones, o nula sin línea.
+
+**Lo que se asume a cambio.** Un aviso más en cada acta de fútbol base, una vez empezado el partido.
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -894,3 +915,4 @@ el puesto. El puesto de los rivales en «Último» y «Próximo» no lleva marca
 [DW-32]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-33]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-34]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-35]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

@@ -136,6 +136,16 @@ leerlas solas, con una marca en el partido, y una orden a mano.
 
 ---
 
+### Decisión 8 · En el acta, un aviso cuando la categoría no calcula minutos; la falta de línea no se apunta (`DW-35`, enmienda a `D-145`)
+
+**Decidido** (2026-11-29, a propuesta del desarrollador, al construir `MA.3`). `D-145` apuntaba en el registro de la
+pasada la competición sin línea en el fichero, pero con `D-146` eso es lo normal en fútbol base, y llenaría el
+registro de avisos. En su lugar, **el acta lo dice**: un segundo aviso «info», bajo el de la situación, «⏱️ En esta
+categoría la Federación no apunta los cambios en el acta, así que los minutos de cada jugador no se calculan: se
+apuntan a mano.». Sale desde la hora de comienzo (esperando el acta o con ella cargada), solo en competiciones sin
+línea, y no en una temporada archivada. El servidor da la duración en el detalle del partido,
+`matchDurationMinutes` (nula sin línea). **Las líneas mal escritas del fichero**, al log del servidor, como aviso.
+
 ## 5. Lo que le falta al servidor
 
 **No hay operaciones nuevas ni tablas nuevas.** Cambia lo que hace la carga del acta y lo que dice el resumen de la
@@ -146,9 +156,11 @@ portada.
 | La carga del acta escribe el marcador del acta en el partido, y con él «finalizado» (`D-143`) | `IngestMatchReports` | `MA.1` |
 | La racha, hasta la última jornada jugada (`D-144`) | `TeamSummary` | `MA.2` |
 | El resumen dice de qué jornada es el puesto (`DW-34`): un campo nuevo en el catálogo | `openapi.yaml`, `CompetitionSummaries` | `MA.2` |
-| El fichero de duraciones, leído en cada pasada; sin línea, la carga lo apunta (`D-145`) | Como `NamesDictionaryConfig` | `MA.3` |
+| El fichero de duraciones, leído en cada pasada (`D-145`) | Como `NamesDictionaryConfig` | `MA.3` |
+| La duración de la competición en el detalle del partido, `matchDurationMinutes` (`DW-35`) | `openapi.yaml`, `GetMatch` | `MA.3` |
+| La ingesta instalada lleva el diccionario y las duraciones (fuera del plan) | `Tools/Deploy` | `bb1a9e6` |
 | El lector de la RFFM lee de cada cambio el minuto y quién sale, y de cada tarjeta, la expulsión | `RFFMMatchReportParser` | `MA.4` |
-| La carga calcula los minutos y mandan sobre los del club (`D-146`, `D-147`) | `IngestMatchReports` | `MA.5` |
+| La carga calcula los minutos y mandan sobre los del club (`D-146`, `D-147`); las líneas malas del fichero, al log, al leerlo | `IngestMatchReports` | `MA.5` |
 
 **Lo que no cambia**: las tablas (los minutos ya están en `appearances.minutes`), la web del acta (enseña los minutos
 que haya) y la federación de Cataluña (sin línea en el fichero, no se calcula).
@@ -163,7 +175,7 @@ escribirlos.)*
 | Fichero | Qué cubre |
 |---|---|
 | Añadidos a la portada | El partido con acta y sin calendario, en «Último» con su marcador; el «Próximo», el siguiente; la racha con esa jornada; el puesto con su jornada en ámbar, y sin ella cuando la clasificación está al día |
-| Añadidos a `acta-*.feature` | La cabecera con el marcador del acta; los minutos de un titular, del que sale, del que entra, del que entra y sale y del expulsado; sin línea en el fichero, sin minutos; los minutos del club sustituidos |
+| Añadidos a `acta-*.feature` | La cabecera con el marcador del acta; el aviso de los minutos en una categoría sin línea, y sin él en una con línea o antes del partido; los minutos de un titular, del que sale, del que entra, del que entra y sale y del expulsado; sin línea en el fichero, sin minutos; los minutos del club sustituidos |
 
 **Lo que no tiene escenario**: el cálculo caso a caso y la lectura del fichero (pruebas del servidor); la etiqueta de
 la jornada con y sin desfase (pruebas de piezas).
@@ -186,7 +198,7 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 |---|---|
 | `MA.1` | El marcador del acta al partido, con su estado (`D-143`). Pruebas primero; el calendario vacío no lo borra y uno distinto lo cambia |
 | `MA.2` | La racha hasta la última jornada jugada (`D-144`) y la jornada del puesto en el resumen (`DW-34`): catálogo, censo y README del backend |
-| `MA.3` | `duraciones-partido.txt` con sus dos líneas, leído en cada pasada (`D-145`, `D-146`); la falta de línea, en el registro de la pasada |
+| `MA.3` | `duraciones-partido.txt` con sus dos líneas, leído en cada pasada (`D-145`, `D-146`); y `matchDurationMinutes` en el detalle del partido (`DW-35`) |
 | `MA.4` | El lector de la RFFM: minuto y quién sale de cada cambio, y la expulsión. Un acta de ejemplo con cambios en `docs/Federation APIs examples` (sin nombres de jugadores) |
 | `MA.5` | El cálculo de los minutos en la carga, y que manden sobre los del club (`D-147`); la federación falsa de los escenarios, con cambios. Mutación del cálculo |
 
@@ -194,7 +206,7 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 
 | Paso | Qué |
 |---|---|
-| `MA.6` | Regenerar `schema.d.ts`; en la portada, la etiqueta ámbar de la jornada del puesto (`DW-34`), con sus pruebas de piezas; y escribir los escenarios de §6 |
+| `MA.6` | Regenerar `schema.d.ts`; en la portada, la etiqueta ámbar de la jornada del puesto (`DW-34`), y en el acta, el aviso de los minutos (`DW-35`), con sus pruebas de piezas; y escribir los escenarios de §6 |
 
 ### D · Los escenarios en verde y el cierre
 
@@ -212,7 +224,9 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | — | El aviso de Foundation, fuera del plan | `66be4ce` |
 | `MA.0` | Las siete decisiones, este plan y las bitácoras (`D-143` a `D-148`, `DW-34`) | `bfcd2c2` |
 | `MA.1` | La carga del acta escribe su marcador en el partido, con «finalizado» (`D-143`): tres pruebas de la carga (por jugar, con el del calendario, sin marcador) y el marcador en la de Postgres | `e811d60` |
-| `MA.2` | La racha hasta la última jornada jugada (`D-144`) y `positionRoundNumber` en el resumen de la portada (`DW-34`): catálogo, caso de uso, respuesta; dos pruebas del dominio, y el campo en las del caso de uso y de la API. Censo en verde | este commit |
+| `MA.2` | La racha hasta la última jornada jugada (`D-144`) y `positionRoundNumber` en el resumen de la portada (`DW-34`): catálogo, caso de uso, respuesta; dos pruebas del dominio, y el campo en las del caso de uso y de la API. Censo en verde | `37d61c9` |
+| — | La ingesta instalada lleva el diccionario de nombres y las duraciones, fuera del plan | `bb1a9e6` |
+| `MA.3` | `duraciones-partido.txt` (juvenil y senior de la RFFM, 90), su lectura en `Domain`, `Application` y `Storage`, y `MATCH_DURATIONS_FILE`; la decisión 8 (`DW-35`, enmienda a `D-145`) y `matchDurationMinutes` en el detalle del partido. Pruebas: el texto, el fichero del repositorio, la configuración, la cabecera con y sin línea, y la API con cadete y senior. Censo en verde | este commit |
 
 ---
 

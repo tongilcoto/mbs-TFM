@@ -62,32 +62,42 @@ func lines(_ rows: [Appearance], copies: [MatchID: MatchReportCopy]) -> [Appeara
 // ── La cabecera del acta ──────────────────────────────────────────────────────
 
 /// `GET /v1/matches/{id}` (R7.6): el partido con sus dos lados, como en la lista
-/// (`D-112`), la fecha de la carga del acta y **los que el club ha quitado** de la
-/// convocatoria que trajo (`D-134`).
+/// (`D-112`), la fecha de la carga del acta, **los que el club ha quitado** de la
+/// convocatoria que trajo (`D-134`) y **la duración de su competición** (`DW-35`).
 public struct GetMatch: Sendable {
     private let list: ListMatches
+    private let clubs: any ClubRepository
+    private let competitions: any CompetitionRepository
     private let matches: any MatchRepository
     private let teams: any TeamRepository
     private let appearances: any AppearanceRepository
+    private let durations: any MatchDurationSource
 
     public init(
         clubs: any ClubRepository, seasons: any SeasonRepository, competitions: any CompetitionRepository,
         rounds: any RoundRepository, matches: any MatchRepository, standingRows: any StandingRowRepository,
         teams: any TeamRepository, opponentClubs: any OpponentClubRepository,
-        appearances: any AppearanceRepository
+        appearances: any AppearanceRepository,
+        durations: any MatchDurationSource = FixedMatchDurations(nil)
     ) {
         self.list = ListMatches(clubs: clubs, seasons: seasons, competitions: competitions, rounds: rounds,
                                 matches: matches, standingRows: standingRows, teams: teams,
                                 opponentClubs: opponentClubs)
+        self.clubs = clubs
+        self.competitions = competitions
         self.matches = matches
         self.teams = teams
         self.appearances = appearances
+        self.durations = durations
     }
 
     public struct Detail: Equatable, Sendable {
         public let line: ListMatches.Line
         public let reportLoadedAt: Date?
         public let removedFromReport: [ReportLineupEntry]
+        /// La duración de su competición en el fichero de duraciones (`D-145`), o `nil` sin línea: entonces su
+        /// federación no apunta los cambios y los minutos no se calculan (`D-146`); la web lo avisa (`DW-35`).
+        public let matchDurationMinutes: Int?
     }
 
     public func execute(actor: ActorContext, id: MatchID) async throws -> Detail {
@@ -108,11 +118,21 @@ public struct GetMatch: Sendable {
         guard let line = page.lines.first(where: { $0.match.id == id }) else {
             throw ApplicationError.matchNotFound(id: "\(id)")
         }
+        let duration = try await duration(of: match)
         guard let copy = try await matches.reportCopies(of: [id])[id] else {
-            return Detail(line: line, reportLoadedAt: nil, removedFromReport: [])
+            return Detail(line: line, reportLoadedAt: nil, removedFromReport: [], matchDurationMinutes: duration)
         }
         let rows = try await appearances.list(matchID: id, teamID: nil)
-        return Detail(line: line, reportLoadedAt: copy.loadedAt, removedFromReport: copy.removed(keeping: rows))
+        return Detail(line: line, reportLoadedAt: copy.loadedAt, removedFromReport: copy.removed(keeping: rows),
+                      matchDurationMinutes: duration)
+    }
+
+    /// Por la federación del club, la modalidad y la categoría de la competición (`D-145`).
+    private func duration(of match: Match) async throws -> Int? {
+        guard let club = try await clubs.current(),
+              let competition = try await competitions.find(match.competitionID) else { return nil }
+        return durations.read()?.minutes(
+            federation: club.federation, modality: competition.modality, category: competition.ageCategory)
     }
 }
 

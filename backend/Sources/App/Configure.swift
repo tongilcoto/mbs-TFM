@@ -87,7 +87,9 @@ public func configure(
     // R6.8: el almacén de las fotos (`D-115`). Por defecto, la carpeta de `PhotosConfig`; cada test pone la suya.
     photos: any PhotoStore = PhotosConfig.fromEnvironment().store(),
     // R6.19: el diccionario de nombres (`D-123`), un fichero leído en cada sincronización.
-    names: any NameDictionarySource = NamesDictionaryConfig.fromEnvironment()
+    names: any NameDictionarySource = NamesDictionaryConfig.fromEnvironment(),
+    // Las duraciones del partido (`D-145`), un fichero leído cada vez.
+    durations: any MatchDurationSource = MatchDurationsConfig.fromEnvironment()
 ) async throws {
     // ── Puerto ───────────────────────────────────────────────────────────────
     // El **por defecto** de `serve`: `--port` sigue ganando. Sale de `API_PORT`
@@ -147,7 +149,8 @@ public func configure(
         actors: actors,
         photos: photos,
         sanitizer: LibraryPhotoSanitizer(),
-        names: names
+        names: names,
+        durations: durations
     )
 
     // El transporte se registra sobre un `RoutesBuilder` ya decorado, que es lo

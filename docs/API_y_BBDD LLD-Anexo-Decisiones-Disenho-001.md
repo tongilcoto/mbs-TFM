@@ -6447,6 +6447,11 @@ acta lo apunta en su registro.
 
 **Lo que se asume a cambio.** La duración la cambia quien tiene acceso al servidor, no el club desde la web.
 
+**Enmendada** (2026-11-29, mini-fase «Mejora del acta», decisión 8, el desarrollador): **la falta de línea no se
+apunta en el registro de la pasada**, porque con [D-146] es lo normal en fútbol base. Lo dice el acta, con un aviso
+(`DW-35`); el servidor da la duración en el detalle del partido (`matchDurationMinutes`, nula sin línea). Las líneas
+mal escritas del fichero van al log del servidor, como aviso.
+
 ### D-146 · Los minutos se calculan solo en las categorías cuya federación apunta los cambios: las que tienen línea en el fichero de duraciones
 
 **Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 5). Los minutos solo salen

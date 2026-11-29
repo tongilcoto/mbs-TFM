@@ -22,14 +22,15 @@ extension APIHandler {
             try await GetMatch(
                 clubs: r.clubs, seasons: r.seasons, competitions: r.competitions, rounds: r.rounds,
                 matches: r.matches, standingRows: r.standingRows, teams: r.teams, opponentClubs: r.opponentClubs,
-                appearances: r.appearances
+                appearances: r.appearances, durations: durations
             ).execute(actor: actor, id: id)
         }
         var match = detail.line.toResponse()
         match.reportLoadedAt = detail.reportLoadedAt
         return .ok(.init(body: .json(.init(
             value1: match,
-            value2: .init(removedFromReport: detail.removedFromReport.map { $0.toResponse() })))))
+            value2: .init(removedFromReport: detail.removedFromReport.map { $0.toResponse() },
+                          matchDurationMinutes: detail.matchDurationMinutes)))))
     }
 
     public func listAppearances(_ input: Operations.listAppearances.Input) async throws
