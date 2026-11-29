@@ -14,7 +14,9 @@ import IconAction from '../../components/IconAction.vue'
 import LoadError from '../../components/LoadError.vue'
 import { announce } from '../../notice'
 import AbsenceDialog from './AbsenceDialog.vue'
-import { type Absence, absenceNames, absenceState, formatAbsenceDay, sheetOrder } from './absences'
+import DeleteAbsenceDialog from './DeleteAbsenceDialog.vue'
+import DischargeDialog from './DischargeDialog.vue'
+import { type Absence, absenceNames, absenceState, formatAbsenceDay, isOpen, sheetOrder } from './absences'
 
 type Season = components['schemas']['SeasonResponse']
 
@@ -46,13 +48,18 @@ watch(() => props.playerId, () => load(), { immediate: true })
 
 // Todo menos la archivada (D-140): la pasada sin archivar también se completa.
 const editable = computed(() => !props.season.archivedAt)
-// El formulario abierto: vacío para apuntar, o con la ausencia que se corrige.
-const dialog = ref<{ absence?: Absence }>()
+// El diálogo abierto: el formulario, vacío para apuntar o con la ausencia que se corrige; dar de alta; o borrar.
+const dialog = ref<{ kind: 'form'; absence?: Absence } | { kind: 'discharge' | 'delete'; absence: Absence }>()
 
-function saved() {
+function done(notice: string) {
   dialog.value = undefined
-  announce('Guardado')
+  announce(notice)
   load()
+}
+
+function open(kind: 'form' | 'discharge' | 'delete', id: string) {
+  const absence = absenceById(id)
+  if (absence) dialog.value = { kind, absence }
 }
 
 function absenceById(id: string): Absence | undefined {
@@ -69,6 +76,8 @@ const rows = computed(() => {
     start: formatAbsenceDay(absence.startDate),
     expected: absence.expectedReturnDate ? formatAbsenceDay(absence.expectedReturnDate) : undefined,
     state: absenceState(absence, props.today),
+    // «Dar de alta», solo en las abiertas (DW-30).
+    open: isOpen(absence, props.today),
     // «EMPIEZA EL 13 DIC».
     startsOn: formatAbsenceDay(absence.startDate, false).toUpperCase(),
     back: absence.actualReturnDate ? formatAbsenceDay(absence.actualReturnDate) : undefined,
@@ -100,7 +109,7 @@ const available = computed(
         class="add"
         label="+ Apuntar ausencia"
         size="small"
-        @click="dialog = {}"
+        @click="dialog = { kind: 'form' }"
       />
     </div>
 
@@ -200,11 +209,26 @@ const available = computed(
             v-if="editable"
             class="row-actions"
           >
+            <Button
+              v-if="row.open"
+              class="discharge"
+              label="Dar de alta"
+              size="small"
+              severity="secondary"
+              :aria-label="`Dar de alta, ${row.subject}`"
+              @click="open('discharge', row.id)"
+            />
             <IconAction
               label="Corregir"
               :subject="row.subject"
               icon="pencil"
-              @press="dialog = { absence: absenceById(row.id) }"
+              @press="open('form', row.id)"
+            />
+            <IconAction
+              label="Borrar"
+              :subject="row.subject"
+              icon="trash-2"
+              @press="open('delete', row.id)"
             />
           </td>
         </tr>
@@ -212,13 +236,26 @@ const available = computed(
     </table>
 
     <AbsenceDialog
-      v-if="dialog"
+      v-if="dialog?.kind === 'form'"
       :player-id="playerId"
       :team-id="teamId"
       :season="season"
       :absence="dialog.absence"
       @close="dialog = undefined"
-      @saved="saved"
+      @saved="done('Guardado')"
+    />
+    <DischargeDialog
+      v-else-if="dialog?.kind === 'discharge'"
+      :absence="dialog.absence"
+      :today="today"
+      @close="dialog = undefined"
+      @saved="done('Dado de alta')"
+    />
+    <DeleteAbsenceDialog
+      v-else-if="dialog?.kind === 'delete'"
+      :absence="dialog.absence"
+      @close="dialog = undefined"
+      @deleted="done('Borrada')"
     />
   </section>
 </template>
@@ -308,6 +345,12 @@ thead th {
   width: 1px;
   white-space: nowrap;
 }
+.row-actions > * {
+  vertical-align: middle;
+}
+.discharge {
+  margin-right: 0.25rem;
+}
 /* Lo lee el lector de pantalla y no se ve. */
 .visually-hidden {
   position: absolute;
@@ -333,7 +376,7 @@ thead th {
   }
   .absences-table tr.row {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       'reason state'
       'start expected'

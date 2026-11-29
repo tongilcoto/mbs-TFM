@@ -59,3 +59,12 @@ export function formatAbsenceDay(date: string, withYear = true): string {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number]
   return withYear ? `${day} ${months[month - 1]} ${year}` : `${day} ${months[month - 1]}`
 }
+
+// Al dar de baja a un jugador de la plantilla, sus ausencias abiertas se dan de alta: sin ficha (R6), no tendrían por
+// dónde cerrarse (decisión de R8.13). Con hoy; la que aún no ha empezado, con su día de inicio, que no se puede volver
+// antes de empezar. Una que ya tiene la vuelta apuntada para más adelante (D-142) se queda con la suya.
+export function closingOnLeave(absences: Absence[], today: string): { absence: Absence; returnDate: string }[] {
+  return absences
+    .filter((absence) => isOpen(absence, today) && !absence.actualReturnDate)
+    .map((absence) => ({ absence, returnDate: absence.startDate > today ? absence.startDate : today }))
+}

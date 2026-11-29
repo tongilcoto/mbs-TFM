@@ -7,6 +7,7 @@ import { club } from '../../club'
 import { notice } from '../../notice'
 import { primeVueOptions } from '../../theme/primevue'
 import TeamScreen from './TeamScreen.vue'
+import { madridToday } from '../player/absences'
 
 // La ficha del equipo: su cabecera, con sus estados (plan R4, §3.2). Lo demás lo prueban sus escenarios.
 
@@ -84,6 +85,7 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
     ...defaults,
     ...fields,
     asked: [] as string[],
+    sentAbsences: [] as unknown[],
     finish: (() => {}) as (answer: Response) => void,
   }
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -118,6 +120,14 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
       const perPage = Number(url.searchParams.get('perPage'))
       const data = server.matches.slice((page - 1) * perPage, page * perPage)
       return Response.json({ page, perPage, total: server.matches.length, data })
+    }
+    if (path === '/absences') {
+      const playerId = url.searchParams.get('playerId')
+      return Response.json(server.absences.filter((a) => !playerId || (a as { playerId: string }).playerId === playerId))
+    }
+    if (path.startsWith('/absences/') && request.method === 'PUT') {
+      server.sentAbsences.push({ path, body: await request.json() })
+      return Response.json({})
     }
     const removing = path.match(/^\/players\/([^/]+)$/)
     if (removing && request.method === 'DELETE') {
@@ -156,6 +166,8 @@ const defaults = {
   removeFails: false,
   // Los refuerzos de la plantilla (plan R7, decisión 3): por omisión, ninguno.
   reinforcements: [] as unknown[] | Response,
+  // Las ausencias (plan R8): por omisión, ninguna. Lo que se manda al darlas de alta, en `sentAbsences`.
+  absences: [] as unknown[],
   // La sincronización de la plantilla (R6.16): la fecha de la inscripción, si el equipo está enganchado, y qué
   // contesta el servidor al sincronizar (por omisión, todos federados y un resumen).
   rosterSyncedAt: null as string | null,
@@ -947,6 +959,35 @@ describe('la pestaña Plantilla (plan R6, §3)', () => {
       await fireEvent.click(within(await confirmation()).getByRole('button', { name: 'Dar de baja' }))
 
       expect(await within(await confirmation()).findByRole('alert')).toHaveTextContent('No se ha podido conectar con el servidor')
+    })
+
+    test('con una lesión abierta, lo dice y le da de alta con hoy antes de darle de baja (R8.13)', async () => {
+      const lesion = { id: 'lesion', playerId: 'a', type: 'lesion', startDate: '2026-09-01', expectedReturnDate: null, comment: 'Rodilla', isActive: true, createdAt: 'x', updatedAt: 'x' }
+      const server = fakeServer({ absences: [lesion] })
+      await openTeam(plantilla)
+      await rosterTable()
+      await fireEvent.click(screen.getByRole('button', { name: 'Dar de baja, Marcos Díaz' }))
+
+      const dialog = await confirmation()
+      expect(await within(dialog).findByText('Tiene una lesión abierta (desde el 1 sept 2026): se le da de alta con fecha de hoy.')).toBeInTheDocument()
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Dar de baja' }))
+
+      await waitFor(() => expect(server.asked).toContain('DELETE /players/a'))
+      expect(server.sentAbsences).toEqual([
+        { path: '/absences/lesion', body: { type: 'lesion', startDate: '2026-09-01', expectedReturnDate: null, actualReturnDate: madridToday(), comment: 'Rodilla' } },
+      ])
+      expect(server.asked.indexOf('PUT /absences/lesion')).toBeLessThan(server.asked.indexOf('DELETE /players/a'))
+    })
+
+    test('sin ausencias abiertas, ni lo dice ni da de alta nada', async () => {
+      const server = fakeServer()
+      await openTeam(plantilla)
+      await rosterTable()
+      await fireEvent.click(screen.getByRole('button', { name: 'Dar de baja, Marcos Díaz' }))
+      await fireEvent.click(within(await confirmation()).getByRole('button', { name: 'Dar de baja' }))
+
+      await waitFor(() => expect(server.asked).toContain('DELETE /players/a'))
+      expect(server.sentAbsences).toEqual([])
     })
 
     test('en una temporada archivada, sin 🗑', async () => {

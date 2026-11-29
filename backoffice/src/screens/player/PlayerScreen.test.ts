@@ -601,3 +601,100 @@ describe('los partidos de sanción (plan R8, DW-28)', () => {
     expect(await within(dialog).findByText('No se ha podido pedir el calendario: escribe la vuelta prevista a mano.')).toBeInTheDocument()
   })
 })
+
+describe('dar de alta y borrar (plan R8, decisiones 4c a 4e)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const lesion = { id: 'lesion', playerId: PLAYER, type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', comment: 'Tobillo', isActive: true, createdAt: 'x', updatedAt: 'x' }
+  const closed = { ...lesion, id: 'vieja', type: 'enfermedad', startDate: '2026-10-01', expectedReturnDate: null, actualReturnDate: '2026-10-08', comment: null }
+
+  function server() {
+    const sent: { method: string; path: string; body?: unknown }[] = []
+    fakeServer({
+      absences: async (request) => {
+        if (request.method === 'GET') return Response.json([lesion, closed])
+        const path = new URL(request.url).pathname.replace('/api/v1', '')
+        if (request.method === 'DELETE') {
+          sent.push({ method: 'DELETE', path })
+          return new Response(null, { status: 204 })
+        }
+        sent.push({ method: request.method, path, body: await request.json() })
+        return Response.json(lesion)
+      },
+    })
+    return sent
+  }
+
+  test('«Dar de alta» solo en las abiertas; «Corregir» y «Borrar», en todas', async () => {
+    server()
+    await openSheet()
+
+    await screen.findByRole('button', { name: 'Dar de alta, Lesión desde 1 dic 2026' })
+    expect(screen.queryByRole('button', { name: /^Dar de alta, Enfermedad/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Borrar, Enfermedad desde 1 oct 2026' })).toBeInTheDocument()
+  })
+
+  test('dar de alta con hoy, si no se cambia: la ausencia entera con la vuelta, y «Dado de alta»', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Dar de alta, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Dar de alta' })
+    expect(within(dialog).getByLabelText(/^Vuelve el/)).toHaveValue('10/12/2026')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Dar de alta' }))
+
+    await waitFor(() => expect(notice.value).toBe('Dado de alta'))
+    expect(sent).toEqual([
+      {
+        method: 'PUT',
+        path: '/absences/lesion',
+        body: { type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: '2026-12-10', comment: 'Tobillo' },
+      },
+    ])
+  })
+
+  test('con un día que aún no ha llegado (D-142)', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Dar de alta, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Dar de alta' })
+    const input = within(dialog).getByLabelText(/^Vuelve el/)
+    await fireEvent.update(input, '15/12/2026')
+    await fireEvent.blur(input)
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Dar de alta' }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.body).toMatchObject({ actualReturnDate: '2026-12-15' })
+  })
+
+  test('«Borrar» pide confirmación y dice que es para lo apuntado por error; «Cancelar» no borra', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Borrar, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Borrar la ausencia' })
+    expect(dialog).toHaveTextContent('Es para lo apuntado por error')
+    expect(dialog).toHaveTextContent('dale de alta')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sent).toEqual([])
+  })
+
+  test('confirmado, la borra y sale «Borrada»', async () => {
+    const sent = server()
+    await openSheet()
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Borrar, Lesión desde 1 dic 2026' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Borrar la ausencia' })
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Borrar' }))
+
+    await waitFor(() => expect(notice.value).toBe('Borrada'))
+    expect(sent).toEqual([{ method: 'DELETE', path: '/absences/lesion' }])
+  })
+})

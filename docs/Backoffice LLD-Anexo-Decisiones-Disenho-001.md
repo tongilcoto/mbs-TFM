@@ -833,6 +833,30 @@ ausencias del equipo y la temporada sin el filtro `active` y aparta ella las que
 
 ---
 
+### DW-33 · Al dar de baja a un jugador, sus ausencias abiertas se dan de alta
+
+**Qué hay que decidir** (2026-11-29, rebanada 8, al construir `R8.13`). Un jugador dado de baja de la plantilla ya no
+tiene ficha (R6), y su ausencia abierta no sale en la Plantilla ni en el acta: no tendría por dónde cerrarse, y se
+quedaría abierta para siempre. El servidor sí deja cerrarla (`D-140`, punto 3).
+
+| Opción | Veredicto |
+|---|---|
+| **(a) El diálogo «Dar de baja» lo dice, y al confirmar la web le da de alta con hoy** | **Elegida** (el desarrollador) |
+| (b) Lo mismo, con una casilla «Darle de alta hoy», marcada | Descartada: una decisión más para un caso sin otra salida |
+| (c) Dejarlas abiertas | Descartada: si un día se cuentan las ausencias (R10), saldrían sin cerrar |
+
+**Decisión: (a).** Al abrir la confirmación, la web pide las ausencias del jugador y añade una línea por cada abierta
+(«Tiene una lesión abierta (desde el 20 nov 2026): se le da de alta con fecha de hoy.»). Al confirmar, primero las da
+de alta, con la ausencia entera (`D-139`), y después le da de baja; si un alta falla, no sigue y lo dice. **La que
+aún no ha empezado se cierra con su día de inicio**, porque la vuelta no puede ser antes (decidido al construir); la que
+ya tiene la vuelta apuntada para más adelante (`D-142`) se queda con la suya. Si no se pueden pedir sus ausencias, la
+baja sigue y lo avisa. El servidor no cambia.
+
+**Lo que se asume a cambio.** Dos o tres peticiones más al dar de baja a un jugador con ausencias, y una baja que se
+queda a medias si el alta va bien y la baja falla: se vuelve a pulsar y ya no hay altas que hacer.
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -846,3 +870,4 @@ ausencias del equipo y la temporada sin el filtro `active` y aparta ella las que
 [DW-30]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-31]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-32]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-33]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

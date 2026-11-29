@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, sheetOrder } from './absences'
+import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, sheetOrder, closingOnLeave } from './absences'
 
 // Las reglas de fechas de las ausencias (plan R8, §3), sin pintar nada.
 
@@ -74,5 +74,21 @@ describe('un día de una ausencia', () => {
   test('con el año, o sin él', () => {
     expect(formatAbsenceDay('2026-12-05')).toBe('5 dic 2026')
     expect(formatAbsenceDay('2027-01-13', false)).toBe('13 ene')
+  })
+})
+
+describe('al dar de baja al jugador, sus abiertas se dan de alta (R8.13)', () => {
+  const absence = (id: string, startDate: string, actualReturnDate?: string) =>
+    ({ id, playerId: 'p', type: 'lesion', startDate, actualReturnDate, isActive: true, createdAt: 'x', updatedAt: 'x' }) as never
+
+  test('la en curso, con hoy; la que aún no ha empezado, con su inicio; las cerradas y las de vuelta apuntada, no', () => {
+    const closing = closingOnLeave(
+      [absence('en-curso', '2026-12-01'), absence('por-empezar', '2026-12-13'), absence('cerrada', '2026-10-01', '2026-10-08'), absence('vuelve', '2026-12-01', '2026-12-20')],
+      TODAY,
+    )
+    expect(closing.map((c) => [(c.absence as { id: string }).id, c.returnDate])).toEqual([
+      ['en-curso', TODAY],
+      ['por-empezar', '2026-12-13'],
+    ])
   })
 })
