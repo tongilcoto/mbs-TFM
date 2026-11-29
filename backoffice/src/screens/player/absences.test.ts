@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, sheetOrder, closingOnLeave, availabilityOf, absencesByPlayer } from './absences'
+import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, sheetOrder, closingOnLeave, availabilityOf, absencesByPlayer, matchNotices } from './absences'
 
 // Las reglas de fechas de las ausencias (plan R8, §3), sin pintar nada.
 
@@ -141,5 +141,34 @@ describe('la columna «Disponibilidad» de la Plantilla (DW-31, DW-32)', () => {
     const byPlayer = absencesByPlayer([absence({ id: '1', playerId: 'x' }), absence({ id: '2', playerId: 'y' }), absence({ id: '3', playerId: 'x' })])
     expect(byPlayer.get('x')).toHaveLength(2)
     expect(byPlayer.get('y')).toHaveLength(1)
+  })
+})
+
+describe('el aviso en la convocatoria del acta (DW-29)', () => {
+  const absence = (fields: Record<string, unknown>) =>
+    ({ id: String(fields.id ?? 'a'), playerId: 'p', type: 'lesion', startDate: '2026-12-05', isActive: true, createdAt: 'x', updatedAt: 'x', ...fields }) as never
+  const DAY = '2026-12-13'
+
+  test('lesión o enfermedad: el aviso y «Baja médica»', () => {
+    expect(matchNotices([absence({})], DAY).get('p')).toEqual({ text: 'Lesión desde 5 dic', applyAs: 'baja_medica' })
+    expect(matchNotices([absence({ type: 'enfermedad' })], DAY).get('p')).toEqual({ text: 'Enfermedad desde 5 dic', applyAs: 'baja_medica' })
+  })
+
+  test('sanción: «Sancionado»; «Otro motivo», solo el aviso', () => {
+    expect(matchNotices([absence({ type: 'sancion' })], DAY).get('p')?.applyAs).toBe('sancionado')
+    expect(matchNotices([absence({ type: 'otro' })], DAY).get('p')).toEqual({ text: 'Otro motivo desde 5 dic' })
+  })
+
+  test('con lesión y sanción a la vez, las dos en el aviso y gana la sanción', () => {
+    const notice = matchNotices([absence({ id: '1' }), absence({ id: '2', type: 'sancion', startDate: '2026-12-12' })], DAY).get('p')
+    expect(notice).toEqual({ text: 'Lesión desde 5 dic · Sanción desde 12 dic', applyAs: 'sancionado' })
+  })
+
+  test('la que no cubre el día no avisa: vuelve ese día, o empieza después', () => {
+    expect(matchNotices([absence({ actualReturnDate: DAY }), absence({ id: 'b', startDate: '2026-12-14' })], DAY).size).toBe(0)
+  })
+
+  test('la vuelta prevista no cuenta', () => {
+    expect(matchNotices([absence({ expectedReturnDate: '2026-12-10' })], DAY).has('p')).toBe(true)
   })
 })

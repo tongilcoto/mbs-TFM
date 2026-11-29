@@ -39,6 +39,7 @@ import CardsSection from './CardsSection.vue'
 import GoalsSection from './GoalsSection.vue'
 import LineupSection from './LineupSection.vue'
 import { lineupRows } from './lineup'
+import { type Absence, matchNotices } from '../player/absences'
 
 type Match = components['schemas']['MatchDetailResponse']
 type ListedMatch = components['schemas']['MatchResponse']
@@ -71,6 +72,8 @@ type State =
       teamMatches: ListedMatch[]
       // Los equipos del club en la temporada: el nombre del equipo de cada refuerzo, y el buscador de refuerzos.
       clubTeams: Team[]
+      // Las ausencias de la plantilla, para el aviso de la convocatoria (plan R8, DW-29); si fallan, ninguna.
+      absences: Absence[]
       now: Date
     }
 
@@ -109,6 +112,8 @@ const lineup = computed(() => {
       })
     : []
 })
+// Quién tiene una ausencia que cubre el día del partido (DW-29).
+const absenceNotices = computed(() => (ready.value ? matchNotices(ready.value.absences, ready.value.match.matchDate) : new Map()))
 // En una temporada archivada, nada se cambia (5f). La pasada sí: el club la puede completar (decisión 8).
 const editable = computed(() => ready.value !== undefined && ready.value.season.archivedAt == null)
 const resultsLink = computed(() => (ready.value ? tabPath('resultados', ready.value.season.label, ready.value.team.id) : '/'))
@@ -157,7 +162,7 @@ async function load(quiet = false) {
     const season = seasons.data.find((s) => toAddress(s.label) === route.params.temporada)
     if (!season || !own || !hasReport(match)) return failed(matchNotFound, true)
 
-    const [competitions, team, roster, appearances, goals, cards, teamMatches, clubTeams] = await Promise.all([
+    const [competitions, team, roster, appearances, goals, cards, teamMatches, clubTeams, absences] = await Promise.all([
       asResult(api.GET('/competitions', { params: { query: { seasonId: season.id } }, signal })),
       asResult(api.GET('/teams/{teamId}', { params: { path: { teamId: own.teamId } }, signal })),
       asResult(api.GET('/players', { params: { query: { teamId: own.teamId, seasonId: season.id } }, signal })),
@@ -167,6 +172,8 @@ async function load(quiet = false) {
       fetchAllMatches({ teamId: own.teamId, seasonId: season.id }, signal),
       // Los equipos inscritos esa temporada, los mismos que la portada (`GET /teams` aún no lo sirve el servidor).
       asResult(api.GET('/seasons/{seasonId}/registrations', { params: { path: { seasonId: season.id } }, signal })),
+      // Una petición más: las ausencias de la plantilla (DW-29).
+      asResult(api.GET('/absences', { params: { query: { teamId: own.teamId, seasonId: season.id } }, signal })),
     ])
     if (!competitions.ok) return failed(competitions.error)
     // La temporada del camino tiene que ser la del partido (decisión 4): su competición está entre las de esa.
@@ -198,6 +205,8 @@ async function load(quiet = false) {
       teamMatches: teamMatches.ok ? teamMatches.data : [],
       // Si fallan, los refuerzos salen como «Otro equipo» y el buscador no tiene en qué buscar.
       clubTeams: clubTeams.ok ? clubTeams.data.map((registration) => registration.team) : [],
+      // Si fallan, el acta se ve sin avisos.
+      absences: absences.ok ? absences.data : [],
       now: new Date(),
     }
   } catch (error) {
@@ -343,6 +352,7 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       :started="started"
       :report-loaded="state.match.reportLoadedAt != null"
       :editable="editable"
+      :absence-notices="absenceNotices"
       @changed="load(true)"
     />
 

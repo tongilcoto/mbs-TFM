@@ -4,7 +4,10 @@
      convocados, y con el icono de cada fila («Ha jugado», «Anular»). Los minutos, solo en «Jugado», se guardan al
      salir de su caja. Con el acta cargada, el recuadro ámbar y la marca «Cambiado por el club» (5c); y lo que trajo
      el acta no se quita, se completa (enmienda a D-134): sin «Anular» donde el servidor lo rechazaría.
-     Tras cada cambio, la pantalla vuelve a pedir el acta (`changed`): la marca la calcula el servidor. -->
+     Tras cada cambio, la pantalla vuelve a pedir el acta (`changed`): la marca la calcula el servidor.
+     El aviso de las ausencias (plan R8, DW-29): junto al nombre, la que cubre el día del partido; y a quien no está
+     apuntado, la casilla marcada y «Apuntar como» elegido, una vez por partido: si el club lo cambia, se respeta
+     hasta recargar. Nada se apunta hasta «Apuntar (n)». -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
@@ -16,6 +19,7 @@ import type { components } from '../../api/schema'
 import IconAction from '../../components/IconAction.vue'
 import NoticeBox from '../../components/NoticeBox.vue'
 import { announce } from '../../notice'
+import type { MatchNotice } from '../player/absences'
 import ReinforcementDialog from './ReinforcementDialog.vue'
 import {
   type ApplyAs,
@@ -43,6 +47,8 @@ const props = defineProps<{
   reportLoaded: boolean
   // En una temporada archivada, nada se cambia (5f).
   editable: boolean
+  // Quién tiene una ausencia que cubre el día del partido, por jugador (DW-29).
+  absenceNotices: Map<string, MatchNotice>
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -65,6 +71,29 @@ watch(
     minutesText.clear()
     minutesProblem.clear()
   },
+)
+
+// Lo que dejan elegido las ausencias, una sola vez por jugador y partido: lo que el club cambie después se respeta.
+const preselected = new Set<string>()
+watch(
+  () => props.matchId,
+  () => preselected.clear(),
+)
+watch(
+  [() => props.rows, () => props.absenceNotices],
+  ([rows, notices]) => {
+    const next = new Set(checked.value)
+    for (const row of rows) {
+      const notice = notices.get(row.playerId)
+      if (!notice?.applyAs || preselected.has(row.playerId)) continue
+      preselected.add(row.playerId)
+      if (row.state !== 'none' || row.reinforcement || !actionsOf(row).applyAs) continue
+      next.add(row.playerId)
+      applyAs.set(row.playerId, notice.applyAs)
+    }
+    checked.value = next
+  },
+  { immediate: true },
 )
 
 const counts = computed(() => countsText(lineupCounts(props.rows)))
@@ -310,6 +339,10 @@ function reinforcementSaved() {
               v-if="row.reinforcement"
               class="tag"
             ><span class="visually-hidden">, </span>{{ row.reinforcement }}</span>
+            <span
+              v-if="!row.reinforcement && absenceNotices.get(row.playerId)"
+              class="absence"
+            ><span class="visually-hidden">, </span>{{ absenceNotices.get(row.playerId)!.text }}</span>
           </td>
           <td class="status">
             <span :class="['state', row.state]">{{ row.label }}</span>
@@ -492,6 +525,13 @@ thead th {
 .state.baja_medica,
 .state.sancionado {
   color: var(--p-estado-fallo);
+}
+/* El aviso de la ausencia, debajo del nombre, en ámbar: es un aviso, no lo apuntado (DW-29). */
+.absence {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--p-estado-aviso);
 }
 .changed {
   display: block;

@@ -109,3 +109,30 @@ export function absencesByPlayer(absences: Absence[]): Map<string, Absence[]> {
   for (const absence of absences) byPlayer.set(absence.playerId, [...(byPlayer.get(absence.playerId) ?? []), absence])
   return byPlayer
 }
+
+// ── El aviso en la convocatoria del acta (plan R8, §3; DW-29) ──
+
+// Lo que lleva junto al nombre un jugador con una ausencia que cubre el día del partido: «Lesión desde 5 dic» (con dos,
+// las dos), y lo que se deja elegido en «Apuntar como»: lesión o enfermedad, «Baja médica»; sanción, «Sancionado»;
+// con dos, gana la sanción; «Otro motivo», nada.
+export interface MatchNotice {
+  text: string
+  applyAs?: 'baja_medica' | 'sancionado'
+}
+
+export function matchNotices(absences: Absence[], matchDate: string): Map<string, MatchNotice> {
+  const covering = [...absences]
+    .filter((absence) => coversDay(absence, matchDate))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+  const notices = new Map<string, MatchNotice>()
+  for (const [playerId, own] of absencesByPlayer(covering)) {
+    const text = own.map((absence) => `${absenceNames[absence.type]} desde ${formatAbsenceDay(absence.startDate, false)}`).join(' · ')
+    const applyAs = own.some((absence) => absence.type === 'sancion')
+      ? 'sancionado'
+      : own.some((absence) => absence.type === 'lesion' || absence.type === 'enfermedad')
+        ? 'baja_medica'
+        : undefined
+    notices.set(playerId, applyAs ? { text, applyAs } : { text })
+  }
+  return notices
+}
