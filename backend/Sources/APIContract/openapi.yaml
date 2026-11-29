@@ -2612,7 +2612,8 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '422':
           description: |
-            Regla de negocio (§5.4): el jugador **no existe** o está borrado (`PLAYER_NOT_FOUND`); su
+            Regla de negocio (§5.4): el jugador **no existe** o está borrado (`REFERENCE_NOT_FOUND`, con
+            `playerId`, como el de la convocatoria y la tarjeta; R8.6); su
             temporada está **archivada** (`SEASON_ARCHIVED`); o un valor no cumple su regla
             (`INVALID_VALUE`, con `<campo>: <motivo>` en el `detail`): una vuelta, prevista o real,
             anterior a `startDate`; un `startDate` fuera de la temporada del jugador (D-140, punto 4); o un
@@ -4586,6 +4587,8 @@ components:
         **Al emitir un código nuevo, se añade aquí.** El censo (`backend/Tools/Census`) comprueba que cada
         código que emite el servidor está en esta lista.
       enum:
+        - ABSENCE_ALREADY_OPEN
+        - ABSENCE_NOT_FOUND
         - ALREADY_LINKED_TO_FEDERATION
         - APPEARANCE_NOT_FOUND
         - BAD_REQUEST

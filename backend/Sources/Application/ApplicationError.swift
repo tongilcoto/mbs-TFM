@@ -100,6 +100,13 @@ public enum ApplicationError: Error, Equatable, Sendable {
     /// La tarjeta que designa la ruta no existe, o está borrada (R7.8). 404.
     case cardNotFound(id: String)
 
+    /// La ausencia que designa la ruta no existe, o está borrada (R8.6). 404.
+    case absenceNotFound(id: String)
+
+    /// Ese jugador ya tiene una ausencia **de ese tipo sin vuelta real** (`D-39`). 409,
+    /// solo con su código: darle de alta es corregirla.
+    case absenceAlreadyOpen(player: String, type: String)
+
     /// Ese jugador ya tiene una tarjeta **de ese tipo** en ese partido (§3.5, `D-45`).
     /// 409, solo con su código.
     case cardAlreadyRecorded(player: String, type: String)

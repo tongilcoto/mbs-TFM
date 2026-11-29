@@ -1,4 +1,5 @@
 public import Domain
+public import Application
 public import Fluent
 import Foundation
 import FluentSQL
@@ -82,5 +83,61 @@ public struct CreateAbsences: AsyncMigration {
 
     public func revert(on database: any Database) async throws {
         try await database.schema(AbsenceRecord.schema).delete()
+    }
+}
+
+extension AbsenceRecord {
+    func toDomain() throws -> Absence {
+        let id = try requireID()
+        guard let createdAt, let updatedAt else {
+            throw PersistenceError.missingTimestamp(table: Self.schema, id: id.uuidString)
+        }
+        guard let type = try stored(type, AbsenceType.self, table: Self.schema, column: "type") else {
+            throw PersistenceError.corruptEnumeration(table: Self.schema, column: "type", value: "")
+        }
+        return Absence(
+            id: AbsenceID(raw: id), playerID: PlayerID(raw: $player.id), type: type,
+            dates: try AbsenceDates(start: startDate, expectedReturn: expectedReturnDate,
+                                    actualReturn: actualReturnDate),
+            comment: try EntryComment.make(comment), createdAt: createdAt, updatedAt: updatedAt)
+    }
+
+    fileprivate func apply(_ absence: Absence) {
+        $player.id = absence.playerID.raw
+        type = absence.type.rawValue
+        startDate = absence.dates.start
+        expectedReturnDate = absence.dates.expectedReturn
+        actualReturnDate = absence.dates.actualReturn
+        comment = absence.comment?.value
+    }
+}
+
+public struct FluentAbsenceRepository: AbsenceRepository {
+    private let database: any Database
+    public init(database: any Database) { self.database = database }
+
+    public func find(_ id: AbsenceID) async throws -> Absence? {
+        try await AbsenceRecord.find(id.raw, on: database)?.toDomain()
+    }
+
+    public func list(playerID: PlayerID) async throws -> [Absence] {
+        try await AbsenceRecord.query(on: database).filter(\.$player.$id == playerID.raw).all()
+            .map { try $0.toDomain() }
+    }
+
+    public func save(_ absence: Absence) async throws {
+        if let existing = try await AbsenceRecord.find(absence.id.raw, on: database) {
+            existing.apply(absence)
+            try await existing.update(on: database)
+        } else {
+            let record = AbsenceRecord()
+            record.id = absence.id.raw
+            record.apply(absence)
+            try await record.create(on: database)
+        }
+    }
+
+    public func delete(_ id: AbsenceID) async throws {
+        try await AbsenceRecord.find(id.raw, on: database)?.delete(on: database)
     }
 }

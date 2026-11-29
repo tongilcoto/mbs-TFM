@@ -78,3 +78,32 @@ public struct AbsenceDates: Equatable, Sendable {
         }
     }
 }
+
+/// Una ausencia (§3.2, R8): de la fila del jugador en una temporada (`D-28`), con su
+/// tipo, sus fechas y un comentario opcional (`D-141`). **`playerID` es identidad**:
+/// no se cambia (`D-40`).
+public struct Absence: Identifiable, Equatable, Sendable {
+    public let id: AbsenceID
+    public let playerID: PlayerID
+    public let type: AbsenceType
+    public let dates: AbsenceDates
+    public let comment: EntryComment?
+    public let createdAt: Date
+    public let updatedAt: Date
+
+    public init(id: AbsenceID, playerID: PlayerID, type: AbsenceType, dates: AbsenceDates,
+                comment: EntryComment?, createdAt: Date, updatedAt: Date) {
+        self.id = id
+        self.playerID = playerID
+        self.type = type
+        self.dates = dates
+        self.comment = comment
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    /// **Sin vuelta real**: la que cuenta para «una de cada tipo» (`D-39`), aunque aún
+    /// no haya empezado. La que tiene la vuelta apuntada, aunque sea futura, no
+    /// (`D-142`, punto 3).
+    public var isOpen: Bool { dates.actualReturn == nil }
+}

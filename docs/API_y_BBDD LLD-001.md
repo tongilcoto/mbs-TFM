@@ -1574,7 +1574,7 @@ Tres lecturas que no son evidentes en la tabla:
   equipo, [D-121]) no se traslada: el club da de alta la vieja y apunta la nueva. **El inicio, dentro de la
   temporada del jugador; las vueltas, libres** (punto 4 de [D-140]): si no, 422 `INVALID_VALUE`.
 - **Los códigos de error**: `ABSENCE_NOT_FOUND` (404), `ABSENCE_ALREADY_OPEN` (409, [D-39]), y en el 422
-  `PLAYER_NOT_FOUND`, `SEASON_ARCHIVED` e `INVALID_VALUE` con el campo (una vuelta antes del inicio, un
+  `REFERENCE_NOT_FOUND` (el jugador, con `playerId`; R8.6), `SEASON_ARCHIVED` e `INVALID_VALUE` con el campo (una vuelta antes del inicio, un
   inicio fuera de la temporada, un comentario largo; `R8.4`).
 - **`playerId` no está en la corrección:** una ausencia registrada en el jugador equivocado se **borra y se
   vuelve a crear**. Misma línea que la identidad inmutable de la plantilla ([D-37]).
