@@ -18,7 +18,7 @@ import TestSupport
 /// `AppearanceEndpointTests`, en su propio *schema*: hoy es el 4 de octubre de 2025, en
 /// la temporada 2025/26; Luis es de la 2024/25 (pasada) y Raúl de la 2023/24
 /// (archivada).
-@Suite("Absences · §5.1 · apuntar y leer una ausencia, por HTTP",
+@Suite("Absences · §5.1 · apuntar, leer y listar las ausencias, por HTTP",
        .serialized,
        .enabled(if: DatabaseAvailability.isReachable, "\(DatabaseAvailability.skipReason)"))
 struct AbsenceEndpointTests {
@@ -193,6 +193,122 @@ struct AbsenceEndpointTests {
             try await Self.send(app, .GET, "/v1/absences/\(id)") { (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .notFound)
                 #expect(try A.code(response) == "ABSENCE_NOT_FOUND")
+            }
+        }
+    }
+
+    // ── La lista (R8.7) ─────────────────────────────────────────────────────
+
+    static func list(_ app: Application, _ query: String) async throws -> [Components.Schemas.AbsenceResponse] {
+        let box = ListBox()
+        try await send(app, .GET, "/v1/absences?\(query)") { (response: TestingHTTPResponse) async throws in
+            #expect(response.status == .ok)
+            box.list = try A.decode([Components.Schemas.AbsenceResponse].self, response)
+        }
+        return box.list
+    }
+
+    final class ListBox: @unchecked Sendable { var list: [Components.Schemas.AbsenceResponse] = [] }
+
+    @Test("listAbsences de un jugador trae las suyas, de la de inicio más reciente a la más antigua")
+    func listByPlayer() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            // Apuntadas en otro orden que el de su inicio, para que se note si no ordena.
+            let middle = try await Self.create(app, Self.absenceJSON(s, start: "2025-09-10",
+                                                                     extra: #""actualReturnDate": "2025-09-12""#))
+            let newest = try await Self.create(app, Self.absenceJSON(s, start: "2025-10-01"))
+            let oldest = try await Self.create(app, Self.absenceJSON(s, type: "enfermedad", start: "2025-07-15",
+                                                                     extra: #""actualReturnDate": "2025-07-20""#))
+            _ = try await Self.create(app, Self.absenceJSON(s, player: s.pedro))
+            let list = try await Self.list(app, "playerId=\(s.juan)")
+            #expect(list.map(\.id) == [newest.id, middle.id, oldest.id])
+            #expect(list.map(\.isActive) == [true, false, false])
+        }
+    }
+
+    @Test("un jugador sin ausencias da la lista vacía, no 404")
+    func playerWithoutAbsences() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let list = try await Self.list(app, "playerId=\(s.juan)")
+            #expect(list.isEmpty)
+        }
+    }
+
+    @Test("listAbsences de una plantilla trae las de sus jugadores en esa temporada, y no las de otra")
+    func listByRoster() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let juan = try await Self.create(app, Self.absenceJSON(s, start: "2025-09-20"))
+            let pedro = try await Self.create(app, Self.absenceJSON(s, player: s.pedro, start: "2025-10-02"))
+            _ = try await Self.create(app, Self.absenceJSON(s, player: s.deOtraTemporada, start: "2025-03-01"))
+            let list = try await Self.list(app, "teamId=\(s.cadeteA)&seasonId=\(s.vigente)")
+            #expect(list.map(\.id) == [pedro.id, juan.id])
+        }
+    }
+
+    @Test("active=true trae las en curso; active=false, las cerradas y las que aún no han empezado (D-38, D-142)",
+          arguments: [("true", ["en curso", "vuelve mañana"]), ("false", ["empieza mañana", "cerrada"])])
+    func activeFilter(_ active: String, _ expected: [String]) async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            var names: [String: String] = [:]
+            names[try await Self.create(app, Self.absenceJSON(s, start: "2025-10-01")).id] = "en curso"
+            names[try await Self.create(app, Self.absenceJSON(
+                s, type: "sancion", start: "2025-10-02", extra: #""actualReturnDate": "2025-10-05""#)).id] = "vuelve mañana"
+            names[try await Self.create(app, Self.absenceJSON(s, type: "enfermedad", start: "2025-10-05")).id] = "empieza mañana"
+            names[try await Self.create(app, Self.absenceJSON(
+                s, type: "otro", start: "2025-09-01", extra: #""actualReturnDate": "2025-09-03""#)).id] = "cerrada"
+            let list = try await Self.list(app, "playerId=\(s.juan)&active=\(active)")
+            #expect(Set(list.compactMap { names[$0.id] }) == Set(expected))
+            #expect(list.count == expected.count)
+        }
+    }
+
+    @Test("type deja solo las de ese tipo")
+    func typeFilter() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let sancion = try await Self.create(app, Self.absenceJSON(s, type: "sancion"))
+            _ = try await Self.create(app, Self.absenceJSON(s))
+            let list = try await Self.list(app, "playerId=\(s.juan)&type=sancion")
+            #expect(list.map(\.id) == [sancion.id])
+        }
+    }
+
+    @Test("sin ámbito, o con equipo y temporada a medias, es 400 MISSING_SCOPE", arguments: [
+        "", "teamId=TEAM", "seasonId=SEASON",
+    ])
+    func missingScope(_ query: String) async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let q = query.replacingOccurrences(of: "TEAM", with: "\(s.cadeteA)")
+                .replacingOccurrences(of: "SEASON", with: "\(s.vigente)")
+            try await Self.send(app, .GET, "/v1/absences?\(q)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .badRequest)
+                #expect(try A.code(response) == "MISSING_SCOPE")
+            }
+        }
+    }
+
+    @Test("un id del ámbito que no es UUID es 400 INVALID_UUID")
+    func invalidScopeUUID() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, _ in
+            try await Self.send(app, .GET, "/v1/absences?playerId=no-es-un-uuid") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .badRequest)
+                #expect(try A.code(response) == "INVALID_UUID")
+            }
+        }
+    }
+
+    @Test("el jugador, el equipo o la temporada del ámbito que no existen es 404, con su código", arguments: [
+        ("jugador", "PLAYER_NOT_FOUND"), ("equipo", "TEAM_NOT_FOUND"), ("temporada", "SEASON_NOT_FOUND"),
+    ])
+    func unknownScope(_ what: String, _ code: String) async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let query = switch what {
+            case "jugador": "playerId=\(UUID())"
+            case "equipo": "teamId=\(UUID())&seasonId=\(s.vigente)"
+            default: "teamId=\(s.cadeteA)&seasonId=\(UUID())"
+            }
+            try await Self.send(app, .GET, "/v1/absences?\(query)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .notFound)
+                #expect(try A.code(response) == code)
             }
         }
     }

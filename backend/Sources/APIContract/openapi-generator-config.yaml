@@ -71,6 +71,7 @@ filter:
     - updateCard              # R7.8 — corregir; en una del acta, solo el comentario (D-136)
     - deleteCard              # R7.8 — borrar una tarjeta del club; una del acta no se borra (D-137)
     - listTeamReinforcements  # R7.9 — los refuerzos de la plantilla, ya contados: la operación 89 (D-128)
+    - listAbsences            # R8.7 — las de un jugador o las de una plantilla, por inicio, con los filtros active y type
     - getAbsence              # R8.6 — una ausencia, con isActive según el día de hoy (D-38, D-142)
     - createAbsence           # R8.6 — apuntar una ausencia: una sin vuelta de cada tipo (D-39), la pasada sí y la archivada no (D-140)
 

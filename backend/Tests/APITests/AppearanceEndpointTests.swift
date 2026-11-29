@@ -39,6 +39,8 @@ struct AppearanceEndpointTests {
         let pedro: PlayerID
         let deOtraTemporada: PlayerID
         let enArchivada: PlayerID
+        /// La temporada en curso, 2025/26 (R8.7: la lista de ausencias de una plantilla).
+        let vigente: SeasonID
     }
 
     static func withSeededClub(
@@ -115,7 +117,7 @@ struct AppearanceEndpointTests {
             try await body(app, Seeded(
                 cadeteA: a.id, cadeteB: b.id, rival: r.id, played: played.id, future: future.id,
                 rivals: rivals.id, archived: archived.id, juan: players[0].1.id, pedro: players[1].1.id,
-                deOtraTemporada: players[2].1.id, enArchivada: players[3].1.id))
+                deOtraTemporada: players[2].1.id, enArchivada: players[3].1.id, vigente: vigente.id))
             try await TestEnvironment.dropClubs([slug], schemaPrefix: prefix, on: app)
         }
     }

@@ -7,6 +7,42 @@ import Foundation
 // los traduce el middleware (`A-14`·H-63); aquí, el id que no es un UUID y las fechas
 // que no son fechas.
 extension APIHandler {
+    public func listAbsences(_ input: Operations.listAbsences.Input) async throws
+        -> Operations.listAbsences.Output
+    {
+        let actor = try actors.currentActor()
+        let query = input.query
+        func badRequest(_ code: Components.Schemas.ProblemCode, _ title: String, _ detail: String)
+            -> Operations.listAbsences.Output
+        {
+            .badRequest(.init(body: .application_problem_plus_json(
+                Self.problem(status: 400, code: code, title: title, detail: detail))))
+        }
+        // **El ámbito, obligatorio y entero**: el jugador, o el equipo **y** la temporada
+        // (`D-40`); a medias no acota nada.
+        let scope: ListAbsences.Scope
+        do {
+            switch (query.playerId, query.teamId, query.seasonId) {
+            case (let player?, nil, nil):
+                scope = .player(PlayerID(raw: try Self.uuid(player, field: "playerId")))
+            case (nil, let team?, let season?):
+                scope = .roster(TeamID(raw: try Self.uuid(team, field: "teamId")),
+                                SeasonID(raw: try Self.uuid(season, field: "seasonId")))
+            default:
+                return badRequest(.MISSING_SCOPE, "Falta el ámbito de las ausencias",
+                                  "Hace falta playerId, o teamId y seasonId juntos.")
+            }
+        } catch let error as InvalidUUID {
+            return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
+        }
+        let (type, active, now) = (query._type?.toDomain(), query.active, clock.now())
+        let absences = try await unitOfWork.withRepositories(actor: actor) { r in
+            try await ListAbsences(teams: r.teams, seasons: r.seasons, players: r.players, absences: r.absences)
+                .execute(scope, active: active, type: type, on: now)
+        }
+        return .ok(.init(body: .json(absences.map { $0.toResponse(on: now) })))
+    }
+
     public func getAbsence(_ input: Operations.getAbsence.Input) async throws -> Operations.getAbsence.Output {
         let actor = try actors.currentActor()
         guard let id = Self.absenceID(input.path.absenceId) else {

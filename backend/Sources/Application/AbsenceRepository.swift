@@ -7,6 +7,10 @@ public protocol AbsenceRepository: Sendable {
     /// El historial de un jugador, sin orden: lo pone el caso de uso.
     func list(playerID: PlayerID) async throws -> [Absence]
 
+    /// Las de varios jugadores a la vez, sin orden (R8.7): la plantilla entera en una
+    /// sola consulta, sin el N+1 (`D-38`).
+    func list(playerIDs: [PlayerID]) async throws -> [Absence]
+
     /// *Upsert* por `id`; el id lo pone el caso de uso.
     func save(_ absence: Absence) async throws
 

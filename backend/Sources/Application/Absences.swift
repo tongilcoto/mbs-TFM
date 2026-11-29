@@ -35,6 +35,56 @@ public struct AbsenceRepositories: Sendable {
     }
 }
 
+/// `GET /v1/absences` (R8.7): las de un jugador, o **las de una plantilla** (el equipo
+/// y la temporada), en una sola consulta (`D-38`, `D-40`).
+public struct ListAbsences: Sendable {
+    private let teams: any TeamRepository
+    private let seasons: any SeasonRepository
+    private let players: any PlayerRepository
+    private let absences: any AbsenceRepository
+
+    public init(teams: any TeamRepository, seasons: any SeasonRepository, players: any PlayerRepository,
+                absences: any AbsenceRepository) {
+        self.teams = teams
+        self.seasons = seasons
+        self.players = players
+        self.absences = absences
+    }
+
+    /// El ámbito: un jugador, o una plantilla. **A medias no se llama**: el adaptador
+    /// responde antes con 400.
+    public enum Scope: Sendable {
+        case player(PlayerID)
+        case roster(TeamID, SeasonID)
+    }
+
+    /// **Por inicio, de la más reciente a la más antigua** (§5.3); el `id` desempata.
+    /// `active` mira el día de Madrid de `instant` (`D-38`, `D-142`): `false` son las
+    /// cerradas y las que aún no han empezado.
+    public func execute(_ scope: Scope, active: Bool?, type: AbsenceType?, on instant: Date)
+        async throws -> [Absence]
+    {
+        let rows: [Absence]
+        switch scope {
+        case .player(let id):
+            // El 404 **del ámbito**: uno sano, sin ninguna, es lista vacía.
+            guard try await players.find(id) != nil else { throw ApplicationError.playerNotFound(id: "\(id)") }
+            rows = try await absences.list(playerID: id)
+        case .roster(let teamID, let seasonID):
+            guard try await teams.find(teamID) != nil else { throw ApplicationError.teamNotFound(id: "\(teamID)") }
+            guard try await seasons.find(seasonID) != nil else {
+                throw ApplicationError.unknownSeason(id: "\(seasonID)")
+            }
+            let roster = try await players.list(teamID: teamID, seasonID: seasonID)
+            rows = try await absences.list(playerIDs: roster.map(\.id))
+        }
+        return rows
+            .filter { active == nil || $0.dates.state(on: instant).isActive == active }
+            .filter { type == nil || $0.type == type }
+            .sorted { ($0.dates.start, $0.id.raw.uuidString) > ($1.dates.start, $1.id.raw.uuidString) }
+    }
+}
+
 /// `GET /v1/absences/{id}` (R8.6).
 public struct GetAbsence: Sendable {
     private let absences: any AbsenceRepository

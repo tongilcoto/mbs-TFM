@@ -125,6 +125,12 @@ public struct FluentAbsenceRepository: AbsenceRepository {
             .map { try $0.toDomain() }
     }
 
+    public func list(playerIDs: [PlayerID]) async throws -> [Absence] {
+        guard !playerIDs.isEmpty else { return [] }
+        return try await AbsenceRecord.query(on: database).filter(\.$player.$id ~~ playerIDs.map(\.raw)).all()
+            .map { try $0.toDomain() }
+    }
+
     public func save(_ absence: Absence) async throws {
         if let existing = try await AbsenceRecord.find(absence.id.raw, on: database) {
             existing.apply(absence)

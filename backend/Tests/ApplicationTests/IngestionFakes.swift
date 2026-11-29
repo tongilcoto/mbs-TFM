@@ -986,6 +986,7 @@ func spanishOrder(_ left: String, _ right: String) -> Bool {
 struct FakeAbsenceRepository: AbsenceRepository {
     func find(_ id: AbsenceID) async throws -> Absence? { nil }
     func list(playerID: PlayerID) async throws -> [Absence] { [] }
+    func list(playerIDs: [PlayerID]) async throws -> [Absence] { [] }
     func save(_ absence: Absence) async throws {}
     func delete(_ id: AbsenceID) async throws {}
 }
