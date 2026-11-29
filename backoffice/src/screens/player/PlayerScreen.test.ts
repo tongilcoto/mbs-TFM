@@ -408,6 +408,16 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
     expect(await screen.findByText('Lesión')).toBeInTheDocument()
   })
 
+  test('empieza en «Baja», con el motivo a la vista', async () => {
+    absencesServer()
+    const dialog = await openForm()
+
+    expect(dialog).toHaveAccessibleName('Apuntar baja')
+    expect(within(dialog).getByLabelText('Baja')).toBeChecked()
+    expect(within(dialog).getByLabelText('Lesión')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Partidos de sanción')).not.toBeInTheDocument()
+  })
+
   test('con «Sanción» no hay motivo', async () => {
     absencesServer()
     const dialog = await openForm()
@@ -422,7 +432,7 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
 
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
 
-    expect(await within(dialog).findByText('Elige baja o sanción')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Elige el motivo')).toBeInTheDocument()
     expect(within(dialog).getByText('Este campo es obligatorio')).toBeInTheDocument()
     expect(server.sent).toEqual([])
   })

@@ -44,11 +44,16 @@ describe('«Baja | Sanción» y el motivo', () => {
 })
 
 describe('lo que falla antes de enviar', () => {
-  test('vacío: falta elegir baja o sanción, y «Desde»', () => {
+  test('empieza en «Baja»: sin tocar nada, falta el motivo y «Desde»', () => {
+    expect(emptyAbsenceDraft().group).toBe('baja')
     expect(absenceProblems(emptyAbsenceDraft(), SEASON)).toEqual({
-      group: 'Elige baja o sanción',
+      reason: 'Elige el motivo',
       startDate: 'Este campo es obligatorio',
     })
+  })
+
+  test('sin baja ni sanción, lo dice', () => {
+    expect(absenceProblems({ comment: '' }, SEASON).group).toBe('Elige baja o sanción')
   })
 
   test('una baja sin motivo', () => {

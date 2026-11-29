@@ -25,8 +25,9 @@ export type AbsenceProblems = Partial<Record<AbsenceField, string>>
 // Los campos del formulario, con los nombres del servidor: un `INVALID_VALUE` de uno de ellos sale junto a él.
 export const absenceFormFields: readonly string[] = ['type', 'startDate', 'expectedReturnDate', 'actualReturnDate', 'comment']
 
+// Empieza en «Baja», con el motivo a la vista (decisión 4f; escenario de R8.3).
 export function emptyAbsenceDraft(): AbsenceDraft {
-  return { comment: '' }
+  return { group: 'baja', comment: '' }
 }
 
 // Corregir abre el formulario con lo que tiene (§3).
