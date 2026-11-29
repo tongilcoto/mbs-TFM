@@ -7,6 +7,7 @@ import { config } from './config.ts'
 import type { Competition, Season, Team } from './invented.ts'
 import type { PhotoName, Position, ScenarioPlayer } from './players.ts'
 import type { ActaMatch, ActaNotes } from './acta.ts'
+import type { AbsenceNotes } from './absences.ts'
 import type { Random } from './random.ts'
 
 /** Lo que los `Given` han dado de alta, para que los pasos siguientes se refieran a ello («el equipo»…). */
@@ -68,6 +69,8 @@ export interface ScenarioData {
   match?: ActaMatch
   /** Lo que el escenario ha preparado o leído del acta, para comparar después (plan R7). */
   acta: ActaNotes
+  /** Las ausencias que el escenario ha apuntado o escrito, para comparar después (plan R8). */
+  ausencias: AbsenceNotes
 }
 
 /** Un jugador que publica la ficha de equipo de la Federación falsa. */
@@ -117,7 +120,7 @@ export class ScenarioWorld extends World {
   held?: HeldRequest
   /** El azar del escenario (random.ts): con la misma semilla, los mismos datos. */
   random!: Random
-  data: ScenarioData = { teams: [], pastSeasons: [], ingesting: [], byHealth: {}, players: [], matches: {}, acta: {} }
+  data: ScenarioData = { teams: [], pastSeasons: [], ingesting: [], byHealth: {}, players: [], matches: {}, acta: {}, ausencias: { all: [] } }
   /** Los datos que le tocaron al escenario, en palabras: salen en el informe si falla. */
   chosen: string[] = []
 

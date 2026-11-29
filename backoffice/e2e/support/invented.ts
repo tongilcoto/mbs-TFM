@@ -600,3 +600,31 @@ export function invalidFederationName(random: Random, how: InvalidName): string 
     }
   }
 }
+
+// ── Un calendario con un descanso, para los partidos de sanción (plan R8, DW-28) ────────────────────────────────
+
+/**
+ * Una competición de cinco equipos de la temporada en curso con tres jornadas por jugar desde `fromDay` (un día
+ * `AAAA-MM-DD`): a los dos días, el del club juega; a los nueve, descansa (D-105); a los dieciséis, juega otra vez.
+ * Devuelve también el día de cada partido del club, para comparar lo que cuenta la web.
+ */
+export function calendarWithRest(
+  random: Random,
+  of: Season,
+  forTeam: Pick<Team, 'category' | 'gender' | 'modality'>,
+  fromDay: string,
+): { plays: Competition; ownMatchDays: string[] } {
+  const plays = competition(random, of, forTeam, false, 5)
+  const [own, t1, t2, t3, t4] = plays.teams as [FederationTeam, FederationTeam, FederationTeam, FederationTeam, FederationTeam]
+  const [year, month, day] = fromDay.split('-').map(Number) as [number, number, number]
+  const dateIn = (days: number) => new Date(Date.UTC(year, month - 1, day + days))
+  const time = () => random.pick(['09:30', '11:00', '12:15', '16:45', '18:30'])
+  const match = (home: FederationTeam, away: FederationTeam): Fixture => ({ home, away, time: time(), venue: `CAMPO MUNICIPAL ${home.code}` })
+  plays.schedule = [
+    { number: 1, date: dateIn(2), matches: [match(own, t1), match(t2, t3), { home: t4, away: restTeam('away'), rest: true }] },
+    { number: 2, date: dateIn(9), matches: [{ home: own, away: restTeam('away'), rest: true }, match(t1, t2), match(t3, t4)] },
+    { number: 3, date: dateIn(16), matches: [match(t3, own), match(t4, t1), { home: t2, away: restTeam('away'), rest: true }] },
+  ]
+  const asDay = (date: Date) => date.toISOString().slice(0, 10)
+  return { plays, ownMatchDays: [asDay(dateIn(2)), asDay(dateIn(16))] }
+}
