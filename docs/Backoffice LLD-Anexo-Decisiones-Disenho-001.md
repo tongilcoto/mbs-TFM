@@ -784,6 +784,11 @@ situaciones, en los dos modos y a 375 px.
 
 **Lo que se asume a cambio.** Un clic más para apuntar una sanción (el selector) que con dos botones en la ficha.
 
+**Enmienda del 2026-11-29** (al construir la tabla, antes de `R8.13`): el desarrollador vio raro el estado dentro de
+«Vuelta». **El estado va en su propia columna, «Estado», detrás del motivo**: «EN CURSO» (rojo), «EMPIEZA EL 13 DIC»
+(ámbar) o «Cerrada» (gris). «Vuelta» lleva solo la fecha de la vuelta real, o una raya. Descartadas la columna al
+final y dejar sin rótulo las cerradas.
+
 ---
 
 ### DW-31 · En la Plantilla, una columna «Disponibilidad» que solo se rellena con «No disponible»

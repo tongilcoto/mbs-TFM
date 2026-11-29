@@ -274,6 +274,13 @@ describe('las ausencias (plan R8, DW-30)', () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  // Lo que se ve en una celda en el ordenador: sin la etiqueta que solo sale en el móvil («Desde »).
+  function shownText(cell: HTMLElement) {
+    const copy = cell.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('.label').forEach((label) => label.remove())
+    return copy.textContent?.trim()
+  }
+
   function absence(fields: Record<string, unknown>) {
     return { id: String(fields.id ?? 'a'), playerId: PLAYER, type: 'lesion', startDate: '2026-12-01', isActive: true, createdAt: 'x', updatedAt: 'x', ...fields }
   }
@@ -303,11 +310,12 @@ describe('las ausencias (plan R8, DW-30)', () => {
     await within(section).findByText('NO DISPONIBLE')
     const rows = within(section).getAllByRole('row').slice(1)
     expect(rows.map((row) => within(row).getByRole('rowheader').textContent?.trim())).toEqual(['Sanción', 'Lesión', 'Enfermedad'])
-    expect(rows[0]).toHaveTextContent('EMPIEZA EL 13 DIC')
-    expect(rows[1]).toHaveTextContent('EN CURSO')
-    expect(rows[1]).toHaveTextContent('6 ene 2027')
+    // Motivo, Estado, Desde, Vuelta prevista y Vuelta: el estado en su columna, y la vuelta solo con su fecha.
+    const cells = (row: HTMLElement) => within(row).getAllByRole('cell').slice(0, 4).map(shownText)
+    expect(cells(rows[0]!)).toEqual(['EMPIEZA EL 13 DIC', '13 dic 2026', '—', '—'])
+    expect(cells(rows[1]!)).toEqual(['EN CURSO', '1 dic 2026', '6 ene 2027', '—'])
+    expect(cells(rows[2]!)).toEqual(['Cerrada', '1 oct 2026', '—', '8 oct 2026'])
     expect(within(rows[1]!).getByText('Esguince de tobillo')).toHaveAttribute('title', 'Esguince de tobillo')
-    expect(rows[2]).toHaveTextContent('8 oct 2026')
   })
 
   test('solo una que aún no ha empezado: sigue «DISPONIBLE»', async () => {
@@ -319,13 +327,14 @@ describe('las ausencias (plan R8, DW-30)', () => {
     expect(within(section).getByText('DISPONIBLE')).toBeInTheDocument()
   })
 
-  test('con la vuelta apuntada para un día que aún no ha llegado, «EN CURSO» y la fecha debajo (D-142)', async () => {
+  test('con la vuelta apuntada para un día que aún no ha llegado, «EN CURSO» y la vuelta en su columna (D-142)', async () => {
     fakeServer({ absences: () => Response.json([absence({ actualReturnDate: '2026-12-15' })]) })
     await openSheet()
 
     const section = await screen.findByRole('region', { name: /Ausencias/ })
-    expect(await within(section).findByText('EN CURSO')).toBeInTheDocument()
-    expect(within(section).getByText('vuelve el 15 dic 2026')).toBeInTheDocument()
+    const row = (await within(section).findAllByRole('row'))[1]!
+    const cells = within(row).getAllByRole('cell').map(shownText)
+    expect(cells.slice(0, 4)).toEqual(['EN CURSO', '1 dic 2026', '—', '15 dic 2026'])
   })
 
   test('si la petición falla, la sección lo dice y la ficha se ve igual', async () => {

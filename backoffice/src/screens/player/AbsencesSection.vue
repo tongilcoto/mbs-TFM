@@ -14,7 +14,7 @@ import IconAction from '../../components/IconAction.vue'
 import LoadError from '../../components/LoadError.vue'
 import { announce } from '../../notice'
 import AbsenceDialog from './AbsenceDialog.vue'
-import { type Absence, absenceNames, absenceState, formatAbsenceDay, returnCell, sheetOrder } from './absences'
+import { type Absence, absenceNames, absenceState, formatAbsenceDay, sheetOrder } from './absences'
 
 type Season = components['schemas']['SeasonResponse']
 
@@ -68,7 +68,10 @@ const rows = computed(() => {
     subject: `${absenceNames[absence.type]} desde ${formatAbsenceDay(absence.startDate)}`,
     start: formatAbsenceDay(absence.startDate),
     expected: absence.expectedReturnDate ? formatAbsenceDay(absence.expectedReturnDate) : undefined,
-    back: returnCell(absence, props.today),
+    state: absenceState(absence, props.today),
+    // «EMPIEZA EL 13 DIC».
+    startsOn: formatAbsenceDay(absence.startDate, false).toUpperCase(),
+    back: absence.actualReturnDate ? formatAbsenceDay(absence.actualReturnDate) : undefined,
     comment: absence.comment ?? undefined,
   }))
 })
@@ -130,6 +133,9 @@ const available = computed(
             Motivo
           </th>
           <th scope="col">
+            Estado
+          </th>
+          <th scope="col">
             Desde
           </th>
           <th scope="col">
@@ -161,6 +167,20 @@ const available = computed(
           >
             {{ row.reason }}
           </th>
+          <td class="state">
+            <span
+              v-if="row.state === 'enCurso'"
+              class="running"
+            >EN CURSO</span>
+            <span
+              v-else-if="row.state === 'porEmpezar'"
+              class="coming"
+            >EMPIEZA EL {{ row.startsOn }}</span>
+            <span
+              v-else
+              class="closed"
+            >Cerrada</span>
+          </td>
           <td class="start">
             <span class="label">Desde </span>{{ row.start }}
           </td>
@@ -168,20 +188,7 @@ const available = computed(
             <span class="label">Vuelta prevista </span>{{ row.expected ?? '—' }}
           </td>
           <td class="back">
-            <template v-if="row.back.kind === 'enCurso'">
-              <span class="running">EN CURSO</span>
-              <span
-                v-if="row.back.returnDate"
-                class="under"
-              >vuelve el {{ formatAbsenceDay(row.back.returnDate) }}</span>
-            </template>
-            <span
-              v-else-if="row.back.kind === 'porEmpezar'"
-              class="coming"
-            >EMPIEZA EL {{ formatAbsenceDay(row.back.startDate, false).toUpperCase() }}</span>
-            <template v-else>
-              <span class="label">Vuelta </span>{{ formatAbsenceDay(row.back.returnDate) }}
-            </template>
+            <span class="label">Vuelta </span>{{ row.back ?? '—' }}
           </td>
           <td
             class="comment"
@@ -248,9 +255,7 @@ h2 {
   color: var(--p-estado-aviso);
   font-weight: 700;
 }
-.under {
-  display: block;
-  font-size: 0.8125rem;
+.closed {
   color: var(--p-text-muted-color);
 }
 .empty {
@@ -278,6 +283,7 @@ thead th {
 .reason {
   font-weight: 600;
 }
+.state,
 .start,
 .expected,
 .back {
@@ -311,7 +317,8 @@ thead th {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* En el móvil, cada ausencia es una ficha: el motivo y la vuelta; las dos fechas; y el comentario. */
+/* En el móvil, cada ausencia es una ficha: el motivo y el estado; las dos fechas previstas; la vuelta; y el
+   comentario. */
 @media (max-width: 40rem) {
   .absences-table thead {
     position: absolute;
@@ -328,8 +335,9 @@ thead th {
     display: grid;
     grid-template-columns: 1fr auto;
     grid-template-areas:
-      'reason back'
+      'reason state'
       'start expected'
+      'back back'
       'comment comment'
       'actions actions';
     gap: 0.25rem 0.5rem;
@@ -348,9 +356,12 @@ thead th {
   .reason {
     grid-area: reason;
   }
+  .state {
+    grid-area: state;
+    text-align: right;
+  }
   .back {
     grid-area: back;
-    text-align: right;
   }
   .start {
     grid-area: start;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, returnCell, sheetOrder } from './absences'
+import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, sheetOrder } from './absences'
 
 // Las reglas de fechas de las ausencias (plan R8, §3), sin pintar nada.
 
@@ -67,24 +67,6 @@ describe('el orden de la ficha', () => {
     const coming = { id: 'por-empezar', ...dates('2026-12-13') }
     const order = sheetOrder([closedOld, running, closedNew, coming], TODAY).map((a) => a.id)
     expect(order).toEqual(['por-empezar', 'en-curso', 'cerrada-nueva', 'cerrada-vieja'])
-  })
-})
-
-describe('la columna «Vuelta»', () => {
-  test('en curso, sin vuelta apuntada', () => {
-    expect(returnCell(dates('2026-12-01'), TODAY)).toEqual({ kind: 'enCurso' })
-  })
-
-  test('en curso, con la vuelta apuntada para un día que aún no ha llegado', () => {
-    expect(returnCell(dates('2026-12-01', '2026-12-20'), TODAY)).toEqual({ kind: 'enCurso', returnDate: '2026-12-20' })
-  })
-
-  test('por empezar, con su día de inicio', () => {
-    expect(returnCell(dates('2026-12-13'), TODAY)).toEqual({ kind: 'porEmpezar', startDate: '2026-12-13' })
-  })
-
-  test('cerrada, con su vuelta', () => {
-    expect(returnCell(dates('2026-12-01', '2026-12-05'), TODAY)).toEqual({ kind: 'cerrada', returnDate: '2026-12-05' })
   })
 })
 

@@ -52,20 +52,6 @@ export function sheetOrder<T extends Dates>(absences: T[], today: string): T[] {
   return [...absences].sort((a, b) => open(a) - open(b) || b.startDate.localeCompare(a.startDate))
 }
 
-// Lo que pone en la columna «Vuelta» de la ficha: «EN CURSO» (y debajo la vuelta si ya está apuntada), «EMPIEZA EL
-// 13 DIC», o la fecha de la vuelta.
-export type ReturnCell =
-  | { kind: 'enCurso'; returnDate?: string }
-  | { kind: 'porEmpezar'; startDate: string }
-  | { kind: 'cerrada'; returnDate: string }
-
-export function returnCell(absence: Dates, today: string): ReturnCell {
-  const state = absenceState(absence, today)
-  if (state === 'cerrada') return { kind: 'cerrada', returnDate: absence.actualReturnDate! }
-  if (state === 'porEmpezar') return { kind: 'porEmpezar', startDate: absence.startDate }
-  return absence.actualReturnDate ? { kind: 'enCurso', returnDate: absence.actualReturnDate } : { kind: 'enCurso' }
-}
-
 const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 
 // Un día de una ausencia: «5 dic 2026». Del texto, sin pasar por la zona horaria. `withYear: false`, «5 dic».
