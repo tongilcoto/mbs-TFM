@@ -314,3 +314,69 @@ Feature: La convocatoria del acta
     And en el partido con el acta cargada, el club no ha cambiado nada
     When abro el acta del partido con el acta cargada
     Then ninguna fila de la convocatoria lleva la marca "Cambiado por el club"
+
+  # ── Las ausencias (plan R8, decisión 3; DW-29) ──
+  # Las ausencias se apuntan por la API (`createAbsence`). «Cubre el día del partido»: empieza ese día o antes, y su
+  # vuelta, si la tiene, es posterior a ese día (la vuelta prevista no cuenta). «Lo apuntado», como arriba.
+
+  @ui
+  Scenario Outline: Antes del partido, un jugador sin convocar con una <motivo> que cubre el día llega marcado con «<estado>»
+    Given el equipo tiene un partido por jugar
+    And un jugador de la plantilla sin convocar tiene una <motivo> que cubre el día del partido
+    When abro el acta del partido por jugar
+    Then la fila del jugador tiene el aviso de "<motivo>", con su inicio
+    And la casilla de la fila del jugador está marcada
+    And la fila del jugador tiene elegido «<estado>» en «Apuntar como»
+    And lo apuntado no tiene al jugador
+
+    Examples:
+      | motivo     | estado      |
+      | lesión     | Baja médica |
+      | enfermedad | Baja médica |
+      | sanción    | Sancionado  |
+
+  @ui
+  Scenario: Un jugador sin convocar con «Otro motivo» que cubre el día tiene el aviso, sin marcar
+    Given el equipo tiene un partido por jugar
+    And un jugador de la plantilla sin convocar tiene una ausencia de otro motivo que cubre el día del partido
+    When abro el acta del partido por jugar
+    Then la fila del jugador tiene el aviso de "otro motivo", con su inicio
+    And la casilla de la fila del jugador no está marcada
+    And ninguna opción de «Apuntar como» está elegida en la fila del jugador
+
+  @ui
+  Scenario Outline: Un jugador con una ausencia <cuál> no tiene aviso ni llega marcado
+    Given el equipo tiene un partido por jugar
+    And un jugador de la plantilla sin convocar tiene una lesión <cuál>
+    When abro el acta del partido por jugar
+    Then la fila del jugador no tiene aviso de ausencia
+    And la casilla de la fila del jugador no está marcada
+
+    Examples:
+      | cuál                                   |
+      | que empieza después del partido        |
+      | con la vuelta anterior al partido      |
+
+  @ui
+  Scenario: Con una lesión y una sanción que cubren el día, llega elegido «Sancionado»
+    Given el equipo tiene un partido por jugar
+    And un jugador de la plantilla sin convocar tiene una lesión y una sanción que cubren el día del partido
+    When abro el acta del partido por jugar
+    Then la fila del jugador tiene elegido «Sancionado» en «Apuntar como»
+
+  @ui
+  Scenario: Un jugador ya apuntado con una ausencia que cubre el día tiene solo el aviso
+    Given el equipo tiene un partido por jugar
+    And en el partido por jugar hay un jugador «Convocado»
+    And el jugador convocado tiene una lesión que cubre el día del partido
+    When abro el acta del partido por jugar
+    Then la fila del jugador tiene el aviso de "lesión", con su inicio
+    And la fila del jugador dice "Convocado"
+
+  @ui
+  Scenario: Un refuerzo apuntado con una ausencia que cubre el día no tiene aviso
+    Given el equipo tiene un partido por jugar
+    And en el partido por jugar hay un refuerzo apuntado
+    And el refuerzo tiene una lesión que cubre el día del partido
+    When abro el acta del partido por jugar
+    Then la fila del refuerzo no tiene aviso de ausencia

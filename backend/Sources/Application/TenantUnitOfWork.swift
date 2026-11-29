@@ -48,4 +48,6 @@ public protocol Repositories: Sendable {
     var goals: any GoalRepository { get }
     /// R7.8: las tarjetas.
     var cards: any CardRepository { get }
+    /// R8.6: las ausencias.
+    var absences: any AbsenceRepository { get }
 }

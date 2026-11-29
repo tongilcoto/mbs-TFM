@@ -143,6 +143,10 @@ public enum TenantMigrations {
             // `kind` rehecho con `match_reports` ([D-138]). Al final: altera una
             // tabla ya aplicada ([D-90]).
             AddMatchReportsToIngestionRun(),
+            // R8.5: las ausencias ([D-38] a [D-41], [D-139] a [D-142]). El orden
+            // canónico de arriba las pone entre `Player` y `Appearance`, pero su
+            // única FK, `Player`, está ya aplicada: su sitio es el final ([D-90]).
+            CreateAbsences(),
         ]
     }
 }

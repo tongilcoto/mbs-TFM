@@ -534,6 +534,7 @@ struct FakeRepositories: Repositories {
     var appearances: any AppearanceRepository { FakeAppearanceRepository(store: store) }
     var goals: any GoalRepository { FakeGoalRepository(store: store) }
     var cards: any CardRepository { FakeCardRepository(store: store) }
+    var absences: any AbsenceRepository { FakeAbsenceRepository() }
 }
 
 /// **Ordena igual que el adaptador Fluent**, y por lo mismo que su hermano de
@@ -977,4 +978,16 @@ struct NotStubbed: Error, CustomStringConvertible {
 /// El orden español de la base (`D-124`), imitado en los dobles con el de Foundation.
 func spanishOrder(_ left: String, _ right: String) -> Bool {
     left.compare(right, locale: Locale(identifier: "es_ES")) == .orderedAscending
+}
+
+
+/// R8.6: las ausencias no las usa ninguna prueba del nivel 2; el doble existe para que
+/// `FakeRepositories` cumpla con `Repositories`.
+struct FakeAbsenceRepository: AbsenceRepository {
+    func find(_ id: AbsenceID) async throws -> Absence? { nil }
+    func list(playerID: PlayerID) async throws -> [Absence] { [] }
+    func list(playerIDs: [PlayerID]) async throws -> [Absence] { [] }
+    func seasonID(of playerID: PlayerID) async throws -> SeasonID? { nil }
+    func save(_ absence: Absence) async throws {}
+    func delete(_ id: AbsenceID) async throws {}
 }

@@ -711,6 +711,123 @@ recoge clics.
 
 ---
 
+### DW-28 · La sanción se apunta en partidos, y la web saca la fecha de vuelta del calendario
+
+**Qué hay que decidir** (2026-11-28, rebanada 8, decisión 2 del plan R8). Una ausencia guarda fechas (inicio, vuelta
+prevista y vuelta real, `D-38`), pero una sanción se impone en partidos: 1 por cinco amarillas o por doble amarilla,
+y en una roja directa lo que diga el comité. Cuándo vuelve depende del calendario del equipo: los descansos no
+cuentan, y un aplazado lo cambia.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Solo fechas: el club hace la cuenta | Descartada: la cuenta, con descansos de por medio, es justo lo que cuesta |
+| **(b) Fechas, con una ayuda en la web**: con el tipo «Sanción», el formulario pide «Partidos» y rellena la vuelta prevista con el calendario del equipo | **Elegida** (el desarrollador) |
+| (c) Guardar el número de partidos y que el servidor calcule siempre la vuelta | Descartada por ahora: un campo y reglas nuevas (¿qué competición?) para recalcular solo los aplazados |
+
+**Decisión: (b).** El número de partidos **no se guarda**: solo sirve para rellenar la fecha de vuelta prevista,
+que se guarda como en cualquier ausencia y se puede corregir a mano. El servidor no cambia. Qué partidos cuentan
+(los del equipo del jugador desde el día de inicio, saltando los descansos) y qué día se pone se fijan en la ficha
+de la pantalla (plan R8, §3).
+
+**Lo que se asume a cambio.** Si se aplaza un partido después de apuntar la sanción, la fecha no se recalcula sola:
+hay que corregirla. Y al volver a abrir la sanción, el formulario no sabe de cuántos partidos era.
+
+---
+
+### DW-29 · La convocatoria avisa de las ausencias y deja elegido lo que toca, sin apuntarlo
+
+**Qué hay que decidir** (2026-11-28, rebanada 8, decisión 3 del plan R8). Un jugador con una ausencia de tres semanas
+hay que apuntarlo «Baja médica» o «Sancionado» en cada partido de esas semanas. El servidor no lo hace solo (`D-41`):
+se equivocaría con un aplazado o con una baja que empieza el sábado por la tarde. La pregunta es si la web ayuda.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Nada: el club se acuerda | Descartada: el mismo trabajo cada jornada |
+| (b) Un aviso en la fila («Lesión desde 5/12») | Se queda corta: avisa, pero hay que apuntarlo igual |
+| **(c) El aviso, y la casilla marcada con «Apuntar como» ya elegido** | **Elegida** (el desarrollador) |
+
+**Decisión: (c).** En la convocatoria del acta, el jugador sin apuntar que tiene una ausencia el día del partido
+lleva su aviso junto al nombre, la casilla marcada y «Apuntar como» elegido: lesión o enfermedad, «Baja médica»;
+sanción, «Sancionado». **Nada se apunta hasta que el club pulsa «Apuntar (n)»**, y se puede desmarcar si al final
+jugó. **«Otro motivo» solo lleva el aviso**: la convocatoria no tiene estado para él, y quien no va se queda sin
+fila, «no convocado» (`D-134`). Qué día cuenta como «tiene ausencia ese día» se fija en la ficha de la pantalla
+(plan R8, §3).
+
+**Lo que se asume a cambio.** Una petición más al abrir el acta (las ausencias de la plantilla, una sola, `D-38`); y
+que un «Apuntar (n)» pulsado deprisa apunte también a los que venían elegidos.
+
+---
+
+### DW-30 · Las ausencias en la ficha del jugador: una sección con su tabla, y el formulario con «Baja | Sanción»
+
+**Qué hay que decidir** (2026-11-28, rebanada 8, decisión 4 del plan R8): dónde y cómo se ven las ausencias de un
+jugador, y cómo se apuntan, se corrigen, se dan de alta y se borran. Revisado sobre una maqueta en HTML con seis
+situaciones, en los dos modos y a 375 px.
+
+**Decisión** (el desarrollador):
+
+1. **Una sección «Ausencias»** debajo de los datos y la foto, con «DISPONIBLE» o «NO DISPONIBLE» en su título y el
+   botón «+ Apuntar ausencia».
+2. **Una tabla**: Motivo, Desde, Vuelta prevista y Vuelta. **Las abiertas arriba**, «EN CURSO» (rojo) o, si aún no
+   ha empezado, «EMPIEZA EL 13 DIC» (ámbar); debajo, el historial, de la más reciente a la más antigua. El servidor
+   las da por fecha de inicio (`D-38`): abrirlas arriba es cosa de la web. En el móvil, cada ausencia, una ficha.
+3. **En cada fila**, «Dar de alta» (solo en las abiertas), «Corregir» y «Borrar».
+4. **El formulario de apuntar y corregir empieza por un selector de dos partes, «Baja | Sanción»** (lo propuso el
+   desarrollador, frente a un solo «Motivo» con los cuatro tipos o a dos botones en la ficha). Con «Baja», el
+   «Motivo»: Lesión, Enfermedad u Otro motivo; con «Sanción», «Partidos de sanción», que rellena la vuelta prevista
+   (`DW-28`). Después, Desde (obligatoria), Vuelta prevista y Vuelta. El título dice «Apuntar baja» o «Apuntar
+   sanción». En el servidor sigue habiendo un solo tipo con cuatro valores: el selector solo los reparte.
+5. **«Dar de alta»**, un diálogo con una sola fecha, la de hoy si no se cambia.
+6. **«Borrar» pide confirmación y explica** que es para lo apuntado por error, y que lo que ocurrió se da de alta
+   (`D-40`).
+7. **Sin ausencias**, «DISPONIBLE» y «No tiene ausencias apuntadas en esta temporada».
+
+**Lo que se asume a cambio.** Un clic más para apuntar una sanción (el selector) que con dos botones en la ficha.
+
+---
+
+### DW-31 · En la Plantilla, una columna «Disponibilidad» que solo se rellena con «No disponible»
+
+**Qué hay que decidir** (2026-11-28, rebanada 8, decisión 5 del plan R8). El boceto 5 pone en cada ficha
+«DISPONIBLE» o «NO DISPONIBLE»; la Plantilla de la web es una tabla (plan R6, decisión a). Revisado sobre una maqueta
+con tres formas.
+
+| Opción | Veredicto |
+|---|---|
+| **(a) Una columna, rellena solo en quien no está disponible** | **Elegida** (el desarrollador) |
+| (b) Una columna con «DISPONIBLE» o «NO DISPONIBLE» en todos, como el boceto | Descartada: casi toda la plantilla diría «DISPONIBLE», y lo que importa se vería menos (`DW-25`) |
+| (c) Una etiqueta junto al nombre, sin columna | Descartada: carga la celda del nombre, que ya lleva el enlace y la marca de federado |
+
+**Decisión: (a).** La columna «Disponibilidad», después de la demarcación. Disponible, la celda vacía; no disponible,
+«NO DISPONIBLE» en rojo y, debajo, una línea por cada ausencia en curso: «Lesión · desde 5 dic · vuelve 6 ene», o
+«sin fecha de vuelta». Con dos a la vez, dos líneas. **Se rotula la excepción** (`DW-25`). La Plantilla pide las
+ausencias del equipo y la temporada en una sola petición (`D-38`).
+
+**Lo que se asume a cambio.** Una columna más en una tabla que ya tiene seis; en el móvil, la demarcación y el año se
+pueden quitar antes que esta.
+
+---
+
+### DW-32 · La ausencia que aún no ha empezado se avisa en la Plantilla, en ámbar
+
+**Qué hay que decidir** (2026-11-28, rebanada 8, decisión 6 del plan R8). Una ausencia apuntada por adelantado («el
+sábado cumple sanción») no está en curso hasta su día de inicio (`D-38`): hasta entonces el jugador está disponible.
+La Plantilla se mira entre semana para preparar el partido del fin de semana.
+
+| Opción | Veredicto |
+|---|---|
+| (a) No se ve en la Plantilla hasta que empieza; solo en la ficha | Descartada: quien prepara la convocatoria no ve al que no podrá ir |
+| **(b) Se avisa antes, en ámbar, sin decir «No disponible»** | **Elegida** (el desarrollador) |
+
+**Decisión: (b).** En la columna «Disponibilidad» (`DW-31`), «A PARTIR DEL 13 DIC» en ámbar y debajo la línea de la
+ausencia. No dice «NO DISPONIBLE», porque aún lo está. Con una en curso y otra por venir, las dos: la de rojo arriba.
+El ámbar significa lo mismo que en la ficha, «todavía no» (`DW-30`). El servidor no cambia: la web pide las
+ausencias del equipo y la temporada sin el filtro `active` y aparta ella las que no han empezado.
+
+**Lo que se asume a cambio.** Una ausencia apuntada con meses de antelación también sale; se acepta, porque es raro.
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -719,3 +836,8 @@ recoge clics.
 [DW-17]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-26]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-27]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-28]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-29]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-30]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-31]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-32]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

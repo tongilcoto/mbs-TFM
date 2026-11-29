@@ -450,6 +450,18 @@ public struct ProblemMiddleware: AsyncMiddleware {
                                title: "Tarjeta desconocida", detail: id,
                                base: typeBaseURI, slug: "card-not-found")
 
+            case .absenceNotFound(let id):
+                return Problem(status: .notFound, code: "ABSENCE_NOT_FOUND",
+                               title: "Ausencia desconocida", detail: id,
+                               base: typeBaseURI, slug: "absence-not-found")
+
+            case .absenceAlreadyOpen(let player, let type):
+                // 409, solo con su código (`D-39`): de tipos distintos sí conviven.
+                return Problem(status: .conflict, code: "ABSENCE_ALREADY_OPEN",
+                               title: "Ya tiene una ausencia abierta de ese tipo",
+                               detail: "el jugador \(player) ya tiene una ausencia \(type) sin vuelta",
+                               base: typeBaseURI, slug: "absence-already-open")
+
             case .cardAlreadyRecorded(let player, let type):
                 // 409, solo con su código (§3.5): amarilla y roja sí conviven.
                 return Problem(status: .conflict, code: "CARD_ALREADY_RECORDED",
