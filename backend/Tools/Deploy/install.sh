@@ -17,6 +17,8 @@
 # Deja:
 #   $TFM_HOME/releases/<sha>/Run       el binario
 #   $TFM_HOME/releases/<sha>/run-ingest.sh   el envoltorio que ejecuta launchd, del mismo commit
+#   $TFM_HOME/releases/<sha>/diccionario-nombres.txt   el diccionario de nombres (D-123), del mismo commit
+#   $TFM_HOME/releases/<sha>/duraciones-partido.txt    las duraciones del partido (D-145), del mismo commit
 #   $TFM_HOME/releases/<sha>/VERSION   de qué commit y rama salió, y cuándo
 #   $TFM_HOME/current                  enlace a la versión que ejecuta `launchd`
 #
@@ -70,6 +72,17 @@ else
     else
         echo "aviso: $SHA no trae Tools/Deploy/run-ingest.sh; launchd no podrá dispararlo." >&2
     fi
+    # Los ficheros que el servidor lee en caliente, también del mismo commit: la
+    # ingesta corre desde $TFM_HOME y sin ellos no los encontraba (las actas y las
+    # plantillas entraban sin las tildes del diccionario). `run-ingest.sh` le dice
+    # dónde están. Para cambiarlos sin reinstalar, se editan en `current/`.
+    for file in diccionario-nombres.txt duraciones-partido.txt; do
+        if [ -f "$SRC/backend/$file" ]; then
+            install -m 644 "$SRC/backend/$file" "$DEST/$file"
+        else
+            echo "aviso: $SHA no trae backend/$file; la ingesta programada irá sin él." >&2
+        fi
+    done
     {
         echo "commit=$(git -C "$REPO" rev-parse "$SHA")"
         echo "ref=$REF"
