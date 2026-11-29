@@ -10,6 +10,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
 import ArchiveStamp from '../../components/ArchiveStamp.vue'
+import AbsencesSection from './AbsencesSection.vue'
+import { madridToday } from './absences'
 import { useArchiveTone } from '../../theme/archive'
 import type { ShownError } from '../../api/errors'
 import { asResult } from '../../api/result'
@@ -46,6 +48,8 @@ const state = ref<State>({ kind: 'loading' })
 const dialog = ref<'edit' | 'remove'>()
 const photoBusy = ref(false)
 const photoFailure = ref<string>()
+// El día de hoy en Madrid, para las ausencias (LLD-B §9.7).
+const today = madridToday()
 
 let pending: AbortController | undefined
 onBeforeUnmount(() => pending?.abort())
@@ -277,6 +281,11 @@ async function changePhoto(file?: File) {
         @click="dialog = 'remove'"
       />
     </p>
+
+    <AbsencesSection
+      :player-id="state.player.id"
+      :today="today"
+    />
 
     <PlayerDialog
       v-if="dialog === 'edit'"

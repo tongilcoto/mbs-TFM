@@ -1,0 +1,295 @@
+<!-- Las ausencias de un jugador en su ficha (plan R8, §3 y decisión 4, DW-30): en el título, «NO DISPONIBLE» si tiene
+     alguna en curso, o «DISPONIBLE»; y la tabla, con las abiertas arriba y las cerradas debajo. En el móvil, cada
+     ausencia es una ficha. Si la petición falla, la sección lo dice y deja volver a pedirla; la ficha se ve igual. -->
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { api } from '../../api/client'
+import type { ShownError } from '../../api/errors'
+import { asResult } from '../../api/result'
+import LoadError from '../../components/LoadError.vue'
+import { type Absence, absenceNames, absenceState, formatAbsenceDay, returnCell, sheetOrder } from './absences'
+
+const props = defineProps<{ playerId: string; today: string }>()
+
+type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | { kind: 'ready'; absences: Absence[] }
+
+const state = ref<State>({ kind: 'loading' })
+let pending: AbortController | undefined
+onBeforeUnmount(() => pending?.abort())
+
+async function load() {
+  pending?.abort()
+  const leaving = new AbortController()
+  pending = leaving
+  state.value = { kind: 'loading' }
+  try {
+    const found = await asResult(
+      api.GET('/absences', { params: { query: { playerId: props.playerId } }, signal: leaving.signal }),
+    )
+    state.value = found.ok ? { kind: 'ready', absences: found.data } : { kind: 'error', error: found.error }
+  } catch (error) {
+    if (leaving.signal.aborted) return
+    throw error
+  }
+}
+
+watch(() => props.playerId, () => load(), { immediate: true })
+
+defineExpose({ load })
+
+const rows = computed(() => {
+  if (state.value.kind !== 'ready') return []
+  return sheetOrder(state.value.absences, props.today).map((absence) => ({
+    id: absence.id,
+    reason: absenceNames[absence.type],
+    start: formatAbsenceDay(absence.startDate),
+    expected: absence.expectedReturnDate ? formatAbsenceDay(absence.expectedReturnDate) : undefined,
+    back: returnCell(absence, props.today),
+    comment: absence.comment ?? undefined,
+  }))
+})
+
+// «NO DISPONIBLE» con alguna en curso; la que aún no ha empezado no cuenta (D-38).
+const available = computed(
+  () => state.value.kind !== 'ready' || !state.value.absences.some((a) => absenceState(a, props.today) === 'enCurso'),
+)
+</script>
+
+<template>
+  <section
+    class="absences"
+    aria-labelledby="absences-title"
+  >
+    <div class="title-line">
+      <h2 id="absences-title">
+        Ausencias
+      </h2>
+      <span
+        v-if="state.kind === 'ready'"
+        :class="['availability', available ? 'available' : 'unavailable']"
+      >{{ available ? 'DISPONIBLE' : 'NO DISPONIBLE' }}</span>
+    </div>
+
+    <p
+      v-if="state.kind === 'loading'"
+      role="status"
+    >
+      Cargando ausencias…
+    </p>
+    <LoadError
+      v-else-if="state.kind === 'error'"
+      :message="`No se han podido pedir las ausencias: ${state.error.message}`"
+      :code="state.error.code"
+      :retry="state.error.retry"
+      @retry="load()"
+    />
+    <p
+      v-else-if="rows.length === 0"
+      class="empty"
+    >
+      No tiene ausencias apuntadas en esta temporada.
+    </p>
+    <table
+      v-else
+      class="absences-table"
+    >
+      <thead>
+        <tr>
+          <th scope="col">
+            Motivo
+          </th>
+          <th scope="col">
+            Desde
+          </th>
+          <th scope="col">
+            Vuelta prevista
+          </th>
+          <th scope="col">
+            Vuelta
+          </th>
+          <th scope="col">
+            Comentario
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="row in rows"
+          :key="row.id"
+          class="row"
+        >
+          <th
+            scope="row"
+            class="reason"
+          >
+            {{ row.reason }}
+          </th>
+          <td class="start">
+            <span class="label">Desde </span>{{ row.start }}
+          </td>
+          <td class="expected">
+            <span class="label">Vuelta prevista </span>{{ row.expected ?? '—' }}
+          </td>
+          <td class="back">
+            <template v-if="row.back.kind === 'enCurso'">
+              <span class="running">EN CURSO</span>
+              <span
+                v-if="row.back.returnDate"
+                class="under"
+              >vuelve el {{ formatAbsenceDay(row.back.returnDate) }}</span>
+            </template>
+            <span
+              v-else-if="row.back.kind === 'porEmpezar'"
+              class="coming"
+            >EMPIEZA EL {{ formatAbsenceDay(row.back.startDate, false).toUpperCase() }}</span>
+            <template v-else>
+              <span class="label">Vuelta </span>{{ formatAbsenceDay(row.back.returnDate) }}
+            </template>
+          </td>
+          <td
+            class="comment"
+            :title="row.comment"
+          >
+            {{ row.comment ?? '' }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</template>
+
+<style scoped>
+.absences {
+  margin: 1.5rem 0 1rem;
+}
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+/* La disponibilidad, con su color y siempre con su texto (LLD-B §9.4). */
+.availability {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.available {
+  color: var(--p-estado-bien);
+}
+.unavailable,
+.running {
+  color: var(--p-estado-fallo);
+  font-weight: 700;
+}
+.coming {
+  color: var(--p-estado-aviso);
+  font-weight: 700;
+}
+.under {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--p-text-muted-color);
+}
+.empty {
+  color: var(--p-text-muted-color);
+}
+.absences-table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  background: var(--p-content-background);
+  font-size: 0.9375rem;
+}
+th,
+td {
+  padding: 0.375rem 0.5rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+thead th {
+  font-size: 0.8125rem;
+  color: var(--p-text-muted-color);
+  white-space: nowrap;
+}
+.reason {
+  font-weight: 600;
+}
+.start,
+.expected,
+.back {
+  white-space: nowrap;
+}
+/* En la tabla, la cabecera ya dice qué es cada fecha; en la ficha del móvil, lo dice delante. */
+.label {
+  display: none;
+}
+/* El comentario, cortado en la tabla; entero al pasar el ratón (D-141). */
+.comment {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* En el móvil, cada ausencia es una ficha: el motivo y la vuelta; las dos fechas; y el comentario. */
+@media (max-width: 40rem) {
+  .absences-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .absences-table,
+  .absences-table tbody {
+    display: block;
+  }
+  .absences-table tr.row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'reason back'
+      'start expected'
+      'comment comment';
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+  .absences-table th,
+  .absences-table td {
+    padding: 0;
+    border: none;
+  }
+  .label {
+    display: inline;
+    color: var(--p-text-muted-color);
+  }
+  .reason {
+    grid-area: reason;
+  }
+  .back {
+    grid-area: back;
+    text-align: right;
+  }
+  .start {
+    grid-area: start;
+  }
+  .expected {
+    grid-area: expected;
+    text-align: right;
+  }
+  .comment {
+    grid-area: comment;
+    max-width: none;
+    white-space: normal;
+  }
+  .comment:empty {
+    display: none;
+  }
+}
+</style>

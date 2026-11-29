@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { notice } from '../../notice'
@@ -39,7 +39,9 @@ function player(fields: Record<string, unknown> = {}) {
 const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', modality: 'futbol_11', isOwn: true, clubName: 'Celtic', displayName: 'Celtic Cadete A', createdAt: 'x', updatedAt: 'x' }
 const problem = (status: number, code: string) => Response.json({ type: 'about:blank', title: 'x', status, code }, { status })
 
-function fakeServer(fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response } = {}) {
+function fakeServer(
+  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: () => Response } = {},
+) {
   const server = { asked: [] as string[], player: player(fields.player) as Record<string, unknown> }
   vi.stubGlobal('fetch', async (request: Request) => {
     const url = new URL(request.url)
@@ -56,6 +58,7 @@ function fakeServer(fields: { player?: Record<string, unknown>; seasons?: unknow
     if (path.startsWith('/players/')) return problem(404, 'PLAYER_NOT_FOUND')
     if (path === '/players') return Response.json([server.player])
     if (path === `/teams/${TEAM}`) return Response.json(team)
+    if (path === '/absences') return fields.absences ? fields.absences() : Response.json([])
     throw new Error(`Petición no esperada: ${request.method} ${path}`)
   })
   return server
@@ -255,5 +258,77 @@ describe('corregir y dar de baja desde la ficha', () => {
     await title()
 
     expect(screen.getByRole('button', { name: 'Corregir' })).toBeInTheDocument()
+  })
+})
+
+describe('las ausencias (plan R8, DW-30)', () => {
+  // Hoy, 10 de diciembre en Madrid.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  function absence(fields: Record<string, unknown>) {
+    return { id: String(fields.id ?? 'a'), playerId: PLAYER, type: 'lesion', startDate: '2026-12-01', isActive: true, createdAt: 'x', updatedAt: 'x', ...fields }
+  }
+
+  test('sin ausencias, «DISPONIBLE» y la frase; pide las del jugador', async () => {
+    const server = fakeServer()
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    expect(await within(section).findByText('No tiene ausencias apuntadas en esta temporada.')).toBeInTheDocument()
+    expect(within(section).getByText('DISPONIBLE')).toBeInTheDocument()
+    expect(server.asked).toContain('GET /absences')
+  })
+
+  test('con una en curso, «NO DISPONIBLE», y las abiertas arriba', async () => {
+    fakeServer({
+      absences: () =>
+        Response.json([
+          absence({ id: 'vieja', type: 'enfermedad', startDate: '2026-10-01', actualReturnDate: '2026-10-08' }),
+          absence({ id: 'lesion', expectedReturnDate: '2027-01-06', comment: 'Esguince de tobillo' }),
+          absence({ id: 'sancion', type: 'sancion', startDate: '2026-12-13' }),
+        ]),
+    })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    await within(section).findByText('NO DISPONIBLE')
+    const rows = within(section).getAllByRole('row').slice(1)
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent?.trim())).toEqual(['Sanción', 'Lesión', 'Enfermedad'])
+    expect(rows[0]).toHaveTextContent('EMPIEZA EL 13 DIC')
+    expect(rows[1]).toHaveTextContent('EN CURSO')
+    expect(rows[1]).toHaveTextContent('6 ene 2027')
+    expect(within(rows[1]!).getByText('Esguince de tobillo')).toHaveAttribute('title', 'Esguince de tobillo')
+    expect(rows[2]).toHaveTextContent('8 oct 2026')
+  })
+
+  test('solo una que aún no ha empezado: sigue «DISPONIBLE»', async () => {
+    fakeServer({ absences: () => Response.json([absence({ type: 'sancion', startDate: '2026-12-13' })]) })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    expect(await within(section).findByText('EMPIEZA EL 13 DIC')).toBeInTheDocument()
+    expect(within(section).getByText('DISPONIBLE')).toBeInTheDocument()
+  })
+
+  test('con la vuelta apuntada para un día que aún no ha llegado, «EN CURSO» y la fecha debajo (D-142)', async () => {
+    fakeServer({ absences: () => Response.json([absence({ actualReturnDate: '2026-12-15' })]) })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    expect(await within(section).findByText('EN CURSO')).toBeInTheDocument()
+    expect(within(section).getByText('vuelve el 15 dic 2026')).toBeInTheDocument()
+  })
+
+  test('si la petición falla, la sección lo dice y la ficha se ve igual', async () => {
+    fakeServer({ absences: () => problem(500, 'INTERNAL_ERROR') })
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: /Ausencias/ })
+    expect(await within(section).findByText(/No se han podido pedir las ausencias/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Juan Carlos/i)
   })
 })
