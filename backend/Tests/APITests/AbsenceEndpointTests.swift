@@ -18,7 +18,7 @@ import TestSupport
 /// `AppearanceEndpointTests`, en su propio *schema*: hoy es el 4 de octubre de 2025, en
 /// la temporada 2025/26; Luis es de la 2024/25 (pasada) y Raúl de la 2023/24
 /// (archivada).
-@Suite("Absences · §5.1 · apuntar, leer y listar las ausencias, por HTTP",
+@Suite("Absences · §5.1 · las cinco operaciones de las ausencias, por HTTP",
        .serialized,
        .enabled(if: DatabaseAvailability.isReachable, "\(DatabaseAvailability.skipReason)"))
 struct AbsenceEndpointTests {
@@ -311,5 +311,211 @@ struct AbsenceEndpointTests {
                 #expect(try A.code(response) == code)
             }
         }
+    }
+
+    // ── Corregir (R8.8, D-139) ──────────────────────────────────────────────
+
+    static func put(_ app: Application, _ id: String, _ json: String)
+        async throws -> Components.Schemas.AbsenceResponse
+    {
+        let box = ResponseBox()
+        try await send(app, .PUT, "/v1/absences/\(id)", json: json) { (response: TestingHTTPResponse) async throws in
+            #expect(response.status == .ok)
+            box.absence = try A.decode(Components.Schemas.AbsenceResponse.self, response)
+        }
+        return try #require(box.absence)
+    }
+
+    /// La ausencia entera, como la manda la web: lo que no se pasa, vacío.
+    static func whole(type: String = "lesion", start: String = "2025-10-01", expected: String? = nil,
+                      actual: String? = nil, comment: String? = nil) -> String {
+        func value(_ v: String?) -> String { v.map { #""\#($0)""# } ?? "null" }
+        return #"{"type": "\#(type)", "startDate": "\#(start)", "expectedReturnDate": \#(value(expected)), "#
+            + #""actualReturnDate": \#(value(actual)), "comment": \#(value(comment))}"#
+    }
+
+    @Test("updateAbsence cambia cada campo y responde con la ausencia entera")
+    func updateChangesEveryField() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s))
+            let updated = try await Self.put(app, created.id, Self.whole(
+                type: "enfermedad", start: "2025-09-28", expected: "2025-10-10", comment: "gripe"))
+            #expect(updated.id == created.id)
+            #expect(updated.playerId == "\(s.juan)")
+            #expect(updated._type == .enfermedad)
+            #expect(updated.startDate == "2025-09-28")
+            #expect(updated.expectedReturnDate == "2025-10-10")
+            #expect(updated.comment == "gripe")
+            #expect(updated.isActive)
+        }
+    }
+
+    @Test("lo que no llega queda vacío: la vuelta prevista y el comentario se quitan (D-139)")
+    func missingFieldsAreCleared() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(
+                s, extra: #""expectedReturnDate": "2025-10-20", "comment": "esguince""#))
+            let updated = try await Self.put(app, created.id, Self.whole())
+            #expect(updated.expectedReturnDate == nil)
+            #expect(updated.comment == nil)
+        }
+    }
+
+    @Test("dar de alta es poner la vuelta: hoy la cierra, una futura la deja en curso (D-40, D-142)", arguments: [
+        ("2025-10-04", false), ("2025-10-08", true),
+    ])
+    func givingTheReturn(_ actual: String, _ active: Bool) async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s))
+            let updated = try await Self.put(app, created.id, Self.whole(actual: actual))
+            #expect(updated.actualReturnDate == actual)
+            #expect(updated.isActive == active)
+        }
+    }
+
+    @Test("reabrir es mandarla con la vuelta vacía (D-139)")
+    func reopening() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s, extra: #""actualReturnDate": "2025-10-02""#))
+            let updated = try await Self.put(app, created.id, Self.whole())
+            #expect(updated.actualReturnDate == nil)
+            #expect(updated.isActive)
+        }
+    }
+
+    @Test("reabrir con otra del mismo tipo sin vuelta es 409 ABSENCE_ALREADY_OPEN (D-39)")
+    func reopeningWithAnotherOpenIsConflict() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let closed = try await Self.create(app, Self.absenceJSON(
+                s, start: "2025-09-01", extra: #""actualReturnDate": "2025-09-10""#))
+            _ = try await Self.create(app, Self.absenceJSON(s))
+            try await Self.send(app, .PUT, "/v1/absences/\(closed.id)", json: Self.whole(start: "2025-09-01")) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .conflict)
+                #expect(try A.code(response) == "ABSENCE_ALREADY_OPEN")
+            }
+        }
+    }
+
+    @Test("corregir sin cambiar el tipo no choca consigo misma")
+    func updatingItselfDoesNotClash() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s))
+            let updated = try await Self.put(app, created.id, Self.whole(comment: "sigue"))
+            #expect(updated.comment == "sigue")
+        }
+    }
+
+    @Test("lo que la corrección no cumple es 422, con su código", arguments: [
+        ("vuelta antes del inicio", "INVALID_VALUE"),
+        ("inicio fuera de la temporada", "INVALID_VALUE"),
+        ("temporada archivada", "SEASON_ARCHIVED"),
+    ])
+    func updateRejections(_ case: String, _ code: String) async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let (id, json): (String, String)
+            switch `case` {
+            case "vuelta antes del inicio":
+                id = try await Self.create(app, Self.absenceJSON(s)).id
+                json = Self.whole(actual: "2025-09-30")
+            case "inicio fuera de la temporada":
+                id = try await Self.create(app, Self.absenceJSON(s)).id
+                json = Self.whole(start: "2026-07-01")
+            default:
+                id = try await Self.archivedAbsence(app, s)
+                json = Self.whole(start: "2023-10-01")
+            }
+            try await Self.send(app, .PUT, "/v1/absences/\(id)", json: json) { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try A.code(response) == code)
+            }
+        }
+    }
+
+    @Test("la ausencia de un jugador dado de baja se puede dar de alta (D-140, punto 3)")
+    func closingTheAbsenceOfADroppedPlayer() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s))
+            try await Self.send(app, .DELETE, "/v1/players/\(s.juan)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .noContent)
+            }
+            let updated = try await Self.put(app, created.id, Self.whole(actual: "2025-10-04"))
+            #expect(updated.actualReturnDate == "2025-10-04")
+        }
+    }
+
+    @Test("corregir una que no existe es 404 ABSENCE_NOT_FOUND")
+    func updateUnknownIsNotFound() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, _ in
+            try await Self.send(app, .PUT, "/v1/absences/\(UUID())", json: Self.whole()) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .notFound)
+                #expect(try A.code(response) == "ABSENCE_NOT_FOUND")
+            }
+        }
+    }
+
+    // ── Borrar (R8.8) ───────────────────────────────────────────────────────
+
+    @Test("deleteAbsence la borra: ya no se lee ni sale en la lista")
+    func deleteRemovesIt() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s))
+            try await Self.send(app, .DELETE, "/v1/absences/\(created.id)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .noContent)
+            }
+            try await Self.send(app, .GET, "/v1/absences/\(created.id)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .notFound)
+            }
+            let list = try await Self.list(app, "playerId=\(s.juan)")
+            #expect(list.isEmpty)
+        }
+    }
+
+    @Test("la borrada no cuenta: se apunta otra del mismo tipo (D-39)")
+    func deletedDoesNotBlock() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s))
+            try await Self.send(app, .DELETE, "/v1/absences/\(created.id)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .noContent)
+            }
+            _ = try await Self.create(app, Self.absenceJSON(s, start: "2025-10-02"))
+        }
+    }
+
+    @Test("borrar una que no existe, o ya borrada, es 404 ABSENCE_NOT_FOUND")
+    func deleteUnknownIsNotFound() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let created = try await Self.create(app, Self.absenceJSON(s))
+            try await Self.send(app, .DELETE, "/v1/absences/\(created.id)") { _ in }
+            for id in [created.id, UUID().uuidString] {
+                try await Self.send(app, .DELETE, "/v1/absences/\(id)") { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == .notFound)
+                    #expect(try A.code(response) == "ABSENCE_NOT_FOUND")
+                }
+            }
+        }
+    }
+
+    @Test("en una temporada archivada no se borra: 422 SEASON_ARCHIVED (D-140)")
+    func deleteInArchivedSeason() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let id = try await Self.archivedAbsence(app, s)
+            try await Self.send(app, .DELETE, "/v1/absences/\(id)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try A.code(response) == "SEASON_ARCHIVED")
+            }
+        }
+    }
+
+    /// Una ausencia de Raúl, de la temporada archivada. **Por SQL**: la API ya no deja
+    /// escribir en ella, que es lo que se prueba (como `moveRowToSeason` en la web).
+    static func archivedAbsence(_ app: Application, _ s: A.Seeded) async throws -> String {
+        let id = UUID()
+        try await (app.db(.control) as! any SQLDatabase).raw("""
+            INSERT INTO \(ident: "\(A.prefix)\(slug)").absences (id, player_id, type, start_date, created_at, updated_at)
+            VALUES (\(bind: id), \(bind: s.enArchivada.raw), 'lesion', '2023-10-01', now(), now())
+            """).run()
+        return id.uuidString
     }
 }

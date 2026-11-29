@@ -11,6 +11,10 @@ public protocol AbsenceRepository: Sendable {
     /// sola consulta, sin el N+1 (`D-38`).
     func list(playerIDs: [PlayerID]) async throws -> [Absence]
 
+    /// La temporada de la fila del jugador, **también si está dada de baja** (`D-140`,
+    /// punto 3: la ausencia que se queda abierta al cambiarlo de equipo se cierra a mano).
+    func seasonID(of playerID: PlayerID) async throws -> SeasonID?
+
     /// *Upsert* por `id`; el id lo pone el caso de uso.
     func save(_ absence: Absence) async throws
 

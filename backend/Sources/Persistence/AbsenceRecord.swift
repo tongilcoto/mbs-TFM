@@ -131,6 +131,11 @@ public struct FluentAbsenceRepository: AbsenceRepository {
             .map { try $0.toDomain() }
     }
 
+    public func seasonID(of playerID: PlayerID) async throws -> SeasonID? {
+        try await PlayerRecord.query(on: database).withDeleted().filter(\.$id == playerID.raw).first()
+            .map { SeasonID(raw: $0.$season.id) }
+    }
+
     public func save(_ absence: Absence) async throws {
         if let existing = try await AbsenceRecord.find(absence.id.raw, on: database) {
             existing.apply(absence)

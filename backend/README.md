@@ -62,7 +62,8 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `GET /v1/teams/{id}/registrations/{seasonId}/reinforcements`                          | Backoffice R7.9: los refuerzos de la plantilla, ya contados (`D-128`, la operación 89) |
 | `GET /v1/absences/{id}` · `POST /v1/absences`                                        | Backoffice R8.6: una ausencia, con `isActive` según el día de hoy (`D-38`, `D-142`); una sin vuelta de cada tipo (`D-39`); en la temporada pasada sí y en la archivada no (`D-140`) |
 | `GET /v1/absences?playerId=` \| `?teamId=&seasonId=`                                 | Backoffice R8.7: las de un jugador o las de una plantilla, en una consulta; por inicio, con `active` y `type` (`D-38`, `D-40`) |
-| Las otras 42 del *spec*                                                               | ⛔ no generadas — [§7](#7-el-spec) |
+| `PUT /v1/absences/{id}` · `DELETE /v1/absences/{id}`                                 | Backoffice R8.8: corregir con la ausencia entera (`D-139`), que es también dar de alta y reabrir; borrar lo apuntado por error (`D-40`), y la borrada no cuenta para el 409 |
+| Las otras 40 del *spec*                                                               | ⛔ no generadas — [§7](#7-el-spec) |
 
 **La tabla solo recoge lo que se puede llamar por HTTP, no todo lo que está hecho.** De F1 a F5 no se añadió
 ningún endpoint, y era lo previsto: la ingesta se lanza con un comando (`ingest`), no desde la API (§2.3-b).

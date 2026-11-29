@@ -987,6 +987,7 @@ struct FakeAbsenceRepository: AbsenceRepository {
     func find(_ id: AbsenceID) async throws -> Absence? { nil }
     func list(playerID: PlayerID) async throws -> [Absence] { [] }
     func list(playerIDs: [PlayerID]) async throws -> [Absence] { [] }
+    func seasonID(of playerID: PlayerID) async throws -> SeasonID? { nil }
     func save(_ absence: Absence) async throws {}
     func delete(_ id: AbsenceID) async throws {}
 }

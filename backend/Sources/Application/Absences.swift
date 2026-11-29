@@ -23,6 +23,20 @@ public struct AbsenceRepositories: Sendable {
         return season
     }
 
+    /// La ausencia de la ruta y la temporada de su jugador. La ausencia que no existe, o
+    /// está borrada, es el 404 de la ruta. **El jugador dado de baja también cuenta**:
+    /// su ausencia abierta se cierra a mano (`D-140`, punto 3).
+    func absenceAndSeason(_ id: AbsenceID) async throws -> (Absence, Season) {
+        guard let absence = try await absences.find(id) else {
+            throw ApplicationError.absenceNotFound(id: "\(id)")
+        }
+        guard let seasonID = try await absences.seasonID(of: absence.playerID),
+              let season = try await seasons.find(seasonID) else {
+            throw ApplicationError.absenceNotFound(id: "\(id)")
+        }
+        return (absence, season)
+    }
+
     /// **Una sin vuelta real de cada tipo** (`D-39`), mirada antes de escribir: el 409.
     /// La base la sostiene también, con `uq_absences_open`.
     func requireFits(_ absence: Absence) async throws {
@@ -150,3 +164,62 @@ public struct CreateAbsence: Sendable {
         return absence
     }
 }
+
+/// `PUT /v1/absences/{id}` (R8.8): corregir con **la ausencia entera** (`D-139`): lo
+/// que no llega queda vacío. Es también dar de alta (la vuelta real) y reabrir (la
+/// vuelta vacía), con el 409 si ya hay otra del mismo tipo sin vuelta (`D-39`).
+public struct UpdateAbsence: Sendable {
+    private let r: AbsenceRepositories
+    private let clock: any Clock
+
+    public init(repositories: AbsenceRepositories, clock: any Clock) {
+        self.r = repositories
+        self.clock = clock
+    }
+
+    public struct Command: Sendable {
+        public let type: AbsenceType
+        public let startDate: Date
+        public let expectedReturnDate: Date?
+        public let actualReturnDate: Date?
+        public let comment: String?
+
+        public init(type: AbsenceType, startDate: Date, expectedReturnDate: Date? = nil,
+                    actualReturnDate: Date? = nil, comment: String? = nil) {
+            self.type = type
+            self.startDate = startDate
+            self.expectedReturnDate = expectedReturnDate
+            self.actualReturnDate = actualReturnDate
+            self.comment = comment
+        }
+    }
+
+    public func execute(_ id: AbsenceID, _ command: Command) async throws -> Absence {
+        let (absence, season) = try await r.absenceAndSeason(id)
+        try RosterRules.requireNotArchived(season)
+        let dates = try AbsenceDates(start: command.startDate, expectedReturn: command.expectedReturnDate,
+                                     actualReturn: command.actualReturnDate)
+        try dates.requireStart(in: season)
+        let updated = Absence(
+            id: absence.id, playerID: absence.playerID, type: command.type, dates: dates,
+            comment: try EntryComment.make(command.comment), createdAt: absence.createdAt, updatedAt: clock.now())
+        try await r.requireFits(updated)
+        try await r.absences.save(updated)
+        return updated
+    }
+}
+
+/// `DELETE /v1/absences/{id}` (R8.8): **lo apuntado por error se borra**, no se cierra
+/// (`D-40`). Borrado lógico (`D-36`); la borrada no cuenta para el 409 (`D-39`). En una
+/// temporada archivada, no (`D-140`).
+public struct DeleteAbsence: Sendable {
+    private let r: AbsenceRepositories
+    public init(repositories: AbsenceRepositories) { self.r = repositories }
+
+    public func execute(_ id: AbsenceID) async throws {
+        let (_, season) = try await r.absenceAndSeason(id)
+        try RosterRules.requireNotArchived(season)
+        try await r.absences.delete(id)
+    }
+}
+

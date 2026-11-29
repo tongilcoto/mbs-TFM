@@ -73,6 +73,8 @@ filter:
     - listTeamReinforcements  # R7.9 — los refuerzos de la plantilla, ya contados: la operación 89 (D-128)
     - listAbsences            # R8.7 — las de un jugador o las de una plantilla, por inicio, con los filtros active y type
     - getAbsence              # R8.6 — una ausencia, con isActive según el día de hoy (D-38, D-142)
+    - updateAbsence           # R8.8 — corregir con la ausencia entera (PUT, D-139): dar de alta, reabrir, quitar la vuelta prevista
+    - deleteAbsence           # R8.8 — borrar lo apuntado por error, borrado lógico (D-40); la borrada no cuenta para el 409
     - createAbsence           # R8.6 — apuntar una ausencia: una sin vuelta de cada tipo (D-39), la pasada sí y la archivada no (D-140)
 
   # D-109: las listas cerradas que llevan nombres en el catálogo (`x-enum-names`), se usen ya o no. El generador

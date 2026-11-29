@@ -79,6 +79,43 @@ extension APIHandler {
         return .created(.init(body: .json(absence.toResponse(on: clock.now()))))
     }
 
+    public func updateAbsence(_ input: Operations.updateAbsence.Input) async throws
+        -> Operations.updateAbsence.Output
+    {
+        let actor = try actors.currentActor()
+        guard let id = Self.absenceID(input.path.absenceId) else {
+            return .notFound(.init(body: .application_problem_plus_json(Self.absenceNotFound(input.path.absenceId))))
+        }
+        let body: Components.Schemas.UpdateAbsenceRequest
+        switch input.body {
+        case .json(let json): body = json
+        }
+        // **La ausencia entera** (`D-139`): lo que no llega queda vacío.
+        let command = UpdateAbsence.Command(
+            type: body._type.toDomain(), startDate: try Self.day(body.startDate, field: "startDate"),
+            expectedReturnDate: try body.expectedReturnDate.map { try Self.day($0, field: "expectedReturnDate") },
+            actualReturnDate: try body.actualReturnDate.map { try Self.day($0, field: "actualReturnDate") },
+            comment: body.comment)
+        let clock = self.clock
+        let absence = try await unitOfWork.withRepositories(actor: actor) { r in
+            try await UpdateAbsence(repositories: Self.absenceRepositories(r), clock: clock).execute(id, command)
+        }
+        return .ok(.init(body: .json(absence.toResponse(on: clock.now()))))
+    }
+
+    public func deleteAbsence(_ input: Operations.deleteAbsence.Input) async throws
+        -> Operations.deleteAbsence.Output
+    {
+        let actor = try actors.currentActor()
+        guard let id = Self.absenceID(input.path.absenceId) else {
+            return .notFound(.init(body: .application_problem_plus_json(Self.absenceNotFound(input.path.absenceId))))
+        }
+        try await unitOfWork.withRepositories(actor: actor) { r in
+            try await DeleteAbsence(repositories: Self.absenceRepositories(r)).execute(id)
+        }
+        return .noContent(.init())
+    }
+
     // ── Ayudantes ───────────────────────────────────────────────────────────
 
     static func absenceRepositories(_ r: any Repositories) -> AbsenceRepositories {
