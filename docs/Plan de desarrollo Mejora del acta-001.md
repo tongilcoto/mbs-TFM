@@ -211,7 +211,8 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 |------|-----|--------|
 | — | El aviso de Foundation, fuera del plan | `66be4ce` |
 | `MA.0` | Las siete decisiones, este plan y las bitácoras (`D-143` a `D-148`, `DW-34`) | `bfcd2c2` |
-| `MA.1` | La carga del acta escribe su marcador en el partido, con «finalizado» (`D-143`): tres pruebas de la carga (por jugar, con el del calendario, sin marcador) y el marcador en la de Postgres | este commit |
+| `MA.1` | La carga del acta escribe su marcador en el partido, con «finalizado» (`D-143`): tres pruebas de la carga (por jugar, con el del calendario, sin marcador) y el marcador en la de Postgres | `e811d60` |
+| `MA.2` | La racha hasta la última jornada jugada (`D-144`) y `positionRoundNumber` en el resumen de la portada (`DW-34`): catálogo, caso de uso, respuesta; dos pruebas del dominio, y el campo en las del caso de uso y de la API. Censo en verde | este commit |
 
 ---
 

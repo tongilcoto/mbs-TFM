@@ -88,7 +88,8 @@ public struct CompetitionSummaries: Sendable {
                         summary: CompetitionSummary(
                             position: summary.position, form: summary.form,
                             lastMatch: line(summary.lastMatch), nextMatch: line(summary.nextMatch),
-                            nextOpponentPosition: summary.nextOpponentPosition))
+                            nextOpponentPosition: summary.nextOpponentPosition,
+                            positionRoundNumber: summary.positionRoundNumber))
                 },
                 rosterSyncedAt: registration.rosterSyncedAt)
         }
@@ -106,6 +107,8 @@ public struct CompetitionSummaries: Sendable {
 /// `MatchResponse`.
 public struct CompetitionSummary: Equatable, Sendable {
     public let position: Int?
+    /// La jornada de la clasificación del puesto (`DW-34`).
+    public let positionRoundNumber: Int?
     public let form: [FormEntry]
     public let lastMatch: ListMatches.Line?
     public let nextMatch: ListMatches.Line?
@@ -113,9 +116,10 @@ public struct CompetitionSummary: Equatable, Sendable {
 
     public init(
         position: Int?, form: [FormEntry], lastMatch: ListMatches.Line?, nextMatch: ListMatches.Line?,
-        nextOpponentPosition: Int?
+        nextOpponentPosition: Int?, positionRoundNumber: Int? = nil
     ) {
         self.position = position
+        self.positionRoundNumber = positionRoundNumber
         self.form = form
         self.lastMatch = lastMatch
         self.nextMatch = nextMatch

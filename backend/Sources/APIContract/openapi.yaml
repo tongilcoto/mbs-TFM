@@ -5792,7 +5792,7 @@ components:
 
         **Cada parte es nula (o vacía) si no hay dato**: sin clasificación, ni puesto ni racha; sin partidos
         jugados, sin último; con la competición acabada, sin próximo.
-      required: [position, form, lastMatch, nextMatch, nextOpponentPosition]
+      required: [position, positionRoundNumber, form, lastMatch, nextMatch, nextOpponentPosition]
       properties:
         position:
           type: [integer, 'null']
@@ -5803,13 +5803,25 @@ components:
             tiene tabla (D-113). No se deduce de `Round.isCurrent`, que señala la primera por jugar. Nulo si
             todavía no hay ninguna.
           examples: [3]
+        positionRoundNumber:
+          type: [integer, 'null']
+          minimum: 1
+          readOnly: true
+          description: |
+            **La jornada de la clasificación de `position`** (DW-34): la de la jornada más alta que tiene tabla. Va
+            aparte porque **el puesto puede ir por detrás de la racha**: el partido toma su marcador del acta el
+            mismo día (D-143), y la federación publica la clasificación uno o dos días después. El cliente lo avisa
+            cuando es anterior a la jornada de `form[0]`. Nulo si no hay clasificación.
+          examples: [9]
         form:
           type: array
           readOnly: true
           maxItems: 5
           description: |
-            **La racha** de esa misma fila, la que da `StandingResponse.form`: las últimas 5 jornadas del equipo,
-            la más reciente primero, con la de descanso como una más (D-114). Vacía si no hay clasificación.
+            **La racha** del equipo: sus últimas 5 jornadas, la más reciente primero, con la de descanso como una
+            más (D-114). **Llega hasta la última jornada jugada** (D-144): la de la última clasificación o la del
+            último partido con marcador, la que vaya más lejos; así que puede ir una jornada por delante de
+            `StandingResponse.form` y de `position`. Vacía si no hay clasificación.
           items:
             $ref: '#/components/schemas/FormEntry'
         lastMatch:
