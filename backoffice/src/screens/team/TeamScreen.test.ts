@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { club } from '../../club'
@@ -122,6 +122,7 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
       return Response.json({ page, perPage, total: server.matches.length, data })
     }
     if (path === '/absences') {
+      if (server.absencesFail) return problem(503, 'DATABASE_UNAVAILABLE')
       const playerId = url.searchParams.get('playerId')
       return Response.json(server.absences.filter((a) => !playerId || (a as { playerId: string }).playerId === playerId))
     }
@@ -168,6 +169,7 @@ const defaults = {
   reinforcements: [] as unknown[] | Response,
   // Las ausencias (plan R8): por omisión, ninguna. Lo que se manda al darlas de alta, en `sentAbsences`.
   absences: [] as unknown[],
+  absencesFail: false,
   // La sincronización de la plantilla (R6.16): la fecha de la inscripción, si el equipo está enganchado, y qué
   // contesta el servidor al sincronizar (por omisión, todos federados y un resumen).
   rosterSyncedAt: null as string | null,
@@ -906,6 +908,68 @@ describe('la pestaña Plantilla (plan R6, §3)', () => {
 
       await rosterTable('2025/26')
       expect(screen.queryByRole('button', { name: /^Corregir/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('la columna «Disponibilidad» (plan R8, DW-31, DW-32)', () => {
+    // Hoy, 10 de diciembre en Madrid.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const absence = (fields: Record<string, unknown>) => ({
+      id: String(fields.id ?? 'x'),
+      playerId: 'a',
+      type: 'lesion',
+      startDate: '2026-12-05',
+      isActive: true,
+      createdAt: 'x',
+      updatedAt: 'x',
+      ...fields,
+    })
+    // La celda de la disponibilidad de cada jugador, en el orden de la tabla.
+    async function availabilityCells() {
+      const table = await rosterTable()
+      const column = within(table).getAllByRole('columnheader').findIndex((th) => th.textContent?.trim() === 'Disponibilidad')
+      return within(table).getAllByRole('row').slice(1).map((row) => row.querySelectorAll('td')[column]!)
+    }
+
+    test('una sola petición, las de la plantilla sin el filtro de en curso; disponible, vacía', async () => {
+      const server = fakeServer()
+      await openTeam(plantilla)
+
+      const cells = await availabilityCells()
+      expect(cells.map((cell) => cell.textContent?.trim())).toEqual(['', ''])
+      expect(server.asked.filter((asked) => asked.startsWith('GET /absences'))).toEqual([`GET /absences?teamId=${TEAM}&seasonId=id-2026`])
+    })
+
+    test('con una en curso, «NO DISPONIBLE» y su línea', async () => {
+      fakeServer({ absences: [absence({ expectedReturnDate: '2027-01-06', comment: 'Esguince' })] })
+      await openTeam(plantilla)
+
+      const [marcos] = await availabilityCells()
+      await waitFor(() => expect(marcos).toHaveTextContent('NO DISPONIBLE'))
+      expect(within(marcos!).getByText(/Lesión · desde 5 dic · vuelve 6 ene/)).toHaveAttribute('title', 'Esguince')
+    })
+
+    test('con una que aún no ha empezado, «A PARTIR DEL 13 DIC», sin «NO DISPONIBLE»', async () => {
+      fakeServer({ absences: [absence({ type: 'sancion', startDate: '2026-12-13' })] })
+      await openTeam(plantilla)
+
+      const [marcos] = await availabilityCells()
+      await waitFor(() => expect(marcos).toHaveTextContent('A PARTIR DEL 13 DIC'))
+      expect(marcos).toHaveTextContent('Sanción · desde 13 dic · sin fecha de vuelta')
+      expect(marcos).not.toHaveTextContent('NO DISPONIBLE')
+    })
+
+    test('si no se pueden pedir, la tabla se ve igual y un aviso lo dice', async () => {
+      fakeServer({ absencesFail: true })
+      await openTeam(plantilla)
+
+      expect(await screen.findByText(/No se han podido pedir las ausencias/)).toBeInTheDocument()
+      expect(within(await rosterTable()).getAllByRole('row')).toHaveLength(3)
     })
   })
 

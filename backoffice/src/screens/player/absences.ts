@@ -68,3 +68,44 @@ export function closingOnLeave(absences: Absence[], today: string): { absence: A
     .filter((absence) => isOpen(absence, today) && !absence.actualReturnDate)
     .map((absence) => ({ absence, returnDate: absence.startDate > today ? absence.startDate : today }))
 }
+
+// ── La columna «Disponibilidad» de la Plantilla (plan R8, §3; DW-31, DW-32) ──
+
+// Un bloque de la celda: su rótulo y una línea por ausencia. «NO DISPONIBLE» (rojo) con las en curso; «A PARTIR DEL 13
+// DIC» (ámbar) con cada una que aún no ha empezado. Disponible y sin nada por venir, ninguno: la celda, vacía.
+export interface AvailabilityBlock {
+  tone: 'fallo' | 'aviso'
+  label: string
+  lines: { text: string; comment?: string }[]
+}
+
+// «Lesión · desde 5 dic · vuelve 6 ene», o «· sin fecha de vuelta». La vuelta real si está apuntada (D-142); si no, la
+// prevista. El comentario, aparte, al final (D-141).
+export function availabilityLine(absence: Absence): { text: string; comment?: string } {
+  const back = absence.actualReturnDate ?? absence.expectedReturnDate
+  const text = `${absenceNames[absence.type]} · desde ${formatAbsenceDay(absence.startDate, false)} · ${
+    back ? `vuelve ${formatAbsenceDay(back, false)}` : 'sin fecha de vuelta'
+  }`
+  return absence.comment ? { text, comment: absence.comment } : { text }
+}
+
+export function availabilityOf(absences: Absence[], today: string): AvailabilityBlock[] {
+  const byStart = [...absences].sort((a, b) => a.startDate.localeCompare(b.startDate))
+  const running = byStart.filter((absence) => absenceState(absence, today) === 'enCurso')
+  const coming = byStart.filter((absence) => absenceState(absence, today) === 'porEmpezar')
+  return [
+    ...(running.length > 0 ? [{ tone: 'fallo' as const, label: 'NO DISPONIBLE', lines: running.map(availabilityLine) }] : []),
+    ...coming.map((absence) => ({
+      tone: 'aviso' as const,
+      label: `A PARTIR DEL ${formatAbsenceDay(absence.startDate, false).toUpperCase()}`,
+      lines: [availabilityLine(absence)],
+    })),
+  ]
+}
+
+// Las ausencias de una plantilla, repartidas por jugador.
+export function absencesByPlayer(absences: Absence[]): Map<string, Absence[]> {
+  const byPlayer = new Map<string, Absence[]>()
+  for (const absence of absences) byPlayer.set(absence.playerId, [...(byPlayer.get(absence.playerId) ?? []), absence])
+  return byPlayer
+}

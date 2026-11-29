@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, sheetOrder, closingOnLeave } from './absences'
+import { absenceState, coversDay, formatAbsenceDay, isOpen, madridToday, sheetOrder, closingOnLeave, availabilityOf, absencesByPlayer } from './absences'
 
 // Las reglas de fechas de las ausencias (plan R8, §3), sin pintar nada.
 
@@ -90,5 +90,56 @@ describe('al dar de baja al jugador, sus abiertas se dan de alta (R8.13)', () =>
       ['en-curso', TODAY],
       ['por-empezar', '2026-12-13'],
     ])
+  })
+})
+
+describe('la columna «Disponibilidad» de la Plantilla (DW-31, DW-32)', () => {
+  const absence = (fields: Record<string, unknown>) =>
+    ({ id: 'a', playerId: 'p', type: 'lesion', startDate: '2026-12-05', isActive: true, createdAt: 'x', updatedAt: 'x', ...fields }) as never
+
+  test('disponible y sin nada por venir: vacía', () => {
+    expect(availabilityOf([], TODAY)).toEqual([])
+    expect(availabilityOf([absence({ actualReturnDate: '2026-12-08' })], TODAY)).toEqual([])
+  })
+
+  test('una en curso: «NO DISPONIBLE» y su línea, con la vuelta prevista', () => {
+    expect(availabilityOf([absence({ expectedReturnDate: '2027-01-06' })], TODAY)).toEqual([
+      { tone: 'fallo', label: 'NO DISPONIBLE', lines: [{ text: 'Lesión · desde 5 dic · vuelve 6 ene' }] },
+    ])
+  })
+
+  test('sin fecha de vuelta, lo dice; con la vuelta real futura apuntada, esa manda (D-142)', () => {
+    expect(availabilityOf([absence({})], TODAY)[0]?.lines).toEqual([{ text: 'Lesión · desde 5 dic · sin fecha de vuelta' }])
+    expect(availabilityOf([absence({ expectedReturnDate: '2027-01-06', actualReturnDate: '2026-12-15' })], TODAY)[0]?.lines).toEqual([
+      { text: 'Lesión · desde 5 dic · vuelve 15 dic' },
+    ])
+  })
+
+  test('una que aún no ha empezado: «A PARTIR DEL 13 DIC» en ámbar, sin «NO DISPONIBLE»', () => {
+    expect(availabilityOf([absence({ type: 'sancion', startDate: '2026-12-13', expectedReturnDate: '2026-12-21', comment: '2 partidos' })], TODAY)).toEqual([
+      { tone: 'aviso', label: 'A PARTIR DEL 13 DIC', lines: [{ text: 'Sanción · desde 13 dic · vuelve 21 dic', comment: '2 partidos' }] },
+    ])
+  })
+
+  test('dos en curso, dos líneas; y con una por venir, primero la de rojo', () => {
+    const blocks = availabilityOf(
+      [
+        absence({ id: 's', type: 'sancion', startDate: '2026-12-13' }),
+        absence({ id: 'e', type: 'enfermedad', startDate: '2026-12-08' }),
+        absence({ id: 'l', startDate: '2026-12-01' }),
+      ],
+      TODAY,
+    )
+    expect(blocks.map((b) => [b.label, b.lines.length])).toEqual([
+      ['NO DISPONIBLE', 2],
+      ['A PARTIR DEL 13 DIC', 1],
+    ])
+    expect(blocks[0]?.lines[0]?.text).toMatch(/^Lesión/)
+  })
+
+  test('repartidas por jugador', () => {
+    const byPlayer = absencesByPlayer([absence({ id: '1', playerId: 'x' }), absence({ id: '2', playerId: 'y' }), absence({ id: '3', playerId: 'x' })])
+    expect(byPlayer.get('x')).toHaveLength(2)
+    expect(byPlayer.get('y')).toHaveLength(1)
   })
 })

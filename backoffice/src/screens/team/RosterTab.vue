@@ -6,7 +6,9 @@
      D-120), con la fecha de la última vez, solo en la temporada en curso; al acabar, su resumen o su error en una
      caja encima de la tabla, que se queda hasta cerrarla (decisiones 1 y 4 de R6.16). Cada fila dice si está
      «Federado» o «No federado». Una temporada pasada o archivada se ve,
-     pero no se cambia: sin botones (R6.3; decisión 4 de R6.14). Al final, los refuerzos (plan R7, decisión 3). -->
+     pero no se cambia: sin botones (R6.3; decisión 4 de R6.14). Al final, los refuerzos (plan R7, decisión 3).
+     La columna «Disponibilidad» (plan R8, DW-31, DW-32): con una sola petición, las ausencias de la plantilla, sin el
+     filtro `active`; si falla, la tabla se ve igual y un aviso encima lo dice. -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -24,6 +26,7 @@ import { canChange, type Season, todayHere } from '../home/seasons'
 import PlayerDialog from './PlayerDialog.vue'
 import ReinforcementsSection from './ReinforcementsSection.vue'
 import RemovePlayerDialog from './RemovePlayerDialog.vue'
+import { absencesByPlayer, type Absence, availabilityOf, madridToday } from '../player/absences'
 import { playerPath } from './header'
 import { rosterRows } from './roster'
 import { canSyncRoster, lastSyncText, summaryLines } from './rosterSync'
@@ -52,6 +55,29 @@ const editable = computed(() => canChange(props.season, todayHere()))
 // El diálogo abierto: el alta, corregir a un jugador, o su baja.
 const dialog = ref<{ kind: 'add' } | { kind: 'edit'; player: Player } | { kind: 'remove'; id: string; name: string }>()
 const playerOf = (id: string) => listed.value.find((player) => player.id === id)
+
+// Las ausencias de la plantilla, para la columna «Disponibilidad». Sin ellas, la columna vacía y el aviso.
+type Absences = { kind: 'loading' } | { kind: 'error'; error: ShownError } | { kind: 'list'; byPlayer: Map<string, Absence[]> }
+const absences = ref<Absences>({ kind: 'loading' })
+const today = madridToday()
+const availability = (id: string) =>
+  absences.value.kind === 'list' ? availabilityOf(absences.value.byPlayer.get(id) ?? [], today) : []
+let absencesPending: AbortController | undefined
+
+async function loadAbsences() {
+  absencesPending?.abort()
+  const leaving = new AbortController()
+  absencesPending = leaving
+  try {
+    const found = await asResult(
+      api.GET('/absences', { params: { query: { teamId: props.teamId, seasonId: props.season.id } }, signal: leaving.signal }),
+    )
+    absences.value = found.ok ? { kind: 'list', byPlayer: absencesByPlayer(found.data) } : { kind: 'error', error: found.error }
+  } catch (error) {
+    if (leaving.signal.aborted) return
+    throw error
+  }
+}
 
 // Cada petición cancela la anterior, y salir cancela la que quede (LLD-B §3.2).
 let pending: AbortController | undefined
@@ -124,6 +150,8 @@ watch(
     syncing.value = false
     outcome.value = undefined
     load()
+    absences.value = { kind: 'loading' }
+    loadAbsences()
   },
   { immediate: true },
 )
@@ -142,9 +170,12 @@ function removed() {
   dialog.value = undefined
   announce('Dado de baja')
   load(true)
+  // La baja da de alta sus ausencias abiertas (DW-33).
+  loadAbsences()
 }
 onBeforeUnmount(() => {
   pending?.abort()
+  absencesPending?.abort()
   syncPending?.abort()
 })
 </script>
@@ -241,8 +272,15 @@ onBeforeUnmount(() => {
       >
         Este equipo aún no tiene jugadores en {{ season.label }}.
       </p>
+      <LoadError
+        v-if="rows.length > 0 && absences.kind === 'error'"
+        :message="`No se han podido pedir las ausencias: la columna «Disponibilidad» sale vacía. ${absences.error.message}`"
+        :code="absences.error.code"
+        :retry="absences.error.retry"
+        @retry="loadAbsences()"
+      />
       <ScrollBox
-        v-else
+        v-if="rows.length > 0"
         :label="caption"
       >
         <table class="roster">
@@ -265,6 +303,9 @@ onBeforeUnmount(() => {
               </th>
               <th scope="col">
                 Demarcación
+              </th>
+              <th scope="col">
+                Disponibilidad
               </th>
               <th
                 scope="col"
@@ -305,6 +346,21 @@ onBeforeUnmount(() => {
                 >{{ row.federation }}</span>
               </td>
               <td>{{ row.position }}</td>
+              <td class="availability">
+                <div
+                  v-for="block in availability(row.id)"
+                  :key="block.label"
+                  :class="['block', block.tone]"
+                >
+                  <span class="block-label">{{ block.label }}</span>
+                  <span
+                    v-for="line in block.lines"
+                    :key="line.text"
+                    class="line"
+                    :title="line.comment"
+                  >{{ line.text }}<template v-if="line.comment"> · {{ line.comment }}</template></span>
+                </div>
+              </td>
               <td class="number">
                 {{ row.birthYear }}
               </td>
@@ -456,6 +512,35 @@ thead th {
 .row-actions {
   width: 1px;
   padding: 0.125rem 0.375rem;
+  white-space: nowrap;
+}
+/* La disponibilidad (DW-31, DW-32): el rótulo con su color, y debajo una línea por ausencia. El comentario, cortado;
+   entero al pasar el ratón (D-141). */
+.availability {
+  min-width: 12rem;
+  max-width: 20rem;
+}
+.block + .block {
+  margin-top: 0.375rem;
+}
+.block-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.fallo .block-label {
+  color: var(--p-estado-fallo);
+}
+.aviso .block-label {
+  color: var(--p-estado-aviso);
+}
+.line {
+  display: block;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--p-text-muted-color);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* Lo lee el lector de pantalla y no se ve. */
