@@ -68,12 +68,15 @@ public struct FederationReportPlayer: Equatable, Sendable {
     /// El minuto del cambio en que entró, o nulo si no entró o el acta no lo dice. Para calcular sus minutos
     /// (`D-147`).
     public let cameOnMinute: Int?
+    /// **Salió en un cambio**, con minuto o sin él.
+    public let wentOff: Bool
     /// El minuto del cambio en que salió, o nulo si no salió o el acta no lo dice.
     public let wentOffMinute: Int?
 
     public init(
         side: FederationReportSide, federationPlayerID: String, publishedName: String, fullName: String?,
-        shirtNumber: Int?, isStarter: Bool, cameOn: Bool, cameOnMinute: Int? = nil, wentOffMinute: Int? = nil
+        shirtNumber: Int?, isStarter: Bool, cameOn: Bool, cameOnMinute: Int? = nil, wentOff: Bool = false,
+        wentOffMinute: Int? = nil
     ) {
         self.side = side
         self.federationPlayerID = federationPlayerID
@@ -83,6 +86,7 @@ public struct FederationReportPlayer: Equatable, Sendable {
         self.isStarter = isStarter
         self.cameOn = cameOn
         self.cameOnMinute = cameOnMinute
+        self.wentOff = wentOff || wentOffMinute != nil
         self.wentOffMinute = wentOffMinute
     }
 }

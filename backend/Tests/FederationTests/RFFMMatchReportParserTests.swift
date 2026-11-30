@@ -193,7 +193,8 @@ struct RFFMMatchReportParserTests {
             homeChanges: "[\(Self.change(in: "12", out: "11", minute: "40")),\(Self.change(in: "13", out: "12", minute: "75"))]"))
         let ana = try #require(report.players.first { $0.federationPlayerID == "12" })
 
-        #expect(ana.cameOn && ana.cameOnMinute == 40 && ana.wentOffMinute == 75)
+        #expect(ana.cameOn && ana.cameOnMinute == 40 && ana.wentOff && ana.wentOffMinute == 75)
+        #expect(report.players.first { $0.federationPlayerID == "13" }?.wentOff == false)
         #expect(report.players.first { $0.federationPlayerID == "11" }?.wentOffMinute == 40)
         #expect(report.players.first { $0.federationPlayerID == "13" }?.cameOnMinute == 75)
     }
@@ -206,6 +207,8 @@ struct RFFMMatchReportParserTests {
             homePlayers: players, homeChanges: "[\(Self.change(in: "12", out: "11", minute: ""))]"))
         let ana = try #require(report.players.first { $0.federationPlayerID == "12" })
         #expect(ana.cameOn && ana.cameOnMinute == nil)
+        let leo = try #require(report.players.first { $0.federationPlayerID == "11" })
+        #expect(leo.wentOff && leo.wentOffMinute == nil, "salió, aunque el acta no diga cuándo")
 
         #expect {
             try RFFMMatchReportParser.parse(Self.page(

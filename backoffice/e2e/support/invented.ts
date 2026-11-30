@@ -456,6 +456,10 @@ export interface ReportPlayer {
   starter: boolean
   /** Solo para un suplente: entra en un cambio. */
   cameOn?: boolean
+  /** El minuto del cambio en que entra (D-147). Sin él, el acta no lo dice. */
+  cameOnAt?: number
+  /** A quién sustituye. Sin él, a un titular de su equipo, el primero libre. */
+  replaces?: FederationPlayer
 }
 
 /**

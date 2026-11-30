@@ -78,6 +78,7 @@ public enum RFFMMatchReportParser {
         _ list: [Player]?, changes: [Change]?, _ side: FederationReportSide
     ) throws -> [FederationReportPlayer] {
         let cameOn = Set((changes ?? []).map { text($0.codjugadorEntra) })
+        let wentOff = Set((changes ?? []).map { text($0.codjugadorSale) })
         // El minuto de cada cambio, del que entra y del que sale (`D-147`). Un jugador entra una vez y sale una vez
         // como mucho; si el acta lo repitiera, vale el primero.
         var cameOnAt: [String: Int] = [:]
@@ -95,7 +96,7 @@ public enum RFFMMatchReportParser {
                 fullName: RFFMTeamSheetParser.flipped(name),
                 shirtNumber: try number(player.dorsal, field: "jugadores_equipo.dorsal"),
                 isStarter: text(player.titular) == "1", cameOn: cameOn.contains(code),
-                cameOnMinute: cameOnAt[code], wentOffMinute: wentOffAt[code])
+                cameOnMinute: cameOnAt[code], wentOff: wentOff.contains(code), wentOffMinute: wentOffAt[code])
         }
     }
 

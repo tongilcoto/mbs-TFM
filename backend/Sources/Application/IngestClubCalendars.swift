@@ -27,19 +27,23 @@ public struct IngestClubCalendars: Sendable {
     /// ninguno: los nombres quedan como los publica la federación, ya vueltos. Los llamantes de producción pasan el
     /// del fichero.
     private let names: any NameDictionarySource
+    /// Las duraciones del partido (`D-145`), para los minutos de la pasada de actas (`D-147`). Por defecto, ninguna.
+    private let durations: any MatchDurationSource
 
     public init(
         unitOfWork: any TenantUnitOfWork,
         federationClients: any FederationClientProvider,
         clock: any Clock,
         ids: any UUIDProvider,
-        names: any NameDictionarySource = FixedNameDictionary(nil)
+        names: any NameDictionarySource = FixedNameDictionary(nil),
+        durations: any MatchDurationSource = FixedMatchDurations(nil)
     ) {
         self.unitOfWork = unitOfWork
         self.federationClients = federationClients
         self.clock = clock
         self.ids = ids
         self.names = names
+        self.durations = durations
     }
 
     public func execute(
@@ -103,7 +107,7 @@ public struct IngestClubCalendars: Sendable {
         // **Y las actas, la cuarta** (R7.12, D-138): detrás de todo, porque carga las de los partidos que el
         // calendario acaba de escribir, y su convocatoria cuelga de ellos.
         let ingestReports = IngestMatchReports(
-            unitOfWork: unitOfWork, federation: client, clock: clock, ids: ids, names: names)
+            unitOfWork: unitOfWork, federation: client, clock: clock, ids: ids, names: names, durations: durations)
 
         var report = ClubIngestionReport(
             clubSlug: actor.clubSlug, federation: plan.federation)

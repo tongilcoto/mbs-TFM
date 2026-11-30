@@ -136,10 +136,11 @@ struct IngestMatchReportsTests {
     /// El diccionario de nombres de estas pruebas (`D-123`).
     static let names = CastilianNames(text: "GARCÍA\nLÓPEZ\nMUÑOZ\nPÉREZ")
 
-    static func useCase(_ f: Fixture, _ client: ReportClient) -> IngestMatchReports {
+    static func useCase(_ f: Fixture, _ client: ReportClient, durations: MatchDurations? = nil) -> IngestMatchReports {
         IngestMatchReports(
             unitOfWork: FakeUnitOfWork(store: f.store), federation: client,
-            clock: FixedClock(instant: now), ids: SequentialUUIDProvider(), names: FixedNameDictionary(names))
+            clock: FixedClock(instant: now), ids: SequentialUUIDProvider(), names: FixedNameDictionary(names),
+            durations: FixedMatchDurations(durations))
     }
 
     static let actor = ActorContext(clubSlug: try! Slug("celtic"), isSystem: true)

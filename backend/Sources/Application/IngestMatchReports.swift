@@ -23,16 +23,19 @@ public struct IngestMatchReports: Sendable {
     private let ids: any UUIDProvider
     /// El diccionario de nombres (`D-123`), leído en cada pasada: los nombres nuevos se guardan con sus tildes.
     private let names: any NameDictionarySource
+    /// Las duraciones del partido (`D-145`), leídas en cada pasada: con línea, la carga calcula los minutos (`D-147`).
+    private let durations: any MatchDurationSource
 
     public init(
         unitOfWork: any TenantUnitOfWork, federation: any FederationClient, clock: any Clock, ids: any UUIDProvider,
-        names: any NameDictionarySource
+        names: any NameDictionarySource, durations: any MatchDurationSource = FixedMatchDurations(nil)
     ) {
         self.unitOfWork = unitOfWork
         self.federation = federation
         self.clock = clock
         self.ids = ids
         self.names = names
+        self.durations = durations
     }
 
     /// Carga las actas que tocan de la competición y deja la fila de la pasada (`D-138`).
@@ -48,6 +51,13 @@ public struct IngestMatchReports: Sendable {
             var counters = Counters(notClosed: classified.notClosed, failed: classified.failed.count,
                                     skipped: classified.failed)
             let dictionary = names.read() ?? .empty
+            // La duración de esta competición (`D-145`), o ninguna: entonces su federación no apunta los cambios y los
+            // minutos no se calculan (`D-146`).
+            let duration = plan.federation.flatMap { federation in
+                durations.read()?.minutes(
+                    federation: federation, modality: plan.competition.modality,
+                    category: plan.competition.ageCategory)
+            }
             var synced = Set<TeamID>()
             for due in classified.toLoad {
                 // **La ficha, fuera de la transacción**, como en la sincronización (`D-100`): la de los equipos del
@@ -64,7 +74,8 @@ public struct IngestMatchReports: Sendable {
                 let fetched = rosters
                 do {
                     let loaded = try await unitOfWork.withRepositories(actor: actor) { r in
-                        try await self.load(due, plan: plan, rosters: fetched, names: dictionary, in: r)
+                        try await self.load(
+                            due, plan: plan, rosters: fetched, names: dictionary, duration: duration, in: r)
                     }
                     synced.formUnion(rosters.keys)
                     counters.loaded += 1
@@ -121,6 +132,8 @@ public struct IngestMatchReports: Sendable {
 
     struct Plan: Sendable {
         let competition: Competition
+        /// La federación del club: con la modalidad y la categoría, dice la duración del partido (`D-145`).
+        let federation: FederationCode?
         let season: Season
         /// Los partidos cuya acta se pide, en el orden en que se piden: por fecha y hora.
         let due: [Match]
@@ -173,8 +186,8 @@ public struct IngestMatchReports: Sendable {
                 (match.kickoff.date, match.kickoff.time.map { $0.hour * 60 + $0.minute } ?? 0)
             }
             let due = candidates.filter { loaded[$0.id] == nil }.sorted { order($0) < order($1) }
-            return Plan(competition: competition, season: season, due: due, codes: codes, ownTeams: ownTeams,
-                        unsynced: unsynced)
+            return Plan(competition: competition, federation: try await r.clubs.current()?.federation,
+                        season: season, due: due, codes: codes, ownTeams: ownTeams, unsynced: unsynced)
         }
     }
 
@@ -248,7 +261,7 @@ public struct IngestMatchReports: Sendable {
 
     func load(
         _ due: Due, plan: Plan, rosters: [TeamID: FederationTeamRoster], names: CastilianNames,
-        in r: any Repositories
+        duration: Int? = nil, in r: any Repositories
     ) async throws -> Loaded {
         let now = clock.now()
         let season = plan.season
@@ -349,10 +362,15 @@ public struct IngestMatchReports: Sendable {
                 // apuntados, el suplente que jugó sale como suplente sin cambio, y el club sabe más. Se queda «Jugado»
                 // con sus minutos; la copia guarda lo que dice el acta, y la diferencia lleva la marca (`D-134`).
                 let stored: AppearanceStatus = kept?.status == .jugado ? .jugado : status
+                // **Los minutos, con los cambios del acta** (`D-147`), si su competición tiene duración (`D-146`):
+                // mandan sobre los del club. Sin el minuto que hace falta, o sin duración, los del club.
+                let calculated = duration.flatMap { duration in
+                    PlayedMinutes.of(facts(of: published, in: due.report), duration: duration)
+                }.flatMap { try? MinutesPlayed($0) }
                 try await r.appearances.save(Appearance(
                     id: kept?.id ?? AppearanceID(raw: ids.next()), playerID: row.id, matchID: due.match.id,
                     teamID: teamID, status: stored, shirtNumber: shirt,
-                    minutes: stored == .jugado ? kept?.minutes : nil,
+                    minutes: stored == .jugado ? (calculated ?? kept?.minutes) : nil,
                     createdAt: kept?.createdAt ?? now, updatedAt: now))
                 loaded.lineup.append(ReportLineupEntry(playerID: row.id, teamID: teamID, status: status))
             }
@@ -375,6 +393,18 @@ public struct IngestMatchReports: Sendable {
         // queda cargado y no se vuelve a pedir; si algo de arriba falla, no queda ni la marca.
         try await r.matches.saveReportCopy(MatchReportCopy(loadedAt: now, lineup: loaded.lineup), for: due.match.id)
         return loaded
+    }
+
+    /// Lo que el acta dice de un jugador para sus minutos (`D-147`): titular, sus cambios y su expulsión, que es la
+    /// roja, directa o por doble amarilla (`D-131`, punto 3).
+    private func facts(of player: FederationReportPlayer, in report: FederationMatchReport) -> PlayedMinutes.Facts {
+        let red = report.cards.first {
+            $0.side == player.side && $0.federationPlayerID == player.federationPlayerID && $0.type == .roja
+        }
+        return PlayedMinutes.Facts(
+            isStarter: player.isStarter, cameOn: player.cameOn, cameOnMinute: player.cameOnMinute,
+            wentOff: player.wentOff, wentOffMinute: player.wentOffMinute,
+            sentOff: red != nil, sentOffMinute: red?.minute)
     }
 
     /// El equipo de cada lado del acta, que es el del calendario: el local del acta es el local del partido.
