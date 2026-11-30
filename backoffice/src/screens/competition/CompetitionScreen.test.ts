@@ -67,6 +67,17 @@ function matchOf(roundId: string) {
   }
 }
 
+// Uno entre dos rivales, después del del club: no tiene acta (DW-36).
+function rivalsOf(roundId: string) {
+  return {
+    ...matchOf(roundId),
+    id: `r-${roundId}`,
+    kickoffTime: '18:00',
+    home: side('RAYO SUR B', false, roundId === 'j1' ? 0 : undefined),
+    away: side('ATLETICO NORTE A', false, roundId === 'j1' ? 0 : undefined),
+  }
+}
+
 const standingRow = (position: number, name: string, isOwn = false) => ({
   position,
   previousPosition: null,
@@ -102,7 +113,7 @@ function fakeServer(fields: { rounds?: unknown[]; failStandings?: boolean; noTab
       return Response.json({ page: 1, perPage: 100, total: data.length, data })
     }
     if (path === '/matches') {
-      const data = [matchOf(url.searchParams.get('roundId')!)]
+      const data = [matchOf(url.searchParams.get('roundId')!), rivalsOf(url.searchParams.get('roundId')!)]
       return Response.json({ page: 1, perPage: 100, total: 1, data })
     }
     if (path === '/standings') {
@@ -205,6 +216,25 @@ describe('la jornada que se enseña', () => {
     expect(within(table).getAllByText('Victoria en la jornada 1')).toHaveLength(2)
     expect(asked).toContain('/matches?roundId=j1&perPage=100')
     expect(asked).toContain('/standings?roundId=j1')
+  })
+
+  // DW-36: la misma regla que en Resultados.
+  test('el marcador del partido del club lleva a su acta; el de dos rivales, no', async () => {
+    fakeServer()
+    await openCompetition(`/temporadas/2026-27/competiciones/${LIGA}?jornada=1`)
+
+    const matches = await screen.findByRole('table', { name: 'Partidos de la jornada 1' })
+    expect(within(matches).getByRole('link', { name: '2 - 1, ver el acta' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/p-j1')
+    expect(within(matches).getAllByRole('link')).toHaveLength(1)
+  })
+
+  test('por jugar, la hora del partido del club lleva a su acta', async () => {
+    fakeServer()
+    await openCompetition(`/temporadas/2026-27/competiciones/${LIGA}?jornada=2`)
+
+    const matches = await screen.findByRole('table', { name: 'Partidos de la jornada 2' })
+    expect(within(matches).getByRole('link', { name: '12:00, ver el acta' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/p-j2')
+    expect(within(matches).getAllByRole('link')).toHaveLength(1)
   })
 
   test('una jornada sin clasificación todavía: los partidos y el aviso', async () => {

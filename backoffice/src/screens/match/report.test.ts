@@ -9,6 +9,7 @@ import {
   neighbours,
   ownSide,
   scoreboardOf,
+  minutesNotice,
   situationNotice,
   situationOf,
   whenAndWhere,
@@ -116,6 +117,26 @@ describe('la situación del acta (§3)', () => {
     expect(situationNotice('awaiting').lines[0]).toBe('El acta se cargará sola en cuanto la Federación la cierre.')
     expect(situationNotice('loaded', '2026-11-22T22:30:00Z').lines[0]).toMatch(/^Acta cargada de la Federación el 22\/11\/2026 \d\d:30\.$/)
     expect(situationNotice('archived').mark).toBe('🔒')
+  })
+})
+
+// DW-35: sin línea en el fichero de duraciones, la Federación no apunta los cambios y los minutos van a mano.
+describe('el aviso de los minutos (DW-35)', () => {
+  const text = 'En esta categoría la Federación no apunta los cambios en el acta, así que los minutos de cada jugador no se calculan: se apuntan a mano.'
+
+  test('sin duración, desde la hora de comienzo: esperando el acta o con ella cargada', () => {
+    expect(minutesNotice('awaiting', null)).toEqual({ mark: '⏱️', lines: [text] })
+    expect(minutesNotice('loaded', null)).toEqual({ mark: '⏱️', lines: [text] })
+  })
+
+  test('con duración, sin aviso: los minutos se calculan', () => {
+    expect(minutesNotice('awaiting', 90)).toBeUndefined()
+    expect(minutesNotice('loaded', 90)).toBeUndefined()
+  })
+
+  test('antes del partido y en una temporada archivada, sin aviso', () => {
+    expect(minutesNotice('before', null)).toBeUndefined()
+    expect(minutesNotice('archived', null)).toBeUndefined()
   })
 })
 

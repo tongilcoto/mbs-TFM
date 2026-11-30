@@ -265,6 +265,19 @@ describe('el resumen de cada competición (plan R5, §3)', () => {
     ])
   })
 
+  // DW-34: la clasificación de la federación va por detrás del acta.
+  test('el puesto de una jornada anterior a la racha lleva su jornada al lado, y el lector la dice entera', () => {
+    renderTable(cadete({ ...played, position: 15, positionRound: 28 }), '2026/27', '2026-27')
+
+    expect(rowTexts()[0]![2]).toBe('15º J28 puesto de la jornada 28')
+  })
+
+  test('el puesto al día, sin jornada', () => {
+    renderTable(cadete(played), '2026/27', '2026-27')
+
+    expect(rowTexts()[0]![2]).toBe('1º')
+  })
+
   test('el último sin puesto del rival, y el próximo sin hora: «hora por fijar»', () => {
     const summary = {
       ...played,

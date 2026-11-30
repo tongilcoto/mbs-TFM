@@ -64,6 +64,8 @@ function startRequest(): AbortSignal {
 onBeforeUnmount(() => pending?.abort())
 
 const ready = computed(() => (state.value.kind === 'ready' ? state.value : undefined))
+// Para el enlace al acta de cada partido del club (DW-36).
+const seasonLabel = computed(() => ready.value?.season.label ?? '')
 const options = computed(() => roundOptions(ready.value?.rounds ?? [], ready.value?.calendar ?? []))
 const round = computed(() => (shown.value.kind === 'round' ? shown.value.round : undefined))
 const first = computed(() => options.value[0]?.value)
@@ -308,6 +310,7 @@ function goTo(number: number | undefined) {
       <RoundMatchesTable
         :rows="matchRows"
         :caption="`Partidos de la jornada ${shown.round.number}`"
+        :season-label="seasonLabel"
       />
 
       <h2 class="with-mark">

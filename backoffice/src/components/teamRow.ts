@@ -20,6 +20,8 @@ export interface CompetitionCell {
 // próximo.
 export interface SummaryCell {
   position?: number
+  // La jornada del puesto, solo si va por detrás de la racha (DW-34): la clasificación llega días después que el acta.
+  positionRound?: number
   streak: StreakBox[]
   last?: LastMatchCell
   next?: NextMatchCell

@@ -13,10 +13,18 @@ type Match = components['schemas']['MatchResponse']
 export function summaryCell(summary: Summary, teamId: string): SummaryCell {
   return {
     position: summary.position ?? undefined,
+    positionRound: lagging(summary),
     streak: streakBoxes(summary.form),
     last: summary.lastMatch ? lastCell(summary.lastMatch, teamId) : undefined,
     next: summary.nextMatch ? nextCell(summary.nextMatch, teamId, summary.nextOpponentPosition) : undefined,
   }
+}
+
+// DW-34: la jornada del puesto, si es anterior a la más reciente de la racha; si no, nada que rotular (DW-25).
+function lagging(summary: Summary): number | undefined {
+  const round = summary.positionRoundNumber
+  const latest = summary.form[0]?.roundNumber
+  return summary.position != null && round != null && latest != null && round < latest ? round : undefined
 }
 
 function sides(match: Match, teamId: string) {

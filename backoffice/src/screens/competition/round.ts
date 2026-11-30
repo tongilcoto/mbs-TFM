@@ -65,6 +65,8 @@ export interface RoundMatchRow {
   own: boolean
   // La jornada de descanso de un grupo impar (D-105), apagada como en Resultados.
   rest: boolean
+  // Lleva a su acta (DW-36): el del club, salvo el descanso; entre dos rivales no hay acta (D-130).
+  report: boolean
 }
 
 export function roundMatchRows(matches: Match[]): RoundMatchRow[] {
@@ -72,6 +74,8 @@ export function roundMatchRows(matches: Match[]): RoundMatchRow[] {
     .sort((a, b) => a.matchDate.localeCompare(b.matchDate) || (a.kickoffTime ?? '99').localeCompare(b.kickoffTime ?? '99'))
     .map((match) => {
       const result = resultOf(match)
+      const own = match.home.isOwn || match.away.isOwn
+      const rest = [match.home, match.away].some((side) => side.nameWithLetter.includes(restDayName))
       return {
         id: match.id,
         date: formatMatchDay(match.matchDate),
@@ -79,8 +83,9 @@ export function roundMatchRows(matches: Match[]): RoundMatchRow[] {
         home: { name: match.home.nameWithLetter, own: match.home.isOwn },
         away: { name: match.away.nameWithLetter, own: match.away.isOwn },
         result: result.kind === 'time' || result.kind === 'unset' ? undefined : result,
-        own: match.home.isOwn || match.away.isOwn,
-        rest: [match.home, match.away].some((side) => side.nameWithLetter.includes(restDayName)),
+        own,
+        rest,
+        report: own && !rest,
       }
     })
 }

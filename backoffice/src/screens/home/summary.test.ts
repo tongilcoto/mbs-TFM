@@ -51,6 +51,19 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
     ])
   })
 
+  // DW-34: el marcador llega con el acta el mismo día (D-143) y la clasificación, días después.
+  test('el puesto que va por detrás de la racha lleva su jornada', () => {
+    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 9, form: [{ roundNumber: 10, outcome: 'derrota' }] }, OWN)
+
+    expect(cell).toMatchObject({ position: 15, positionRound: 9 })
+  })
+
+  test('el puesto al día con la racha, sin jornada', () => {
+    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 10, form: [{ roundNumber: 10, outcome: 'derrota' }] }, OWN)
+
+    expect(cell.positionRound).toBeUndefined()
+  })
+
   test('el último, en casa: la letra, el marcador con el local primero y el rival con el puesto con el que llegó', () => {
     const last = match(5, side(OWN, 'Celtic Castilla A', { score: 5 }), side('adf', 'FUNDACION ADF B', { score: 0, standing: arrived(16) }), {
       status: 'finalizado',

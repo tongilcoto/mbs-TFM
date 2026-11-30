@@ -246,13 +246,13 @@ Then('la posición del equipo en la portada es su puesto tras la última jornada
   await cellSays(this, 'Posición', `${ownPosition(theCompetition(this))}º`)
 })
 
-Then('la racha del equipo en la portada tiene un cuadro por cada jornada jugada, hasta cinco', async function (this: ScenarioWorld) {
+Then('la racha del equipo en la portada tiene un cuadro por cada partido jugado o descanso del equipo, hasta cinco', async function (this: ScenarioWorld) {
   const plays = theCompetition(this)
   const expected = Math.min(5, lastPlayed(plays))
   await this.check('cuántos cuadros', () => becomes(this.page, async () => (await streakIn(this)).length, expected, 'el número de cuadros'))
 })
 
-Then('la racha del equipo en la portada va de la jornada más reciente a la más antigua', async function (this: ScenarioWorld) {
+Then('la racha del equipo en la portada va del partido más reciente al más antiguo', async function (this: ScenarioWorld) {
   const plays = theCompetition(this)
   const expected = streakOf(plays, own(plays), lastPlayed(plays)).map((e) => String(e.round)).join(' ')
   await this.check('el orden de la racha', () =>
@@ -295,7 +295,7 @@ Then(
   },
 )
 
-Then('el último partido del equipo en la portada es el de la última jornada jugada', async function (this: ScenarioWorld) {
+Then('el último partido del equipo en la portada es su partido jugado más reciente', async function (this: ScenarioWorld) {
   const plays = theCompetition(this)
   await cellSays(this, 'Último', expectedLast(this, plays, lastMatchRound(plays)!))
 })

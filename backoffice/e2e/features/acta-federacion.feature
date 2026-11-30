@@ -3,6 +3,8 @@
 # declara cada escenario, con jugadores inventados al azar; la ingesta es la de verdad (LLD-B §11.3).
 #
 # Lo que no tiene escenario, y por qué:
+# - Cada combinación del cálculo de minutos (D-147: el descuento, el 0 que es 1, un cambio sin minuto) y la lectura
+#   del fichero de duraciones: pruebas del servidor; aquí, una fila por cómo juega el jugador.
 # - Traducir cada código de la RFFM y casar nombres, una regla a una: pruebas del adaptador de la RFFM; aquí, un caso
 #   de cada.
 # - Un código de gol o de tarjeta desconocido (D-131, punto 4): pruebas del adaptador.
@@ -27,6 +29,11 @@
 #   es la marca «Cambiado por el club» de la convocatoria (acta-convocatoria.feature).
 # - «el mismo jugador» en la Federación y en el club: con el mismo código; sin código, con el mismo nombre de la
 #   sincronización de la plantilla (plantilla-federacion.feature).
+# - «una categoría que calcula minutos» y «que no los calcula»: las de acta.feature. En la que los calcula, la duración
+#   del partido es la de su línea en el fichero (90), y «los minutos que le tocan» se cuentan con ella y con los
+#   minutos de los cambios y de la expulsión del acta (D-147).
+# - «el acta publica a un jugador como <titular que sale en un cambio | suplente que entra y sale en dos cambios |
+#   titular expulsado>»: con el minuto de cada cambio y de la tarjeta roja.
 Feature: La carga del acta de la Federación
 
   # ── El acta entera ──
@@ -88,7 +95,7 @@ Feature: La carga del acta de la Federación
 
   @e2e
   Scenario Outline: Un <cómo juega> del acta queda «<estado>», con el dorsal del acta
-    Given el equipo tiene un partido jugado sin acta
+    Given el equipo, de una categoría que no calcula minutos, tiene un partido jugado sin acta
     And la Federación cierra el acta del partido, con un jugador de la plantilla como <cómo juega> y un dorsal distinto del de la plantilla
     When pasa la ingesta
     Then lo apuntado tiene al jugador como <estado>, con el dorsal del acta y sin minutos
@@ -99,6 +106,31 @@ Feature: La carga del acta de la Federación
       | titular                     | jugado                |
       | suplente que entra en un cambio | jugado            |
       | suplente sin cambio         | convocado sin minutos |
+
+  # ── Los minutos de cada jugador (D-146, D-147) ──
+
+  @e2e
+  Scenario Outline: En una categoría que calcula minutos, un <cómo juega> del acta queda «Jugado» con <sus minutos>
+    Given el equipo, de una categoría que calcula minutos, tiene un partido jugado sin acta
+    And la Federación cierra el acta del partido, con un jugador de la plantilla como <cómo juega>
+    When pasa la ingesta
+    Then lo apuntado tiene al jugador como jugado, con <sus minutos>
+
+    Examples:
+      | cómo juega                               | sus minutos                                  |
+      | titular                                  | la duración del partido                      |
+      | titular que sale en un cambio            | el minuto del cambio                         |
+      | suplente que entra en un cambio          | la duración del partido menos el minuto del cambio |
+      | suplente que entra y sale en dos cambios | los minutos entre sus dos cambios            |
+      | titular expulsado                        | el minuto de la expulsión                    |
+
+  @e2e
+  Scenario: Los minutos que calcula el acta sustituyen a los que apuntó el club
+    Given el equipo, de una categoría que calcula minutos, tiene un partido jugado sin acta
+    And en el partido jugado sin acta hay un jugador «Jugado» con minutos
+    And la Federación cierra el acta del partido, con ese jugador como titular que sale en un cambio en un minuto distinto de los suyos
+    When pasa la ingesta
+    Then lo apuntado tiene al jugador como jugado, con el minuto del cambio
 
   @e2e
   Scenario: Un «Jugado» del club que el acta trae como suplente sin cambio sigue «Jugado», con sus minutos
