@@ -15,6 +15,7 @@ import { accessibilityProblems } from './accessibility.ts'
 import { apiServerIsRunning, startApiServer, stopApiServer } from './api-server.ts'
 import { settleIngestions } from './club-data.ts'
 import { createScenarioClub, dropScenarioClub, type ScenarioClub } from './clubs.ts'
+import { forgetInventedRivals } from './invented.ts'
 import { config } from './config.ts'
 import { startFakeFederation } from './fake-federation.ts'
 import { sweepScenarioClubs } from './sweep.ts'
@@ -76,6 +77,7 @@ AfterAll({ timeout: 30_000 }, async function () {
 Before(async function (this: ScenarioWorld, { pickle }) {
   // Su propio azar, del nombre del escenario: se repite igual lanzándolo solo.
   this.random = randomFor(`${pickle.uri}|${pickle.name}`)
+  forgetInventedRivals()
   const start = Date.now()
   this.club = await createScenarioClub()
   clubTimesMs.push(Date.now() - start)

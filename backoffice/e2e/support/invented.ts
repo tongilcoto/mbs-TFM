@@ -209,6 +209,24 @@ export function restTeam(side: 'home' | 'away'): FederationTeam {
   return { code: '-1', rawName: side === 'home' ? 'Equipo Casa (No asignado)' : 'Equipo Fuera (No asignado)' }
 }
 
+// Los rivales ya inventados en el escenario, por edad, género y modalidad. Un equipo de un club juega una sola liga
+// por temporada, y la base no deja dos con el mismo club, edad, letra, género y modalidad: si dos ligas del mismo
+// escenario repitieran un rival, la ingesta de la segunda fallaría. Se vacía al empezar cada escenario.
+const usedRivals = new Set<string>()
+
+export function forgetInventedRivals(): void {
+  usedRivals.clear()
+}
+
+/** Una letra para el rival que no tenga ya otra liga del escenario de la misma edad, género y modalidad. */
+function rivalLetter(random: Random, ageKey: string, name: string): string {
+  const free = ['A', 'B', 'C'].filter((letter) => !usedRivals.has(`${ageKey}|${name}|${letter}`))
+  if (free.length === 0) throw new Error(`no quedan letras libres para el rival ${name} en ${ageKey}`)
+  const letter = random.pick(free)
+  usedRivals.add(`${ageKey}|${name}|${letter}`)
+  return letter
+}
+
 /**
  * Una competición de la temporada, de la edad, el género y la modalidad del equipo. Con `withoutAge`, su nombre no
  * dice la edad, como «COPA RFEF FASE AUTONÓMICA»: el servidor no la puede comprobar y usa la del equipo.
@@ -231,11 +249,12 @@ export function competition(
   while (codes.size < teamCount) codes.add(String(random.int(100, 9_999_999)))
   const [own, ...rivals] = [...codes]
   const rivalPool = [...rivalNames]
+  const ageKey = `${forTeam.category}|${forTeam.gender}|${forTeam.modality}`
   const teams: FederationTeam[] = [
     { code: own!, rawName: `CLUB DEL ESCENARIO '${random.pick(['A', 'B', 'C'])}'` },
     ...rivals.map((code) => {
       const name = rivalPool.splice(random.int(0, rivalPool.length - 1), 1)[0]!
-      return { code, rawName: `${name} '${random.pick(['A', 'B', 'C'])}'` }
+      return { code, rawName: `${name} '${rivalLetter(random, ageKey, name)}'` }
     }),
   ]
 
