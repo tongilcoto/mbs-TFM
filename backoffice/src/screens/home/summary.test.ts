@@ -28,7 +28,7 @@ function match(round: number, home: MatchTeam, away: MatchTeam, fields: Partial<
   } as Match
 }
 
-const empty: Summary = { position: null, form: [], lastMatch: null, nextMatch: null, nextOpponentPosition: null }
+const empty: Summary = { position: null, positionRoundNumber: null, form: [], lastMatch: null, nextMatch: null, nextOpponentPosition: null }
 
 // El puesto con el que llegó el rival: el anterior de su fila de esa jornada (D-112).
 const arrived = (previousPosition: number | null) => ({ previousPosition }) as MatchTeam['standing']
