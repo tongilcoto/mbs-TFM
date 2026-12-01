@@ -137,7 +137,7 @@ flowchart TB
         direction TB
         mEq["Equipos · R1"]
         mTem["Temporadas · R11"]
-        mCom["Competiciones · R9"]
+        mCom["Competiciones · 🚧 R9"]
         mRiv["Rivales · R12"]
         mIng["Ingesta · R14"]
         mClub["Club · R14"]
@@ -166,7 +166,7 @@ flowchart TB
     subgraph GESTION["Gestión"]
         direction TB
         GT["/temporadas · R11"]
-        GCo["<b>/competiciones</b> · R9<br/>corregir y tramos de sanción"]
+        GCo["<b>/competiciones</b> · 🚧 R9<br/>corregir y tramos de sanción"]
         GR["/rivales · R12"]
         GI["/ingesta · R14"]
         GC["/club · R14"]
@@ -202,8 +202,8 @@ flowchart TB
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
     class mEq,NF,P,A,F,R,J,ACTA hecha
-    class PL,JUG enCurso
-    class mTem,mCom,mRiv,mIng,mClub,mPer,E,AX,GT,GCo,GR,GI,GC,GP pendiente
+    class PL,JUG,mCom,GCo enCurso
+    class mTem,mRiv,mIng,mClub,mPer,E,AX,GT,GR,GI,GC,GP pendiente
 ```
 
 Colores: **verde** = hecha · **ámbar** = en curso, o a medias si llega en varias rebanadas (✅ = esa rebanada, ya
@@ -234,11 +234,11 @@ boceto pero el LLD-B no le da camino. **Flecha discontinua** = navegación aún 
 | **6** · Plantilla | Plantilla: lista y gestión, sin cifras, y «Sincronizar con la Federación» · Ficha del jugador: datos y foto | `listPlayers` ● · `getPlayer` ● · `createPlayer` ● · `updatePlayer` ● — el perfil del jugador que dura entre temporadas, el dorsal y la demarcación opcionales y si está federado (`D-118` a `D-120`) · `deletePlayer` ● · `uploadPlayerPhoto` ● · `deletePlayerPhoto` ● · `getPlayerPhotoFile` ● — la foto en una carpeta del disco, saneada y con enlace firmado (`D-115` a `D-117`) · `searchPlayerProfiles` ● — buscar perfiles de jugador por nombre, para el alta (`D-120`) · `syncTeamRoster` ● — sincronizar la plantilla con la federación, si la publica (`D-120`), con el diccionario de nombres en un fichero (`D-123`) |
 | **7** · Acta del partido | Acta · Resultados: enlace de cada partido a su acta · Plantilla: los refuerzos de otros equipos del club, de solo lectura (Plan R7, decisión 3) | `getMatch` · `listAppearances` · `getAppearance` · `createAppearance` · `updateAppearance` · `deleteAppearance` · `listGoals` · `getGoal` · `createGoal` · `updateGoal` · `deleteGoal` · `listCards` · `getCard` · `createCard` · `updateCard` · `deleteCard` |
 | **8** · Ausencias | Ficha del jugador: lesiones y sanciones · Plantilla: disponible / no disponible | `listAbsences` · `getAbsence` · `createAbsence` · `updateAbsence` · `deleteAbsence` |
-| **9** · Competiciones | Gestión: Competiciones — corregir la competición y fijar sus tramos de sanción | `getCompetition` · `updateCompetition` · `deleteCompetition` · `getSanctionBrackets` · `replaceSanctionBrackets` |
+| **9** · Competiciones | Gestión: Competiciones — fijar sus tramos de sanción, y corregir el nombre (división y grupo) | `getCompetition` · `updateCompetition` ⚠️ — la categoría, bloqueada tras sincronizar, como el género (`D-151`) · `getSanctionBrackets` · `replaceSanctionBrackets`. **Borrar y corregir los códigos, a la 13** (plan R9, decisiones 2 y 3) |
 | **10** · Estadísticas | Pestaña Estadísticas · Plantilla: cifras de cada jugador · Ficha del jugador: sus cifras | `listLeagueScorers` · 🆕 rendimiento del equipo total/local/visitante · 🆕 desglose de goles marcados y recibidos · 🆕 estadísticas de jugador · 🆕 amarillas pendientes de sanción |
 | **11** · Temporadas | Gestión: Temporadas | `getSeason` · `createSeason` ● desde la 2 · `updateSeason` · `deleteSeason` · `previewSeasonPurge` · `archiveSeason` · `restoreSeason` · `registerTeamInSeason` · `unregisterTeamFromSeason` · el purgado borra también los perfiles de jugador que se queden sin ninguna fila (`D-119`, Plan R6, decisión 8) · **ver una temporada archivada**: hoy la web no la abre, ni escribiendo su dirección; desde aquí, su plantilla y la ficha de sus jugadores, de solo lectura, con los dos escenarios que salieron de la R6 (Plan R6, decisión 2 de `R6.18`) |
 | **12** · Rivales | Gestión: Rivales | `listOpponentClubs` · `getOpponentClub` · `updateOpponentClub` · `listTeams` — los equipos de un rival (`?opponentClubId=`); llegó aquí desde la 1, que ya no la usa (`D-102`) |
-| **13** · Acciones sobre el equipo | Ficha del equipo: menú ⋮ · Portada: las que tengan sentido en la fila, como iconos (`DW-19`) | `updateTeam` · `deleteTeam` · `claimTeam` · `releaseTeam` · 🆕 **dejar de sincronizar**: deshacer un enganche (R3, decisión 1) · 🆕 **el segundo equipo del club en un grupo ya sincronizado**, que la primera ingesta dejó como rival: unirlo al propio (la fusión del LLD §9.5) o que la ingesta no escriba como rivales los del club (`D-110`) · **sincronizar un rival** hoy da 422 `INVALID_VALUE`, que la ruta no declara: decidir su respuesta (R3.4) · 🆕 **la competición de la dirección no se comprueba**: la RFFM saca el calendario del grupo y solo pone el nombre de la competición, así que una que no existe pasa con el nombre vacío y una ajena con el suyo (anexo RFFM §F.20, R3.10). Dos arreglos: el nombre vacío como coordenada mala, y comprobar que el grupo es de la competición (pista: `RFFM-groups.txt`) |
+| **13** · Acciones sobre el equipo | Ficha del equipo: menú ⋮ · Portada: las que tengan sentido en la fila, como iconos (`DW-19`) | `updateTeam` · `deleteTeam` · `claimTeam` · `releaseTeam` · 🆕 **dejar de sincronizar**: deshacer un enganche (R3, decisión 1) · 🆕 **la competición que nunca llegó a sincronizar** (la primera pasada falló, p. ej. por un código mal puesto): corregir sus códigos de la federación con `updateCompetition`, o borrarla con `deleteCompetition` (plan R9, decisiones 2 y 3) · 🆕 **el segundo equipo del club en un grupo ya sincronizado**, que la primera ingesta dejó como rival: unirlo al propio (la fusión del LLD §9.5) o que la ingesta no escriba como rivales los del club (`D-110`) · **sincronizar un rival** hoy da 422 `INVALID_VALUE`, que la ruta no declara: decidir su respuesta (R3.4) · 🆕 **la competición de la dirección no se comprueba**: la RFFM saca el calendario del grupo y solo pone el nombre de la competición, así que una que no existe pasa con el nombre vacío y una ajena con el suyo (anexo RFFM §F.20, R3.10). Dos arreglos: el nombre vacío como coordenada mala, y comprobar que el grupo es de la competición (pista: `RFFM-groups.txt`) |
 | **14** · Ingesta y club | Gestión: Ingesta · Gestión: Club | `listIngestionRuns` ● · `updateClub` ● — solo web · *(relanzar la ingesta, con `triggerIngestion`, pasó a la 4)* |
 | **15** · Personal | Gestión: Personal | `listStaffMembers` · `getStaffMember` · `createStaffMember` · `updateStaffMember` · `deleteStaffMember` · `listStaffPositions` · `createStaffPosition` · `updateStaffPosition` · `deleteStaffPosition` · `setPositionPermissions` · `listVerbs` · `listStaffAssignments` · `createStaffAssignment` · `deleteStaffAssignment` · la ficha de equipo de la RFFM trae los técnicos y los delegados de cada equipo (código y nombre): cargarlos desde la federación, como la plantilla (Plan R6, decisión 9) |
 | **16** · Inicio de sesión y despliegue | Todas: acceso con usuario · Personal: invitar | `getMe` · `inviteStaffMember` |

@@ -1282,6 +1282,9 @@ conviene decirlo. (3) La FCF también embebe el género en el nombre (`COPA CATA
 [Anexo FCF §C.8]); que la regla de parseo sea distinta allí **no afecta al modelo**, porque el punto de
 entrada es el mismo campo confirmado por un humano.
 
+**Enmendada por [D-151]** (2026-12-01, rebanada 9): `ageCategory` sigue la misma guarda que `gender`, por la misma
+razón; ya no es el único campo no-coordenada que lo hace.
+
 ---
 
 ### D-71 · `SeasonLabel` valida la coherencia de los dos años, que el `pattern` no puede
@@ -6574,6 +6577,24 @@ más bajo.
 
 **Enmienda** a [D-103] (punto 5) y a la descripción de `RoundResponse.isCurrent` del catálogo.
 
+### D-151 · La categoría de la competición tampoco se cambia tras sincronizar, como el género
+
+**Lo que lo obligó a decidirse** (2026-12-01, rebanada 9, decisión 2 del plan R9). El catálogo trataba `ageCategory`
+como un rótulo, editable siempre como `divisionLabel` y `groupLabel`. No lo es: la ingesta la copia a cada rival que
+crea (`CalendarPass`), donde entra en la clave única de `Team` (§3.5), y de ella sale la duración del partido con la
+que se calculan los minutos del acta ([D-145]). Cambiarla tras sincronizar dejaría la competición diciendo una
+categoría y sus rivales otra, los minutos contados con otra duración, y los rivales que llegaran después con la
+categoría nueva.
+
+**Decisión** (el desarrollador): **`ageCategory` sigue la guarda de [D-22] y [D-58]**: editable por `PATCH` solo
+mientras `lastSyncedAt` sea nulo; después, **409** `NOT_EDITABLE_AFTER_SYNC`. Reenviar el mismo valor no es un
+cambio y no se rechaza. Siempre editables quedan solo la división y el grupo, que de verdad solo se muestran.
+
+**Lo que se asume a cambio.** Una categoría mal puesta en el alta solo se arregla antes de la primera pasada; después,
+con lo que traiga la R13 para la competición que nunca llegó a sincronizar, o borrando y volviendo a crear.
+
+**Enmienda** a [D-58] y a las descripciones de `updateCompetition` y `UpdateCompetitionRequest` del catálogo.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6764,3 +6785,4 @@ más bajo.
 [D-148]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-149]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-150]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-151]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
