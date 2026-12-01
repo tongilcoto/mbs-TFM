@@ -46,7 +46,7 @@ de su competición (`D-10`). Sin esta rebanada, la R10 no tendría contra qué c
 | **Fijar sus tramos de sanción** | §3 · decisiones 4 a 6 |
 | En el servidor, **cuatro operaciones**: leer y corregir la competición, y leer y sustituir sus tramos | §5 |
 
-**Lo que no trae** (llega después): las amarillas pendientes de cada jugador (R10), que son las que usan los tramos; y
+**Lo que no trae** (llega después): las amarillas pendientes de cada jugador (R10), que son las que usan los tramos; **la sanción automática a partir de las tarjetas**, que el desarrollador planteó en `R9.5` y se fue a la R10, con la misma cuenta; y
 **borrar la competición y corregir sus códigos de la federación**, que pasan a la R13 (decisiones 2 y 3).
 
 ---
