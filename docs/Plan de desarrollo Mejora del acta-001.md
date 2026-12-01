@@ -15,7 +15,7 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: en decisiones** (rama `feature/mejora-acta`).
+> **Estado del documento: mini-fase cerrada el 2026-12-01** (`MA.0` a `MA.8`, rama `feature/mejora-acta`).
 
 ---
 
@@ -257,10 +257,26 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | — | La federación falsa de los escenarios no repite un rival en dos ligas del mismo escenario: con la semilla 772578, la ingesta de la segunda liga chocaba con `uq_teams_identity` y fallaba «Ordenar por la ingesta» (fuera del plan) | `31a7133` |
 | `MA.6` | **La web y los escenarios**: en la portada, la jornada en ámbar junto al puesto que va por detrás de la racha (`DW-34`, «15º J9», y al lector «puesto de la jornada 9»); en el acta, el aviso de los minutos (`DW-35`); en la jornada, el enlace al acta del partido del club (`DW-36`: el resultado, o la hora o «por fijar»). 14 pruebas de piezas nuevas, 856 en verde. Los escenarios de §6 escritos (21 nuevos; y en la portada y la jornada, «partido» donde la racha y el último partido decían «jornada», y la tabla de «cómo juega» de la carga, ahora en una categoría que no calcula minutos), con sus pasos por hacer en `MA.7` | `0dda4ed` |
 | — | La jornada en curso va detrás de la última jornada acabada (`D-150`): un partido entre dos rivales de la jornada 9 del Cadete B, movido al 2 de diciembre, la dejaba en curso con la 10 ya jugada, y Resultados se quedaba sin el puesto de los rivales de la 11. Una prueba del dominio (fuera del plan) | `a13f007` |
-| `MA.7` | **Los pasos de los escenarios de §6**: los minutos del acta, el acta antes que el calendario, el enlace al acta desde la jornada y la jornada en ámbar en la portada; la federación falsa publica duraciones y actas sin marcador en el calendario. La decisión 10: en el resumen de la portada, si la jornada del último partido aún no tiene clasificación, sus dos lados llevan la fila de la última (`D-149`, con su prueba del caso de uso), y la jornada en ámbar junto al puesto de los rivales en Último y Próximo (`DW-37`, la pieza `RoundTag`, 5 pruebas de piezas nuevas, 861 en verde). La suite entera en verde: 528 de 528, semilla 694254 | — |
+| `MA.7` | **Los pasos de los escenarios de §6**: los minutos del acta, el acta antes que el calendario, el enlace al acta desde la jornada y la jornada en ámbar en la portada; la federación falsa publica duraciones y actas sin marcador en el calendario. La decisión 10: en el resumen de la portada, si la jornada del último partido aún no tiene clasificación, sus dos lados llevan la fila de la última (`D-149`, con su prueba del caso de uso), y la jornada en ámbar junto al puesto de los rivales en Último y Próximo (`DW-37`, la pieza `RoundTag`, 5 pruebas de piezas nuevas, 861 en verde). La suite entera en verde: 528 de 528, semilla 694254 | `6229724` |
+| `MA.8` | **El cierre.** **1382 tests** en el backend, leídos del informe (1379 + 3 omitidos); en la web, **861 pruebas de piezas** y **528 escenarios** en unos 20 min. El README del backend, `AGENTS.md`, el estado de este documento y lo aprendido (§9), al día. Sin pantallas nuevas: el mapa de pantallas no cambia. **Mini-fase cerrada** | — |
 
 ---
 
 ## 9. Lo aprendido
 
-*(Al cerrar.)*
+- **Lo que la federación publica antes cambia lo que se puede enseñar en otros sitios.** Con el acta antes que la
+  clasificación, el «Último» de la portada se quedaba sin el puesto del rival (decisión 10, `D-149`, `DW-37`); salió al
+  pasar los escenarios, no al decidir. Al cambiar de dónde o cuándo llega un dato, repasar cada pantalla que lo
+  enseña, con la federación a medias: el acta ya cargada y la clasificación aún no.
+- **Un partido movido estira su jornada.** Uno entre dos rivales, pasado al 2 de diciembre, dejaba la jornada 9 «en
+  curso» con la 10 ya jugada (`D-150`). Lo vio el desarrollador en sus datos, no los escenarios: la federación falsa
+  no mueve partidos. Mirar la web con los datos de verdad al final de cada paso sigue encontrando lo que no se inventó.
+- **Lo que la ingesta lee en caliente se instala con ella.** La ingesta programada corre desde la carpeta instalada,
+  y allí no estaba el diccionario de nombres (`bb1a9e6`). Cada fichero nuevo que lee el servidor va también en
+  `install.sh`, en el mismo paso.
+- **Un campo obligatorio nuevo en el catálogo rompe la comprobación de tipos de la web**, aunque el paso sea solo del
+  servidor: `schema.d.ts` se regenera del catálogo (`7622945`). En los pasos del servidor que tocan el catálogo,
+  pasar también la de la web.
+- **Una semilla que falla se apunta y se repite.** Con la 772578, la federación falsa ponía un rival en dos ligas
+  del mismo escenario y la ingesta chocaba con `uq_teams_identity` (`31a7133`); con la semilla, el fallo se pudo
+  repetir y arreglar.
