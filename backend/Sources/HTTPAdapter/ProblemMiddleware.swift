@@ -183,8 +183,8 @@ public struct ProblemMiddleware: AsyncMiddleware {
                 // perfectamente válido — lo que no lo es, es el *momento*. La
                 // competición ya se sincronizó, así que cambiar la coordenada
                 // sería repuntar a otro calendario con datos ya colgando, y
-                // cambiar `gender` desalinearía los equipos que la ingesta creó
-                // desde ella (D-58).
+                // cambiar `gender` o `ageCategory` desalinearía los equipos que
+                // la ingesta creó desde ella (D-58, D-151).
                 return Problem(status: .conflict, code: "NOT_EDITABLE_AFTER_SYNC",
                                title: "El campo ya no es editable",
                                detail: "\(field): la competición ya se ha sincronizado",

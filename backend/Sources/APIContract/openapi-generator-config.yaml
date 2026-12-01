@@ -35,6 +35,8 @@ filter:
     - linkTeamToFederation    # F10 — paso 2 (D-67): escribe el enganche en cascada y encola la ingesta
     - listSeasons             # R1 — las temporadas, para el selector de la portada del backoffice
     - listCompetitions        # R1 — las competiciones, con sus filtros, para la portada del backoffice
+    - getCompetition          # R9.6 — una competición, con el estado de su ingesta, como en la lista
+    - updateCompetition       # R9.6 — corregir: los rótulos siempre; códigos, género y categoría solo sin sincronizar (D-22, D-58, D-151)
     - listSeasonRegistrations # R1 — los equipos de una temporada, con sus competiciones (D-102)
     - createSeason            # R2 — la temporada nace en la web, sin código de la federación (D-106)
     - createTeam              # R2 — el alta de equipo; si ya existe, lo inscribe en la temporada (D-107)

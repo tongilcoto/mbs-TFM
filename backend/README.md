@@ -39,6 +39,7 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `GET /v1/seasons`                                                                     | Backoffice R1 — [§4.3](#temporadas) |
 | `POST /v1/seasons`                                                                    | Backoffice R2 — [§4.3](#temporadas) |
 | `GET /v1/competitions`                                                                | Backoffice R1 — [§4.4](#competiciones) |
+| `GET /v1/competitions/{id}` · `PATCH /v1/competitions/{id}`                           | Backoffice R9.6: una competición, como en la lista; corregirla — [§4.4](#competiciones) |
 | `GET /v1/seasons/{id}/registrations`                                                  | Backoffice R1; el resumen, R5 — [§4.5](#equipos-de-la-temporada) |
 | `POST /v1/teams`                                                                      | Backoffice R2 — [§4.6](#alta-de-equipo) |
 | `GET /v1/teams/{id}`                                                                  | Backoffice R3 — [§4.6](#alta-de-equipo) |
@@ -63,7 +64,7 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `GET /v1/absences/{id}` · `POST /v1/absences`                                        | Backoffice R8.6: una ausencia, con `isActive` según el día de hoy (`D-38`, `D-142`); una sin vuelta de cada tipo (`D-39`); en la temporada pasada sí y en la archivada no (`D-140`) |
 | `GET /v1/absences?playerId=` \| `?teamId=&seasonId=`                                 | Backoffice R8.7: las de un jugador o las de una plantilla, en una consulta; por inicio, con `active` y `type` (`D-38`, `D-40`) |
 | `PUT /v1/absences/{id}` · `DELETE /v1/absences/{id}`                                 | Backoffice R8.8: corregir con la ausencia entera (`D-139`), que es también dar de alta y reabrir; borrar lo apuntado por error (`D-40`), y la borrada no cuenta para el 409 |
-| Las otras 40 del *spec*                                                               | ⛔ no generadas — [§7](#7-el-spec) |
+| Las otras 38 del *spec*                                                               | ⛔ no generadas — [§7](#7-el-spec) |
 
 **La tabla solo recoge lo que se puede llamar por HTTP, no todo lo que está hecho.** De F1 a F5 no se añadió
 ningún endpoint, y era lo previsto: la ingesta se lanza con un comando (`ingest`), no desde la API (§2.3-b).
@@ -510,6 +511,21 @@ partir del registro de pasadas (`/v1/ingestion-runs`):
   perder un fallo anterior («La anterior tuvo fallos»).
 - `lastSyncedAt` es la última sincronización **buena**; `lastIngestionAt`, cuándo acabó la última pasada, **bien
   o mal**. Si son distintas, la última falló.
+
+**Una competición, y corregirla** (rebanada 9). La misma respuesta que en la lista, estado de la ingesta incluido:
+
+```sh
+curl -s http://atleti.localhost:8080/v1/competitions/<uuid> | jq
+curl -s -X PATCH http://atleti.localhost:8080/v1/competitions/<uuid> \
+  -H 'Content-Type: application/json' -d '{"divisionLabel":"Primera Infantil","groupLabel":"Grupo 12"}' | jq
+```
+
+| Campo del `PATCH` | Cuándo se puede cambiar |
+|---|---|
+| `divisionLabel`, `groupLabel` | **Siempre**: solo se leen, y la ingesta no los vuelve a escribir (§3.7). Vacíos, **422** `INVALID_VALUE` |
+| `ageCategory`, `gender`, `federationCompetitionId`, `federationGroupId` | **Solo si aún no se ha sincronizado** (`lastSyncedAt` vacío). Después, **409** `NOT_EDITABLE_AFTER_SYNC` (`D-22`, `D-58`, `D-151`); reenviar el valor que ya tiene no es un cambio |
+
+- `{}` es **400** `EMPTY_PATCH`; una competición que no es del club, **404** `COMPETITION_NOT_FOUND`.
 
 <a id="equipos-de-la-temporada"></a>
 ### 4.5 Los equipos de una temporada
