@@ -9,11 +9,18 @@
 # - Un equipo con dos competiciones (liga y copa): el enganche solo da una; cada competición es su fila desde la R1.
 # - La ingesta con fallos con datos ya traídos: se enseña lo que hay, igual que «Al día»; lo cubre portada.feature.
 # - Los colores de la racha y del resultado: son los de la R4, y axe mira su contraste en los dos modos.
+# - El ámbar de la jornada junto a la posición y a los puestos de los rivales (DW-34, DW-37): lo mira axe; su desfase
+#   caso a caso, las pruebas de piezas.
 #
 # Vocabulario de los pasos:
 # - «la fila del equipo en la portada»: la de su competición.
 # - «la posición», «la racha», «el último partido», «el próximo partido»: las cuatro columnas nuevas de esa fila.
-# - «un cuadro de la racha»: el de una jornada, con su número.
+# - «un cuadro de la racha»: el de un partido o un descanso del equipo, con el número de su jornada.
+# - «un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario»: la Federación ya
+#   cerró el acta de su último partido y la ingesta la cargó, pero el calendario aún no trae su marcador ni la
+#   clasificación de esa jornada (lo de los fines de semana, mini-fase «Mejora del acta», D-143). «El marcador del
+#   acta», el de esa acta.
+# - «la última clasificación de la Federación»: la de la jornada más alta que tiene tabla.
 Feature: El resumen de cada equipo en la portada
 
   # ── La posición ──
@@ -24,14 +31,29 @@ Feature: El resumen de cada equipo en la portada
     When abro la portada de mi club
     Then la posición del equipo en la portada es su puesto tras la última jornada jugada
 
+  # DW-34: la clasificación llega uno o dos días después que el acta. Los puestos de los rivales, igual (DW-37, D-149).
+  @ui
+  Scenario: Si la clasificación va por detrás de la racha, la posición lleva al lado la jornada de esa clasificación
+    Given en la temporada en curso de mi club juega un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario
+    When abro la portada de mi club
+    Then la posición del equipo en la portada es su puesto en la última clasificación de la Federación
+    And la posición del equipo en la portada tiene al lado la jornada de esa clasificación
+    And la jornada al lado de la posición dice al lector "puesto de la jornada" y su número
+
+  @ui
+  Scenario: Con la clasificación al día, la posición no lleva jornada al lado
+    Given en la temporada en curso de mi club juega un equipo en una competición con jornadas jugadas
+    When abro la portada de mi club
+    Then la posición del equipo en la portada no tiene una jornada al lado
+
   # ── La racha ──
 
   @ui
-  Scenario: La racha tiene las últimas jornadas jugadas, hasta cinco, la más reciente primero
+  Scenario: La racha tiene los últimos partidos del equipo, con sus descansos, hasta cinco, el más reciente primero
     Given en la temporada en curso de mi club juega un equipo en una competición con jornadas jugadas
     When abro la portada de mi club
-    Then la racha del equipo en la portada tiene un cuadro por cada jornada jugada, hasta cinco
-    And la racha del equipo en la portada va de la jornada más reciente a la más antigua
+    Then la racha del equipo en la portada tiene un cuadro por cada partido jugado o descanso del equipo, hasta cinco
+    And la racha del equipo en la portada va del partido más reciente al más antiguo
     And cada cuadro de la racha del equipo en la portada dice el número de su jornada
     And cada cuadro de la racha del equipo en la portada dice al lector si fue victoria, empate o derrota, y en qué jornada
 
@@ -42,13 +64,20 @@ Feature: El resumen de cada equipo en la portada
     Then la racha del equipo en la portada tiene un cuadro vacío en la jornada en la que descansó
     And el cuadro vacío de la racha del equipo en la portada dice al lector "Descansó en la jornada" y su número
 
+  @ui
+  Scenario: Un partido con el acta cargada y sin marcador en el calendario abre la racha
+    Given en la temporada en curso de mi club juega un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario
+    When abro la portada de mi club
+    Then el cuadro más reciente de la racha del equipo en la portada es el de ese partido
+    And el cuadro más reciente de la racha dice al lector el resultado del marcador del acta
+
   # ── El último partido ──
 
   @ui
   Scenario: El último partido, con su resultado, dónde se jugó, el marcador y el rival
     Given en la temporada en curso de mi club juega un equipo en una competición con jornadas jugadas
     When abro la portada de mi club
-    Then el último partido del equipo en la portada es el de la última jornada jugada
+    Then el último partido del equipo en la portada es su partido jugado más reciente
     And el último partido tiene la letra del resultado del equipo: V, E o D
     And el último partido dice si el equipo jugó en casa o fuera
     And el último partido tiene el marcador de la Federación, el local primero
@@ -61,6 +90,14 @@ Feature: El resumen de cada equipo en la portada
     When abro la portada de mi club
     Then el último partido del equipo en la portada es el de la jornada anterior a la del descanso
 
+  @ui
+  Scenario: Un partido con el acta cargada y sin marcador en el calendario es el último partido
+    Given en la temporada en curso de mi club juega un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario
+    When abro la portada de mi club
+    Then el último partido del equipo en la portada es ese partido
+    And el último partido tiene el marcador del acta, el local primero
+    And el último partido tiene a la izquierda del rival su puesto en la última clasificación de la Federación, con la jornada de esa clasificación al lado
+
   # ── El próximo partido ──
 
   @ui
@@ -72,6 +109,13 @@ Feature: El resumen de cada equipo en la portada
     And el próximo partido dice si el equipo juega en casa o fuera
     And el próximo partido tiene el rival, con el nombre de su club y su letra
     And el próximo partido tiene a la izquierda del rival su puesto de hoy
+
+  @ui
+  Scenario: Con un partido con el acta cargada y sin marcador en el calendario, el próximo partido es el de la jornada siguiente
+    Given en la temporada en curso de mi club juega un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario
+    When abro la portada de mi club
+    Then el próximo partido del equipo en la portada es el de la jornada siguiente a la de ese partido
+    And el próximo partido tiene a la izquierda del rival su puesto en la última clasificación de la Federación, con la jornada de esa clasificación al lado
 
   @ui
   Scenario: Un próximo partido sin hora dice «hora por fijar»

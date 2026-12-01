@@ -71,12 +71,16 @@ public struct CompetitionSummaries: Sendable {
                     let id = competition.competitionID
                     guard let summary = summaries[TeamCompetition(team: registration.team.id, competition: id)]
                     else { return competition }
-                    // Cada lado, con su fila de la jornada del partido (`D-112`).
-                    func line(_ match: Match?) -> ListMatches.Line? {
+                    // Cada lado, con su fila de la jornada del partido (`D-112`). En el
+                    // último, si su jornada aún no tiene tabla (el acta llegó antes,
+                    // `D-143`), con su fila de la última clasificación (`D-149`).
+                    func line(_ match: Match?, latestIfMissing: Bool = false) -> ListMatches.Line? {
                         guard let match, let home = labels[match.homeTeamID], let away = labels[match.awayTeamID]
                         else { return nil }
+                        let round = latestIfMissing && !rows.contains { $0.roundID == match.roundID }
+                            ? tables[id]?.first?.roundID ?? match.roundID : match.roundID
                         func standing(_ team: TeamID) -> StandingRow? {
-                            rows.first { $0.roundID == match.roundID && $0.teamID == team }
+                            rows.first { $0.roundID == round && $0.teamID == team }
                         }
                         return ListMatches.Line(
                             match: match, roundNumber: numbers[id]?[match.roundID] ?? 0,
@@ -87,8 +91,9 @@ public struct CompetitionSummaries: Sendable {
                         competitionID: id, federationTeamID: competition.federationTeamID,
                         summary: CompetitionSummary(
                             position: summary.position, form: summary.form,
-                            lastMatch: line(summary.lastMatch), nextMatch: line(summary.nextMatch),
-                            nextOpponentPosition: summary.nextOpponentPosition))
+                            lastMatch: line(summary.lastMatch, latestIfMissing: true), nextMatch: line(summary.nextMatch),
+                            nextOpponentPosition: summary.nextOpponentPosition,
+                            positionRoundNumber: summary.positionRoundNumber))
                 },
                 rosterSyncedAt: registration.rosterSyncedAt)
         }
@@ -106,6 +111,8 @@ public struct CompetitionSummaries: Sendable {
 /// `MatchResponse`.
 public struct CompetitionSummary: Equatable, Sendable {
     public let position: Int?
+    /// La jornada de la clasificación del puesto (`DW-34`).
+    public let positionRoundNumber: Int?
     public let form: [FormEntry]
     public let lastMatch: ListMatches.Line?
     public let nextMatch: ListMatches.Line?
@@ -113,9 +120,10 @@ public struct CompetitionSummary: Equatable, Sendable {
 
     public init(
         position: Int?, form: [FormEntry], lastMatch: ListMatches.Line?, nextMatch: ListMatches.Line?,
-        nextOpponentPosition: Int?
+        nextOpponentPosition: Int?, positionRoundNumber: Int? = nil
     ) {
         self.position = position
+        self.positionRoundNumber = positionRoundNumber
         self.form = form
         self.lastMatch = lastMatch
         self.nextMatch = nextMatch

@@ -256,6 +256,7 @@ struct SeasonRegistrationEndpointTests {
             func check(_ competition: Components.Schemas.TeamRegistrationCompetition) throws {
                 let summary = competition.summary.value1
                 #expect(summary.position == 1)
+                #expect(summary.positionRoundNumber == 1, "la jornada de su clasificación (DW-34)")
                 #expect(summary.form.map { "\($0.roundNumber):\($0.outcome.value1.rawValue)" } == ["1:victoria"])
                 #expect(summary.nextOpponentPosition == 2)
                 let last = try #require(summary.lastMatch?.value1)

@@ -53,8 +53,8 @@ export async function seasonIdOf(club: ScenarioClub, season: Season): Promise<st
  * Da de alta un equipo del club en la temporada, que no choque con los de `taken`, como el formulario: queda
  * inscrito sin competición, la fila de junio (`D-68`). Devuelve el equipo con su `id`.
  */
-async function createTeam(club: ScenarioClub, random: Random, season: Season, taken: Team[]): Promise<Team> {
-  return addTeam(club, season, team(random, taken))
+async function createTeam(club: ScenarioClub, random: Random, season: Season, taken: Team[], accept?: (t: Team) => boolean): Promise<Team> {
+  return addTeam(club, season, team(random, taken, accept))
 }
 
 /** Da de alta en la temporada el equipo que se le pasa, como el formulario. Devuelve el equipo con su `id`. */
@@ -80,8 +80,9 @@ export async function addPlayingTeam(
   season: Season,
   taken: Team[] = [],
   played: boolean | PlayedOptions = false,
+  accept?: (t: Team) => boolean,
 ): Promise<PlayingTeam> {
-  const created = await createTeam(club, random, season, taken)
+  const created = await createTeam(club, random, season, taken, accept)
   const plays = played
     ? playedCompetition(random, season, created, new Date(), played === true ? {} : played)
     : competition(random, season, created)

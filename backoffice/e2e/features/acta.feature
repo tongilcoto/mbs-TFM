@@ -4,6 +4,7 @@
 # acta-tarjetas); la carga del acta, el suyo (acta-federacion). Aquí, lo que es de la pantalla entera.
 #
 # Lo que no tiene escenario, y por qué:
+# - El aviso de los minutos con la temporada archivada: como la temporada archivada, más abajo.
 # - «Cargando» y el error del servidor: probados una vez para toda la web (LLD-B §11.5).
 # - El móvil: lo mira axe en los dos modos y la revisión a mano.
 # - La temporada archivada (decisión 5f, DW-26): la web no abre las temporadas archivadas, ni escribiendo su
@@ -18,6 +19,12 @@
 # - «un partido jugado sin acta»: uno del equipo cuya hora de comienzo ha pasado y cuya acta la Federación no ha
 #   cerrado.
 # - «un partido con el acta cargada»: uno del equipo cuya acta ya cargó la ingesta.
+# - «un partido con el acta cargada y sin marcador en el calendario»: uno cuya acta cargó la ingesta mientras el
+#   calendario de la Federación aún no trae su marcador (D-143). «El resultado del acta», el marcador de esa acta.
+# - «una categoría que calcula minutos»: una con línea en el fichero de duraciones del repositorio
+#   (`duraciones-partido.txt`: juvenil y senior); «que no los calcula», cualquier otra (D-146, DW-35).
+#   Sin decirlo, la categoría del equipo es cualquiera.
+# - «el aviso de los minutos»: el segundo aviso del acta, bajo el de su situación (DW-35).
 # - «el acta»: la pantalla del acta de un partido (`/temporadas/:temporada/partidos/:id`).
 # - «el navegador de partidos»: «‹ Anterior», el selector y «Siguiente ›», encima del marcador del acta. Recorre los
 #   partidos del equipo en esa competición, por jornada.
@@ -38,6 +45,14 @@ Feature: El acta de un partido
     Then el título del acta dice la competición del partido
     And el marcador del acta tiene los dos equipos y el resultado de la Federación
     And el acta dice la fecha, la hora y el campo del partido
+
+  # D-143: el partido toma el marcador del acta al cargarla, sin esperar al calendario.
+  @ui
+  Scenario: Con el acta cargada y sin marcador en el calendario, el marcador del acta tiene el resultado del acta
+    Given el equipo tiene un partido con el acta cargada y sin marcador en el calendario
+    When abro el acta del partido con el acta cargada
+    Then el marcador del acta tiene los dos equipos y el resultado del acta
+    And el marcador del acta dice "Finalizado"
 
   @ui
   Scenario: El acta de un partido por jugar dice "Por jugar" en lugar del resultado
@@ -84,6 +99,34 @@ Feature: El acta de un partido
       | un partido por jugar          | que aún no ha empezado       | el partido por jugar           | que de momento solo se apunta la convocatoria                               |
       | un partido jugado sin acta    | que el acta aún no ha llegado | el partido jugado sin acta     | que el acta se cargará sola cuando la Federación la cierre                  |
       | un partido con el acta cargada | que el acta está cargada     | el partido con el acta cargada | que el acta viene de la Federación, con la fecha en que se cargó, y qué queda por completar |
+
+  # ── El aviso de los minutos (DW-35) ──
+
+  @ui
+  Scenario Outline: En una categoría que no calcula minutos, el acta de <un partido> avisa de que los minutos se apuntan a mano
+    Given el equipo, de una categoría que no calcula minutos, tiene <un partido>
+    When abro el acta de <ese partido>
+    Then el aviso de los minutos del acta dice "En esta categoría la Federación no apunta los cambios en el acta"
+    And el aviso de los minutos del acta dice "se apuntan a mano"
+
+    Examples:
+      | un partido                     | ese partido                    |
+      | un partido jugado sin acta     | el partido jugado sin acta     |
+      | un partido con el acta cargada | el partido con el acta cargada |
+
+  @ui
+  Scenario: En una categoría que calcula minutos, el acta no avisa de los minutos
+    Given el equipo, de una categoría que calcula minutos, tiene un partido jugado sin acta
+    When abro el acta del partido jugado sin acta
+    Then el acta no tiene el aviso de los minutos
+
+  @ui
+  Scenario: Antes de la hora de comienzo, el acta no avisa de los minutos
+    Given el equipo, de una categoría que no calcula minutos, tiene un partido por jugar
+    When abro el acta del partido por jugar
+    Then el acta no tiene el aviso de los minutos
+
+  # ── Antes y después de la hora de comienzo ──
 
   @ui
   Scenario: Antes de la hora de comienzo, el acta no tiene goles ni tarjetas

@@ -857,6 +857,89 @@ queda a medias si el alta va bien y la baja falla: se vuelve a pulsar y ya no ha
 
 ---
 
+### DW-34 · En la portada, el puesto que va por detrás de la racha lleva su jornada al lado, en ámbar
+
+**Qué hay que decidir** (2026-11-29, mini-fase «Mejora del acta», decisión 3). Con `D-143` y `D-144` la racha y el
+«Último» de la portada llegan hasta el partido del acta, el mismo día. El puesto sale de la clasificación de la
+federación, que llega con el calendario uno o dos días después: mientras, es el de la jornada anterior.
+
+| Opción | Veredicto |
+|---|---|
+| **(a) Al lado del puesto, una etiqueta ámbar con su jornada («15º J9»)** | **Elegida** (el desarrollador) |
+| (b) El puesto en gris, con «de la J9» debajo | Descartada: la tarjeta crece y el número pierde fuerza |
+| (c) Un asterisco y una nota al pie de la tarjeta | Descartada: una línea más en cada tarjeta |
+| (d) Sin puesto hasta que llegue la clasificación | Descartada: se pierde un dato que vale |
+
+**Decisión: (a).** La etiqueta sale **solo cuando el puesto es de una jornada anterior a la última de la racha**; si
+no, la tarjeta es la de siempre (se rotula la excepción, [DW-25]). El servidor dice en el resumen de qué jornada es
+el puesto. El puesto de los rivales en «Último» y «Próximo» no lleva marca.
+
+**Lo que se asume a cambio.** Hay que saber leer «J9»; el lector de pantalla lo dice entero («puesto de la jornada
+9»).
+
+---
+
+### DW-35 · En el acta, un aviso cuando la categoría no calcula los minutos
+
+**Qué hay que decidir** (2026-11-29, mini-fase «Mejora del acta», decisión 8, a propuesta del desarrollador). Los
+minutos de cada jugador solo se calculan en las competiciones cuya federación apunta todos los cambios en el acta
+(`D-146`): en las demás se apuntan a mano. Hay que decirlo en algún sitio, y el registro de la pasada no es el sitio
+(se llenaría de avisos de fútbol base, enmienda a `D-145`).
+
+**Decisión** (el desarrollador): en la pantalla del acta, **un segundo aviso «info»**, bajo el de la situación, con el
+mismo estilo: «⏱️ En esta categoría la Federación no apunta los cambios en el acta, así que los minutos de cada
+jugador no se calculan: se apuntan a mano.».
+
+- **Cuándo**: desde la hora de comienzo (esperando el acta o con ella cargada), y solo si el partido llega con
+  `matchDurationMinutes` nulo. Antes del partido no hay minutos que apuntar; en una temporada archivada no se cambia
+  nada.
+- **El servidor** da `matchDurationMinutes` en el detalle del partido: la duración de su línea en el fichero de
+  duraciones, o nula sin línea.
+
+**Lo que se asume a cambio.** Un aviso más en cada acta de fútbol base, una vez empezado el partido.
+
+---
+
+### DW-36 · En la jornada, el partido del club lleva a su acta, como en Resultados
+
+**Qué hay que decidir** (2026-11-29, mini-fase «Mejora del acta», decisión 9, a propuesta del desarrollador). La R7
+puso el enlace de cada partido a su acta en Resultados, en la ficha del equipo. La pantalla de la jornada y la
+clasificación, la que se abre desde la portada, enseña los mismos partidos sin enlace, y no estaba en ninguna
+rebanada.
+
+**Decisión** (el desarrollador): **la misma regla que en Resultados** (Plan R7, §3). En los partidos del club, el
+marcador es el enlace a su acta; en los que aún no se han jugado, lo que ocupa su sitio (la hora o «por fijar»),
+porque antes del partido ya se apunta la convocatoria. **Entre dos rivales y en la jornada de descanso, sin
+enlace**: no tienen acta (`D-130`).
+
+**Lo que se asume a cambio.** Nada que no tuviera ya Resultados.
+
+---
+
+### DW-37 · En la portada, el puesto de los rivales que va por detrás de la racha también lleva su jornada
+
+**Qué hay que decidir** (2026-11-30, mini-fase «Mejora del acta», al pasar los escenarios de `MA.7`). Con `D-149`,
+mientras la Federación no publica la clasificación de la jornada del último partido, los tres puestos de la fila de
+un equipo salen de la clasificación anterior: el suyo, el del rival del último partido y el del rival del próximo.
+[DW-34] solo marcaba el del equipo.
+
+**Decisión** (el desarrollador), con el ejemplo del Cadete B el sábado por la noche, tras ganar 2-0 en la jornada 11:
+
+| Columna | Lo que se ve |
+|---|---|
+| Posición | «15º J10» ([DW-34]) |
+| Último | «V · En casa · 2 - 0 · 14º J10 · C.D. MASRIVER A» |
+| Próximo | «Sáb 19 dic, hora por fijar · Fuera · 3º J10 · U.D. ARROYOFRESNO A» |
+
+La misma etiqueta ámbar y la misma regla que [DW-34]: **solo cuando la clasificación va por detrás de la racha**, y
+el lector dice «puesto de la jornada 10». En «Último», mientras dure, el puesto es el `position` de la fila
+(`D-149`), que es el puesto con el que llegó el rival; con la tabla al día, el `previousPosition` de siempre. El
+lunes, con la clasificación de la jornada 11, las tres etiquetas se van y los números son los de siempre.
+
+**Lo que se asume a cambio.** Hasta tres etiquetas en la fila el fin de semana.
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -871,3 +954,7 @@ queda a medias si el alta va bien y la baja falla: se vuelve a pulsar y ya no ha
 [DW-31]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-32]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-33]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-34]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-35]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-36]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-37]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

@@ -115,9 +115,15 @@ extension Array where Element == Round {
     /// hoy»): entre dos jornadas hay días que no son de ninguna, y entonces la
     /// que cuenta es la próxima. A igual `endDate` (un aplazamiento que junta
     /// dos), la de número más bajo.
+    ///
+    /// **Solo cuentan las que van detrás de la última ya acabada** (`D-150`): un
+    /// partido entre dos rivales movido a más tarde alarga su jornada, pero si
+    /// una jornada posterior ya acabó, aquella ya no está en curso. Ese partido
+    /// sigue en su jornada, con su fecha.
     public func current(on instant: Date) -> Round? {
         let today = MadridDay.of(instant)
-        return filter { $0.endDate >= today }
+        let lastFinished = filter { $0.endDate < today }.map(\.number).max() ?? Int.min
+        return filter { $0.endDate >= today && $0.number > lastFinished }
             .min { ($0.endDate, $0.number) < ($1.endDate, $1.number) }
     }
 }

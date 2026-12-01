@@ -18,8 +18,8 @@ import {
   standardReport,
   type ActaMatch,
 } from '../support/acta.ts'
-import { matchDay, nameIn, ownRestRound, rivalName } from '../support/expected.ts'
-import { currentSeason, type Round } from '../support/invented.ts'
+import { matchDay, nameIn, ownRestRound, rivalName, rounds } from '../support/expected.ts'
+import { computesMinutes, currentSeason, type Round } from '../support/invented.ts'
 import { absent, becomes, contains, shows } from '../support/look.ts'
 import type { ScenarioWorld } from '../support/world.ts'
 import { addTeamThatPlayed, fichaPath, theCompetition } from './ficha.steps.ts'
@@ -111,6 +111,39 @@ export async function addLoadedMatch(world: ScenarioWorld, prepare?: (match: Act
   return match
 }
 
+/**
+ * El último partido del equipo con el acta cargada y sin marcador en el calendario (D-143): la Federación cierra el
+ * acta, con goles de los dos equipos y un marcador que no es empate, mientras su calendario aún no trae los marcadores
+ * de esa jornada ni su clasificación. Se llama como el de «con el acta cargada», que es lo que abre el escenario.
+ */
+export async function addActaFirstMatch(world: ScenarioWorld) {
+  await addTeamThatPlayed(world, { actaFirst: true })
+  const plays = theCompetition(world)
+  const round = rounds(plays).find((r) => r.number === plays.actaFirstRound)!
+  const match = remember(world, 'el partido con el acta cargada', await actaMatch(world.club, plays, round))
+  const lineup = await addLineup(world, world.random.int(4, 6))
+  const report = standardReport(world, match, lineup)
+  const rivalSide = match.side === 'home' ? 'away' : 'home'
+  const own = world.random.int(0, 4)
+  let rival = world.random.int(0, 4)
+  while (rival === own) rival = world.random.int(0, 4)
+  const ownScorer = report.players.find((p) => p.side === match.side && p.starter)!.player
+  const rivalScorer = report.players.find((p) => p.side === rivalSide)!.player
+  for (let i = 0; i < own; i++) report.goals.push({ side: match.side, player: ownScorer, minute: 5 + 10 * i })
+  for (let i = 0; i < rival; i++) report.goals.push({ side: rivalSide, player: rivalScorer, minute: 7 + 10 * i })
+  world.data.acta.actaScore = match.side === 'home' ? { home: own, away: rival } : { home: rival, away: own }
+  world.note(`el acta de la jornada ${round.number}: ${world.data.acta.actaScore.home} - ${world.data.acta.actaScore.away}, sin marcador en el calendario`)
+  publish(world, match, report)
+  await passIngestion(world, plays)
+  const loaded = await matchOf(world.club, match.id)
+  if (!loaded.reportLoadedAt) throw new Error('La ingesta no cargó el acta del partido')
+  return match
+}
+
+Given('el equipo tiene un partido con el acta cargada y sin marcador en el calendario', async function (this: ScenarioWorld) {
+  await addActaFirstMatch(this)
+})
+
 Given('el equipo tiene un partido por jugar', async function (this: ScenarioWorld) {
   await addMatchToPlay(this)
 })
@@ -122,6 +155,19 @@ Given('el equipo tiene un partido jugado sin acta', async function (this: Scenar
 Given('el equipo tiene un partido con el acta cargada', async function (this: ScenarioWorld) {
   await addLoadedMatch(this)
 })
+
+// La categoría, cuando el escenario depende de si la carga del acta calcula los minutos (D-146): juvenil o senior de
+// fútbol 11, o cualquier otra.
+Given(
+  /^el equipo, de una categoría que (calcula|no calcula) minutos, tiene un (partido por jugar|partido jugado sin acta|partido con el acta cargada)$/,
+  async function (this: ScenarioWorld, how: string, which: string) {
+    const wanted = how === 'calcula'
+    await addTeamThatPlayed(this, {}, (t) => computesMinutes(t) === wanted)
+    if (which === 'partido por jugar') await addMatchToPlay(this)
+    else if (which === 'partido jugado sin acta') await addPlayedMatch(this)
+    else await addLoadedMatch(this)
+  },
+)
 
 Given('el equipo descansa en una jornada de la competición', async function (this: ScenarioWorld) {
   // En la última jugada: así tiene partido antes (jugado) y después (el de la jornada en curso).
@@ -273,6 +319,31 @@ Then('el marcador del acta tiene los dos equipos y el resultado de la Federació
   await this.check('el de casa', () => contains(this.page, text, nameIn(plays, theTeam(this), fixture.home), 'el marcador'))
   await this.check('el de fuera', () => contains(this.page, text, nameIn(plays, theTeam(this), fixture.away), 'el marcador'))
   await this.check('el resultado', () => contains(this.page, text, `${fixture.score!.home} - ${fixture.score!.away}`, 'el marcador'))
+})
+
+Then('el marcador del acta tiene los dos equipos y el resultado del acta', async function (this: ScenarioWorld) {
+  const { fixture } = theMatch(this)
+  const plays = theCompetition(this)
+  const score = this.data.acta.actaScore!
+  const text = () => scoreboard(this).innerText()
+  await this.check('el de casa', () => contains(this.page, text, nameIn(plays, theTeam(this), fixture.home), 'el marcador'))
+  await this.check('el de fuera', () => contains(this.page, text, nameIn(plays, theTeam(this), fixture.away), 'el marcador'))
+  await this.check('el resultado', () => contains(this.page, text, `${score.home} - ${score.away}`, 'el marcador'))
+})
+
+Then('el marcador del acta dice {string}', async function (this: ScenarioWorld, text: string) {
+  await this.check(`«${text}»`, () => contains(this.page, () => scoreboard(this).innerText(), text, 'el marcador'))
+})
+
+// El aviso de los minutos (DW-35): en las categorías que no los calculan, desde la hora de comienzo.
+const minutesNotice = (world: ScenarioWorld) => world.page.getByTestId('minutos')
+
+Then('el aviso de los minutos del acta dice {string}', async function (this: ScenarioWorld, text: string) {
+  await this.check(`«${text}»`, () => contains(this.page, () => minutesNotice(this).innerText(), text, 'el aviso de los minutos'))
+})
+
+Then('el acta no tiene el aviso de los minutos', async function (this: ScenarioWorld) {
+  await this.check('sin aviso', () => absent(minutesNotice(this), 'el aviso de los minutos'))
 })
 
 Then('el acta dice la fecha, la hora y el campo del partido', async function (this: ScenarioWorld) {

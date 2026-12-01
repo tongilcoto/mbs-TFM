@@ -97,6 +97,21 @@ describe('los partidos de la jornada', () => {
     expect(rows.map((r) => r.result)).toEqual([{ kind: 'postponed' }, { kind: 'suspended', text: '1 - 0' }])
   })
 
+  // DW-36: como en Resultados, solo el partido del club tiene acta; ni entre dos rivales ni el descanso (D-130).
+  test('el partido del club lleva a su acta; entre dos rivales y el descanso, no', () => {
+    const rows = roundMatchRows([
+      match('club', '2026-10-24', '10:00', side('Celtic Castilla A', true), side('B')),
+      match('rivales', '2026-10-24', '11:00', side('C'), side('D')),
+      match('descanso', '2026-10-24', '12:00', side('Celtic Castilla A', true), side('Equipo Fuera (No asignado)')),
+    ])
+
+    expect(rows.map((r) => [r.id, r.report])).toEqual([
+      ['club', true],
+      ['rivales', false],
+      ['descanso', false],
+    ])
+  })
+
   test('el descanso de un grupo impar, marcado (D-105)', () => {
     expect(roundMatchRows([match('d', '2026-10-24', undefined, side('Celtic Castilla A', true), side('Equipo Fuera (No asignado)'))])[0]!.rest).toBe(true)
   })

@@ -1,6 +1,7 @@
 import Application
 import Domain
 import Fluent
+import HTTPAdapter
 import Persistence
 import Tenancy
 public import Vapor
@@ -116,7 +117,8 @@ public struct IngestCommand: AsyncCommand {
         federationClients: any FederationClientProvider,
         clock: any Clock = SystemClock(),
         ids: any UUIDProvider = SystemUUIDProvider(),
-        names: any NameDictionarySource = NamesDictionaryConfig.fromEnvironment()
+        names: any NameDictionarySource = NamesDictionaryConfig.fromEnvironment(),
+        durations: any MatchDurationSource = MatchDurationsConfig.fromEnvironment()
     ) async throws -> [TenantIngestion] {
         let tenants = try await Self.tenants(on: app, slugs: tenantSlugs)
 
@@ -125,7 +127,8 @@ public struct IngestCommand: AsyncCommand {
             federationClients: federationClients,
             clock: clock,
             ids: ids,
-            names: names)
+            names: names,
+            durations: LoggedMatchDurations(durations, logger: app.logger))
 
         var outcomes: [TenantIngestion] = []
         for slug in tenants {

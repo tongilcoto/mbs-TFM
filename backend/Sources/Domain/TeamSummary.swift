@@ -4,7 +4,11 @@
 public struct TeamSummary: Equatable, Sendable {
     /// El puesto en la última clasificación, o `nil` si todavía no hay ninguna.
     public let position: Int?
-    /// La racha de esa misma fila (`D-34`, `D-114`); vacía sin clasificación.
+    /// La jornada de esa clasificación, o `nil` sin ninguna (`DW-34`): con el
+    /// marcador del acta (`D-143`), el puesto puede ir por detrás de la racha.
+    public let positionRoundNumber: Int?
+    /// La racha hasta la última jornada jugada (`D-34`, `D-114`, `D-144`); vacía
+    /// sin clasificación.
     public let form: [FormEntry]
     /// El último partido jugado de verdad: sin el descanso (`D-105`).
     public let lastMatch: Match?
@@ -16,9 +20,11 @@ public struct TeamSummary: Equatable, Sendable {
     public let nextOpponentPosition: Int?
 
     public init(
-        position: Int?, form: [FormEntry], lastMatch: Match?, nextMatch: Match?, nextOpponentPosition: Int?
+        position: Int?, form: [FormEntry], lastMatch: Match?, nextMatch: Match?, nextOpponentPosition: Int?,
+        positionRoundNumber: Int? = nil
     ) {
         self.position = position
+        self.positionRoundNumber = positionRoundNumber
         self.form = form
         self.lastMatch = lastMatch
         self.nextMatch = nextMatch
@@ -66,10 +72,12 @@ public struct TeamSummary: Equatable, Sendable {
 
         return TeamSummary(
             position: own?.position,
-            form: (own == nil ? nil : latest)
-                .map { Form.of(team, upTo: $0, matches: matches, roundNumbers: roundNumbers) } ?? [],
+            // Hasta la última jornada jugada, no hasta la última tabla (`D-144`):
+            // el partido del acta ya tiene marcador antes que su clasificación.
+            form: own == nil ? [] : Form.of(team, upTo: reached, matches: matches, roundNumbers: roundNumbers),
             lastMatch: last?.match,
             nextMatch: next?.match,
-            nextOpponentPosition: opponentPosition)
+            nextOpponentPosition: opponentPosition,
+            positionRoundNumber: own == nil ? nil : latest)
     }
 }

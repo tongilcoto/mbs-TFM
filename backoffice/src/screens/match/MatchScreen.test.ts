@@ -43,6 +43,8 @@ function match(fields: Record<string, unknown> = {}) {
     away: side(RIVAL, 'C.D. Los Almendros B', false, 1),
     reportLoadedAt: null,
     removedFromReport: [],
+    // Un cadete: sin línea en el fichero de duraciones (DW-35).
+    matchDurationMinutes: null,
     createdAt: 'x',
     updatedAt: 'x',
     ...fields,
@@ -292,6 +294,40 @@ describe('la situación del acta', () => {
     await title()
 
     expect(screen.getByTestId('situacion')).toHaveTextContent(/Acta cargada de la Federación el 22\/11\/2020 \d\d:30\./)
+  })
+})
+
+describe('el aviso de los minutos (DW-35)', () => {
+  test('jugado, en una categoría sin duración: los minutos se apuntan a mano', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    expect(screen.getByTestId('minutos')).toHaveTextContent('los minutos de cada jugador no se calculan: se apuntan a mano.')
+  })
+
+  test('con el acta cargada, también', async () => {
+    fakeServer({ match: { reportLoadedAt: '2020-11-22T22:30:00Z' } })
+    await openReport()
+    await title()
+
+    expect(screen.getByTestId('minutos')).toBeInTheDocument()
+  })
+
+  test('en una categoría con duración, sin aviso', async () => {
+    fakeServer({ match: { matchDurationMinutes: 90 } })
+    await openReport()
+    await title()
+
+    expect(screen.queryByTestId('minutos')).not.toBeInTheDocument()
+  })
+
+  test('antes del partido, sin aviso', async () => {
+    fakeServer({ match: notPlayed })
+    await openReport()
+    await title()
+
+    expect(screen.queryByTestId('minutos')).not.toBeInTheDocument()
   })
 })
 

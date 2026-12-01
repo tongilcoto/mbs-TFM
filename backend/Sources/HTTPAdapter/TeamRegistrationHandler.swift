@@ -213,6 +213,7 @@ extension CompetitionSummary {
     func toResponse() -> Components.Schemas.TeamCompetitionSummary {
         .init(
             position: position,
+            positionRoundNumber: positionRoundNumber,
             form: form.map { .init(roundNumber: $0.roundNumber, outcome: .init(value1: $0.outcome.toContract())) },
             // Sin partido, **nada**, y la clave no viaja (`DW-21`), como la fila
             // de cada lado de un partido.

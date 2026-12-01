@@ -19,6 +19,8 @@ import { holdRequest } from '../support/hold-request.ts'
 import { currentSeason, standingsAfter, type Round } from '../support/invented.ts'
 import { becomes, contains, shows } from '../support/look.ts'
 import type { ScenarioWorld } from '../support/world.ts'
+import { actaMatch } from '../support/acta.ts'
+import { actaPath } from './acta.steps.ts'
 import { addTeamThatPlayed, theCompetition } from './ficha.steps.ts'
 import { content, inAddress, theTeam } from './portada.steps.ts'
 
@@ -104,6 +106,21 @@ When('abro la pantalla de la competición del equipo en la primera jornada', asy
 
 When('abro la pantalla de la competición del equipo en la última jornada', async function (this: ScenarioWorld) {
   await openCompetition(this, rounds(theCompetition(this)).length)
+})
+
+When('abro la pantalla de la competición del equipo en la jornada en la que descansa', async function (this: ScenarioWorld) {
+  await openCompetition(this, ownRestRound(theCompetition(this))!.number)
+})
+
+When('abro la pantalla de la competición del equipo en una jornada por jugar sin hora', async function (this: ScenarioWorld) {
+  // Con hora, las jugadas y la jornada en curso (`playedCompetition`); las de después, sin ella.
+  const withoutTime = rounds(theCompetition(this)).filter((r) => r.number > currentRound(theCompetition(this)).number)
+  await openCompetition(this, this.random.pick(withoutTime).number)
+})
+
+When('pulso el marcador del partido del equipo de mi club en la tabla de partidos', async function (this: ScenarioWorld) {
+  this.data.match = await actaMatch(this.club, theCompetition(this), theRound(this))
+  await ownMatchRow(this).getByRole('link', { name: /, ver el acta$/ }).click()
 })
 
 When('escribo en el navegador la dirección de una competición que mi club no tiene', async function (this: ScenarioWorld) {
@@ -331,6 +348,43 @@ Then('el cuadro vacío de la racha del equipo de mi club dice al lector {string}
   await this.check('lo que oye el lector en el cuadro vacío', async () => {
     const heard = (await formIn(this, name)).find((b) => b.empty)?.heard
     if (heard !== `${text} ${ownRest(this)}`) throw new Error(`oye «${heard ?? '(ningún cuadro vacío)'}», y se esperaba «${text} ${ownRest(this)}»`)
+  })
+})
+
+// ── El enlace al acta (DW-36) ──
+
+/** La fila del partido del equipo de mi club en la tabla de partidos. */
+const ownMatchRow = (world: ScenarioWorld) => matchesTable(world).locator('tbody tr.own')
+
+Then(
+  /^en la tabla de partidos, (la hora|el «por fijar») del partido del equipo de mi club es un enlace al acta de ese partido$/,
+  async function (this: ScenarioWorld, what: string) {
+    const match = await actaMatch(this.club, theCompetition(this), theRound(this))
+    const shown = what === 'la hora' ? match.fixture.time! : 'por fijar'
+    await this.check('el enlace', async () => {
+      const link = ownMatchRow(this).getByRole('link', { name: `${shown}, ver el acta`, exact: true })
+      await shows(link, `el enlace «${shown}»`)
+      const href = await link.getAttribute('href')
+      if (href !== actaPath(match.id)) throw new Error(`lleva a ${href}, y se esperaba ${actaPath(match.id)}`)
+    })
+  },
+)
+
+Then('en la tabla de partidos, los partidos entre dos rivales no tienen enlace a ningún acta', async function (this: ScenarioWorld) {
+  await this.check('sin enlaces', async () => {
+    const others = matchesTable(this).locator('tbody tr:not(.own)')
+    if ((await others.count()) === 0) throw new Error('la tabla no tiene partidos entre dos rivales')
+    const links = await others.getByRole('link').count()
+    if (links > 0) throw new Error(`tienen ${links} enlaces`)
+  })
+})
+
+Then('la fila del descanso de la tabla de partidos no tiene enlace a ningún acta', async function (this: ScenarioWorld) {
+  await this.check('sin enlace', async () => {
+    const rest = matchesTable(this).locator('tbody tr.rest')
+    if ((await rest.count()) !== 1) throw new Error(`hay ${await rest.count()} filas de descanso`)
+    const links = await rest.getByRole('link').count()
+    if (links > 0) throw new Error(`tiene ${links} enlaces`)
   })
 })
 

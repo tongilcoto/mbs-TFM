@@ -250,11 +250,11 @@ function reportPage(code: string, fixture?: Fixture, report?: MatchReport): stri
   const changes = (side: 'home' | 'away') => {
     const list = shown.players.filter((p) => p.side === side)
     const starters = list.filter((p) => p.starter)
-    return list.filter((p) => !p.starter && p.cameOn).map((p, i) => ({
-      minuto: '',
+    return list.filter((p) => !p.starter && (p.cameOn || p.cameOnAt !== undefined)).map((p, i) => ({
+      minuto: p.cameOnAt === undefined ? '' : String(p.cameOnAt),
       codjugador_entra: p.player.code,
       nombre_jugador_entra: p.player.published,
-      codjugador_sale: starters[i % Math.max(starters.length, 1)]?.player.code ?? '',
+      codjugador_sale: p.replaces?.code ?? starters[i % Math.max(starters.length, 1)]?.player.code ?? '',
     }))
   }
   const goalCodes = { normal: '100', penalti: '101', propia: '102' } as const

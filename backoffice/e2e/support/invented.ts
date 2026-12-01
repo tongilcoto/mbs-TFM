@@ -108,7 +108,7 @@ export interface Team {
 }
 
 /** Un equipo del club que no choca con ninguno de `taken` (la edad, el género, la modalidad y la letra). */
-export function team(random: Random, taken: Team[] = []): Team {
+export function team(random: Random, taken: Team[] = [], accept: (candidate: Team) => boolean = () => true): Team {
   for (;;) {
     const category = random.pick(categories)
     const letter = random.chance(0.2) ? null : random.pick(['A', 'B', 'C', 'D', 'E'])
@@ -123,9 +123,17 @@ export function team(random: Random, taken: Team[] = []): Team {
       t.category === candidate.category && t.letter === candidate.letter && t.gender === candidate.gender &&
       t.modality === candidate.modality
     // Dos filas con el mismo nombre no se distinguen en la pantalla: tampoco se repite el nombre.
-    if (!taken.some((t) => same(t) || t.name === candidate.name)) return candidate
+    if (accept(candidate) && !taken.some((t) => same(t) || t.name === candidate.name)) return candidate
   }
 }
+
+/**
+ * Si la carga del acta calcula los minutos de los equipos de esa edad y modalidad: los que tienen línea en el fichero
+ * de duraciones del repositorio (`backend/duraciones-partido.txt`, D-145), el que usa el servidor de pruebas. En la
+ * RFFM, juvenil y senior de fútbol 11, en los dos géneros.
+ */
+export const computesMinutes = (t: Pick<Team, 'category' | 'modality'>) =>
+  t.modality === 'futbol_11' && (t.category === 'juvenil' || t.category === 'senior')
 
 /**
  * El equipo que se llamaría igual que `of`, con el otro género: mismas edad, letra y modalidad. Es lo que el
@@ -179,6 +187,11 @@ export interface Competition {
    * la federación falsa sirve tres jornadas sin jugar.
    */
   schedule?: Round[]
+  /**
+   * La jornada cuya acta llega antes que el calendario (mini-fase «Mejora del acta», D-143): jugada, pero el calendario
+   * aún no trae sus marcadores ni la Federación su clasificación. Solo con `actaFirst`.
+   */
+  actaFirstRound?: number
 }
 
 export interface Round {
@@ -209,6 +222,24 @@ export function restTeam(side: 'home' | 'away'): FederationTeam {
   return { code: '-1', rawName: side === 'home' ? 'Equipo Casa (No asignado)' : 'Equipo Fuera (No asignado)' }
 }
 
+// Los rivales ya inventados en el escenario, por edad, género y modalidad. Un equipo de un club juega una sola liga
+// por temporada, y la base no deja dos con el mismo club, edad, letra, género y modalidad: si dos ligas del mismo
+// escenario repitieran un rival, la ingesta de la segunda fallaría. Se vacía al empezar cada escenario.
+const usedRivals = new Set<string>()
+
+export function forgetInventedRivals(): void {
+  usedRivals.clear()
+}
+
+/** Una letra para el rival que no tenga ya otra liga del escenario de la misma edad, género y modalidad. */
+function rivalLetter(random: Random, ageKey: string, name: string): string {
+  const free = ['A', 'B', 'C'].filter((letter) => !usedRivals.has(`${ageKey}|${name}|${letter}`))
+  if (free.length === 0) throw new Error(`no quedan letras libres para el rival ${name} en ${ageKey}`)
+  const letter = random.pick(free)
+  usedRivals.add(`${ageKey}|${name}|${letter}`)
+  return letter
+}
+
 /**
  * Una competición de la temporada, de la edad, el género y la modalidad del equipo. Con `withoutAge`, su nombre no
  * dice la edad, como «COPA RFEF FASE AUTONÓMICA»: el servidor no la puede comprobar y usa la del equipo.
@@ -231,11 +262,12 @@ export function competition(
   while (codes.size < teamCount) codes.add(String(random.int(100, 9_999_999)))
   const [own, ...rivals] = [...codes]
   const rivalPool = [...rivalNames]
+  const ageKey = `${forTeam.category}|${forTeam.gender}|${forTeam.modality}`
   const teams: FederationTeam[] = [
     { code: own!, rawName: `CLUB DEL ESCENARIO '${random.pick(['A', 'B', 'C'])}'` },
     ...rivals.map((code) => {
       const name = rivalPool.splice(random.int(0, rivalPool.length - 1), 1)[0]!
-      return { code, rawName: `${name} '${random.pick(['A', 'B', 'C'])}'` }
+      return { code, rawName: `${name} '${rivalLetter(random, ageKey, name)}'` }
     }),
   ]
 
@@ -281,6 +313,11 @@ export interface PlayedOptions {
   allPlayed?: boolean
   /** La jornada en curso, sin hora todavía. */
   nextWithoutTime?: boolean
+  /**
+   * La última jornada jugada, sin marcadores en el calendario (y así sin clasificación): lo de los fines de semana, en
+   * que la Federación cierra las actas antes de poner los resultados (D-143). Su acta la publica el escenario.
+   */
+  actaFirst?: boolean
 }
 
 /** Las jornadas de un grupo a ida y vuelta, por el método del círculo; con `null`, el hueco del que descansa. */
@@ -357,10 +394,13 @@ export function playedCompetition(
           // El campo, del de casa, sin tirar del azar: así los datos de los escenarios de antes no cambian.
           venue: `CAMPO MUNICIPAL ${home.code}`,
           ...(number <= played ? { score: { home: random.int(0, 4), away: random.int(0, 4) } } : {}),
+          // Se sortea igual, para que el resto de la competición sea el mismo, y se quita.
+          ...(options.actaFirst && number === played ? { score: undefined } : {}),
         }
       }),
     }
   })
+  if (options.actaFirst) plays.actaFirstRound = played
   return plays
 }
 
@@ -456,6 +496,10 @@ export interface ReportPlayer {
   starter: boolean
   /** Solo para un suplente: entra en un cambio. */
   cameOn?: boolean
+  /** El minuto del cambio en que entra (D-147). Sin él, el acta no lo dice. */
+  cameOnAt?: number
+  /** A quién sustituye. Sin él, a un titular de su equipo, el primero libre. */
+  replaces?: FederationPlayer
 }
 
 /**

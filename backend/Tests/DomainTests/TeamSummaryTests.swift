@@ -151,4 +151,30 @@ struct TeamSummaryTests {
         let summary = TeamSummary.of(Self.us, matches: [], rows: rows, roundNumbers: Self.numbers)
         #expect(summary.position == 4)
     }
+
+    // ── La racha con el acta, y la jornada del puesto (D-144, DW-34) ─────────
+
+    /// **La racha llega hasta la última jornada jugada** (`D-144`): con el marcador del acta (`D-143`), la jornada 4
+    /// ya está jugada aunque la federación aún no haya publicado su tabla. El puesto sigue siendo el de la 3.
+    @Test("la racha llega hasta el último partido con marcador, aunque la clasificación vaya por detrás")
+    func formReachesTheLastScoredMatch() throws {
+        let (played, rows) = try Self.season()
+        let matches = played.filter { Self.numbers[$0.roundID] != 4 } + [try Self.match(4, Self.us, Self.others, (2, 0))]
+        let summary = TeamSummary.of(Self.us, matches: matches, rows: rows, roundNumbers: Self.numbers)
+        #expect(summary.form.map(\.roundNumber) == [4, 3, 2, 1])
+        #expect(summary.form.first == FormEntry(roundNumber: 4, outcome: .win))
+        #expect(summary.position == 2)
+        #expect(summary.positionRoundNumber == 3)
+        #expect(summary.lastMatch.map { Self.numbers[$0.roundID] } == 4)
+        #expect(summary.nextMatch.map { Self.numbers[$0.roundID] } == 5)
+    }
+
+    @Test("la jornada del puesto es la de la última clasificación; sin clasificación, nula")
+    func positionRoundNumber() throws {
+        let (matches, rows) = try Self.season()
+        #expect(TeamSummary.of(Self.us, matches: matches, rows: rows, roundNumbers: Self.numbers)
+            .positionRoundNumber == 3)
+        #expect(TeamSummary.of(Self.us, matches: matches, rows: [], roundNumbers: Self.numbers)
+            .positionRoundNumber == nil)
+    }
 }

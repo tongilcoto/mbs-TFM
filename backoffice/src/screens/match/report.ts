@@ -89,6 +89,16 @@ export function situationNotice(situation: Situation, reportLoadedAt?: string | 
   }
 }
 
+// DW-35: sin duración (la categoría no tiene línea en el fichero del servidor), la Federación no apunta los cambios
+// y los minutos van a mano. Desde la hora de comienzo: antes no hay minutos, y lo archivado no se cambia.
+export function minutesNotice(situation: Situation, durationMinutes: number | null): { mark: string; lines: string[] } | undefined {
+  if (durationMinutes != null || (situation !== 'awaiting' && situation !== 'loaded')) return undefined
+  return {
+    mark: '⏱️',
+    lines: ['En esta categoría la Federación no apunta los cambios en el acta, así que los minutos de cada jugador no se calculan: se apuntan a mano.'],
+  }
+}
+
 // ── La cabecera ──
 
 // Lo que dice el marcador según el estado del partido: el resultado y «Finalizado», o «Por jugar».

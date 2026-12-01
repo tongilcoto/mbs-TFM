@@ -20,6 +20,8 @@ export interface CompetitionCell {
 // próximo.
 export interface SummaryCell {
   position?: number
+  // La jornada del puesto, solo si va por detrás de la racha (DW-34): la clasificación llega días después que el acta.
+  positionRound?: number
   streak: StreakBox[]
   last?: LastMatchCell
   next?: NextMatchCell
@@ -33,6 +35,9 @@ export interface LastMatchCell {
   score: string
   opponent: string
   opponentPosition?: number
+  // La jornada de ese puesto, si es de la última clasificación porque la de la jornada del partido aún no ha llegado
+  // (DW-37, D-149).
+  opponentPositionRound?: number
 }
 
 // El próximo partido, con su jornada para llevar a ella (decisión 6); o el descanso, que solo dice su jornada.
@@ -47,6 +52,8 @@ export type NextMatchCell =
       atHome: boolean
       opponent: string
       opponentPosition?: number
+      // La jornada de ese puesto, si va por detrás de la racha, como el del equipo (DW-37).
+      opponentPositionRound?: number
     }
   | { kind: 'rest'; round: number }
 

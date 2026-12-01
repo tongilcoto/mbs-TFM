@@ -1,5 +1,5 @@
 public import Domain
-public import struct Foundation.Date
+import Foundation
 
 /// Un refuerzo de la plantilla (`D-128`, punto 4): un jugador de otro equipo del club
 /// que ha jugado con este en la temporada, **ya contado** en sus actas.

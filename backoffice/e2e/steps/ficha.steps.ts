@@ -5,7 +5,7 @@ import { addPlayingTeam, addTeamWithoutCompetition, linkTeam, rivalTeamId, setIn
 import { playedRounds, positionsAfter } from '../support/expected.ts'
 import { fakeFederation } from '../support/fake-federation.ts'
 import { holdRequest } from '../support/hold-request.ts'
-import { competition, currentSeason, pastSeason, type PlayedOptions, type Season } from '../support/invented.ts'
+import { competition, currentSeason, pastSeason, type PlayedOptions, type Season, type Team } from '../support/invented.ts'
 import { absent, becomes, contains, shows } from '../support/look.ts'
 import type { ScenarioWorld } from '../support/world.ts'
 import { addTeamPlaying, content, inAddress, lastPastSeason, row, theTeam } from './portada.steps.ts'
@@ -36,9 +36,12 @@ async function fichaReady(world: ScenarioWorld) {
 
 // ── Los datos ────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** El equipo del club que juega una competición con jornadas jugadas (plan R4, R4.3); con opciones, las de la R5. */
-export async function addTeamThatPlayed(world: ScenarioWorld, options: PlayedOptions = {}) {
-  const { team, competition: plays } = await addPlayingTeam(world.club, world.random, currentSeason(), world.data.teams, options)
+/**
+ * El equipo del club que juega una competición con jornadas jugadas (plan R4, R4.3); con opciones, las de la R5; con
+ * `accept`, de las edades y modalidades que acepta (las que calculan minutos, o no: mini-fase «Mejora del acta»).
+ */
+export async function addTeamThatPlayed(world: ScenarioWorld, options: PlayedOptions = {}, accept?: (t: Team) => boolean) {
+  const { team, competition: plays } = await addPlayingTeam(world.club, world.random, currentSeason(), world.data.teams, options, accept)
   world.data.teams.push(team)
   world.data.team = team
   world.data.competition = plays

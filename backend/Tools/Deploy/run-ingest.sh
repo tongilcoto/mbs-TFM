@@ -35,6 +35,7 @@
 #   TFM_NET_WAIT_HOURS    plazo para que vuelva la red (12); si vence, aviso y exit 75
 #   TFM_NET_POLL_SECONDS  cada cuánto se vuelve a mirar (60)
 #   DB_*          las de `DatabaseConfig.swift`; por defecto, el Postgres de docker compose
+#   NAMES_DICTIONARY_FILE, MATCH_DURATIONS_FILE   por defecto, los que `install.sh` deja en `current/`
 
 set -uo pipefail
 
@@ -45,6 +46,11 @@ FAILURES="$LOG_DIR/ULTIMO_FALLO"
 mkdir -p "$LOG_DIR"
 
 SHA="$(basename "$(readlink "$TFM_HOME/current" 2>/dev/null || echo sin-instalar)")"
+
+# Los ficheros que se leen en caliente, los de la versión instalada (D-123, D-145):
+# launchd lanza la ingesta desde $TFM_HOME, donde no están.
+export NAMES_DICTIONARY_FILE="${NAMES_DICTIONARY_FILE:-$TFM_HOME/current/diccionario-nombres.txt}"
+export MATCH_DURATIONS_FILE="${MATCH_DURATIONS_FILE:-$TFM_HOME/current/duraciones-partido.txt}"
 
 stamp() {
     while IFS= read -r line; do

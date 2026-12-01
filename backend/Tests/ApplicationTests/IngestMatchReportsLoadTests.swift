@@ -16,7 +16,7 @@ struct IngestMatchReportsLoadTests {
 
     static func player(
         _ side: FederationReportSide, _ code: String, _ published: String, shirt: Int? = 7,
-        starter: Bool = true, cameOn: Bool = false
+        starter: Bool = true, cameOn: Bool = false, cameOnAt: Int? = nil, wentOffAt: Int? = nil
     ) -> FederationReportPlayer {
         let halves = published.split(separator: ",")
         let flipped = halves.count == 2
@@ -24,7 +24,8 @@ struct IngestMatchReportsLoadTests {
             : nil
         return FederationReportPlayer(
             side: side, federationPlayerID: code, publishedName: published, fullName: flipped,
-            shirtNumber: shirt, isStarter: starter, cameOn: cameOn)
+            shirtNumber: shirt, isStarter: starter, cameOn: cameOn || cameOnAt != nil, cameOnMinute: cameOnAt,
+            wentOffMinute: wentOffAt)
     }
 
     static func report(
@@ -720,5 +721,181 @@ struct IngestMatchReportsLoadTests {
 
         #expect(run == nil)
         #expect(await f.store.ingestionRuns.isEmpty)
+    }
+
+    // ── El marcador del acta (D-143) ─────────────────────────────────────────
+
+    /// Un acta cerrada con este marcador y nada más.
+    static func scored(_ home: Int?, _ away: Int?) -> FederationMatchReport {
+        FederationMatchReport(
+            isClosed: true, homeTeamFederationID: "821", awayTeamFederationID: "900",
+            homeScore: home, awayScore: away, players: [], goals: [], cards: [], skipped: [])
+    }
+
+    static func stored(_ f: T.Fixture, _ id: MatchID) async -> Match? {
+        await f.store.matches.first { $0.id == id }
+    }
+
+    @Test("el partido por jugar toma el marcador del acta y queda «finalizado»")
+    func reportScoreGoesToTheMatch() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+
+        let (match, _) = try await Self.load(f, report: Self.scored(1, 2))
+
+        let saved = await Self.stored(f, match.id)
+        #expect(saved?.result == (try MatchResult(homeScore: 1, awayScore: 2)))
+        #expect(saved?.status == .finalizado)
+    }
+
+    @Test("el marcador del acta pisa el que ya trajo el calendario")
+    func reportScoreReplacesTheCalendarOne() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let seeded = try await T.match(f, code: "1")
+        await f.store.save(try Match(
+            id: seeded.id, competitionID: seeded.competitionID, roundID: seeded.roundID, kickoff: seeded.kickoff,
+            homeTeamID: seeded.homeTeamID, awayTeamID: seeded.awayTeamID,
+            result: MatchResult(homeScore: 0, awayScore: 0), status: .finalizado,
+            federationMatchID: "1", createdAt: Self.now, updatedAt: Self.now))
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.scored(3, 1))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let saved = await Self.stored(f, seeded.id)
+        #expect(saved?.result == (try MatchResult(homeScore: 3, awayScore: 1)))
+        #expect(saved?.status == .finalizado)
+    }
+
+    @Test("el acta sin marcador deja el partido como estaba")
+    func reportWithoutScoreLeavesTheMatch() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+
+        let (match, _) = try await Self.load(f, report: Self.scored(nil, nil))
+
+        let saved = await Self.stored(f, match.id)
+        #expect(saved?.result == nil)
+        #expect(saved?.status == .programado)
+    }
+
+    // ── Los minutos, con los cambios del acta (D-146, D-147) ──────────────────
+
+    /// El cadete de estas pruebas, con línea: su federación apunta los cambios, 80 minutos.
+    static let withLine = MatchDurations(text: "RFFM futbol_11 cadete 80")
+
+    /// Siembra, corre la pasada con el acta y las duraciones que se le den, y da los minutos de cada código.
+    static func minutes(
+        _ f: T.Fixture, _ players: [FederationReportPlayer], cards: [FederationReportCard] = [],
+        durations: MatchDurations?
+    ) async throws -> [String: Int?] {
+        try await T.match(f, code: "1")
+        let client = T.ReportClient()
+        client.reports["1"] = .success(report(players, cards: cards))
+        _ = try await T.useCase(f, client, durations: durations).execute(competitionID: f.competition, actor: T.actor)
+        var result: [String: Int?] = [:]
+        for player in players {
+            let row = await rowOf(f, code: player.federationPlayerID)
+            let appearance = await appearances(f).first { $0.playerID == row }
+            result.updateValue(appearance?.minutes?.value, forKey: player.federationPlayerID)
+        }
+        return result
+    }
+
+    @Test("con línea, la carga calcula los minutos: entero, hasta el cambio, desde el cambio y hasta la roja")
+    func minutesFromTheChanges() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+
+        let minutes = try await Self.minutes(f, [
+            Self.player(.home, "11", "GARCÍA, JUAN"),
+            Self.player(.home, "12", "LÓPEZ, LUIS", wentOffAt: 50),
+            Self.player(.home, "13", "MUÑOZ, PEDRO", starter: false, cameOnAt: 50),
+            Self.player(.home, "14", "PÉREZ, ÓSCAR", starter: false),
+            Self.player(.home, "15", "GARCÍA, LEO"),
+        ], cards: [Self.card(.home, "15", .roja, minute: 70)], durations: Self.withLine)
+
+        #expect(minutes["11"] == 80)
+        #expect(minutes["12"] == 50)
+        #expect(minutes["13"] == 30)
+        #expect(minutes["14"] == .some(nil), "el suplente que no entra, sin minutos")
+        #expect(minutes["15"] == 70)
+    }
+
+    @Test("con línea, la doble amarilla también acaba el partido del jugador en su minuto")
+    func minutesWithSecondYellow() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+
+        let minutes = try await Self.minutes(f, [Self.player(.home, "11", "GARCÍA, JUAN")],
+            cards: [Self.card(.home, "11", .roja, secondYellow: true, minute: 65)], durations: Self.withLine)
+
+        #expect(minutes["11"] == 65)
+    }
+
+    @Test("una amarilla no acaba su partido, ni la roja de un rival con su mismo código")
+    func onlyHisOwnRedEndsIt() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+
+        let minutes = try await Self.minutes(f, [Self.player(.home, "11", "GARCÍA, JUAN"),
+                                                 Self.player(.away, "11", "PÉREZ, ANA")],
+            cards: [Self.card(.home, "11", .amarilla, minute: 20), Self.card(.away, "11", .roja, minute: 30)],
+            durations: Self.withLine)
+
+        #expect(minutes["11"] == 80)
+    }
+
+    @Test("sin línea para su competición, o sin fichero, no se calculan")
+    func noMinutesWithoutLine() async throws {
+        for durations in [MatchDurations(text: "RFFM futbol_11 senior 90"), nil] {
+            let f = try await T.seed()
+            try await Self.markSynced(f, f.cadeteA)
+            let minutes = try await Self.minutes(f, [Self.player(.home, "11", "GARCÍA, JUAN")], durations: durations)
+            #expect(minutes["11"] == .some(nil))
+        }
+    }
+
+    @Test("los calculados mandan sobre los del club; sin el minuto del cambio, se quedan los del club")
+    func calculatedMinutesReplaceTheClubOnes() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA).row
+        let pedro = try await Self.profile(f, "Pedro Muñoz", code: "13", team: f.cadeteA).row
+        let match = try await T.match(f, code: "1")
+        for (row, minutes) in [(juan, 45), (pedro, 25)] {
+            await f.store.save(Appearance(
+                id: AppearanceID(raw: UUID()), playerID: try #require(row).id, matchID: match.id, teamID: f.cadeteA.id,
+                status: .jugado, minutes: try MinutesPlayed(minutes), createdAt: Self.now, updatedAt: Self.now))
+        }
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([
+            Self.player(.home, "11", "GARCÍA, JUAN"),
+            Self.player(.home, "13", "MUÑOZ, PEDRO", starter: false, cameOn: true),
+        ]))
+        _ = try await T.useCase(f, client, durations: Self.withLine).execute(competitionID: f.competition, actor: T.actor)
+
+        let lineup = await Self.appearances(f)
+        #expect(lineup.first { $0.playerID == juan?.id }?.minutes?.value == 80, "el acta manda (D-147)")
+        #expect(lineup.first { $0.playerID == pedro?.id }?.minutes?.value == 25, "sin minuto del cambio, no se sabe")
+    }
+
+    @Test("el «Jugado» del club al que el acta trae como suplente sin cambio sigue con sus minutos (R7.20)")
+    func clubPlayedKeepsItsMinutes() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let row = try #require(try await Self.profile(f, "Óscar Pérez", code: "14", team: f.cadeteA).row)
+        let match = try await T.match(f, code: "1")
+        await f.store.save(Appearance(
+            id: AppearanceID(raw: UUID()), playerID: row.id, matchID: match.id, teamID: f.cadeteA.id,
+            status: .jugado, minutes: try MinutesPlayed(20), createdAt: Self.now, updatedAt: Self.now))
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([Self.player(.home, "14", "PÉREZ, ÓSCAR", starter: false)]))
+        _ = try await T.useCase(f, client, durations: Self.withLine).execute(competitionID: f.competition, actor: T.actor)
+
+        let kept = await Self.appearances(f).first { $0.playerID == row.id }
+        #expect(kept?.status == .jugado)
+        #expect(kept?.minutes?.value == 20)
     }
 }

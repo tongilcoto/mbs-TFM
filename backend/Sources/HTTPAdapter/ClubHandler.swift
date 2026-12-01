@@ -60,6 +60,9 @@ public struct APIHandler: APIProtocol {
     /// R6.19: el diccionario de nombres (`D-123`), que la sincronización lee cada vez. Por omisión, ninguno: lo
     /// construyen así los tests que no sincronizan.
     let names: any NameDictionarySource
+    /// Las duraciones del partido (`D-145`), que el acta lee cada vez para decir si se calculan los minutos
+    /// (`DW-35`). Por omisión, ninguna: lo construyen así los tests que no las miran.
+    let durations: any MatchDurationSource
 
     public init(
         unitOfWork: any TenantUnitOfWork,
@@ -74,7 +77,8 @@ public struct APIHandler: APIProtocol {
         logger: Logger = Logger(label: "ingestion"),
         photos: any PhotoStore = NoPhotoStore(),
         sanitizer: any PhotoSanitizer = NoPhotoStore(),
-        names: any NameDictionarySource = FixedNameDictionary(nil)
+        names: any NameDictionarySource = FixedNameDictionary(nil),
+        durations: any MatchDurationSource = FixedMatchDurations(nil)
     ) {
         self.unitOfWork = unitOfWork
         self.federationClients = federationClients
@@ -86,6 +90,7 @@ public struct APIHandler: APIProtocol {
         self.photos = photos
         self.sanitizer = sanitizer
         self.names = names
+        self.durations = durations
     }
 
     public func getClub(_ input: Operations.getClub.Input) async throws

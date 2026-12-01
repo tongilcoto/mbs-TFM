@@ -1,0 +1,118 @@
+{
+  "title": "MA.5 · los minutos con los cambios del acta (D-147): el cálculo, el lector y la carga",
+  "filter": "PlayedMinutesTests|IngestMatchReportsLoadTests|RFFMMatchReportParserTests|LoggedMatchDurationsTests",
+  "mutations": [
+    {
+      "id": "C1-titular-desde-0",
+      "description": "el titular empieza en el minuto 1",
+      "file": "Sources/Domain/PlayedMinutes.swift",
+      "find": "            start = 0\n",
+      "replace": "            start = 1\n",
+      "filter": "PlayedMinutesTests"
+    },
+    {
+      "id": "C2-entra-sin-minuto",
+      "description": "el que entra sin minuto juega desde el principio",
+      "file": "Sources/Domain/PlayedMinutes.swift",
+      "find": "        } else if facts.cameOn, let minute = facts.cameOnMinute {\n            start = minute\n        } else {",
+      "replace": "        } else if facts.cameOn {\n            start = facts.cameOnMinute ?? 0\n        } else {",
+      "filter": "PlayedMinutesTests"
+    },
+    {
+      "id": "C3-sale-sin-minuto",
+      "description": "el que sale sin minuto juega el partido entero",
+      "file": "Sources/Domain/PlayedMinutes.swift",
+      "find": "            guard let minute = facts.wentOffMinute else { return nil }",
+      "replace": "            guard let minute = facts.wentOffMinute else { return duration }",
+      "filter": "PlayedMinutesTests"
+    },
+    {
+      "id": "C4-sale-no-cuenta",
+      "description": "el cambio de salida no acaba su partido",
+      "file": "Sources/Domain/PlayedMinutes.swift",
+      "find": "            end = min(end, minute)\n        }\n        if facts.sentOff {",
+      "replace": "            _ = minute\n        }\n        if facts.sentOff {",
+      "filter": "PlayedMinutesTests"
+    },
+    {
+      "id": "C5-roja-no-cuenta",
+      "description": "la expulsión no acaba su partido",
+      "file": "Sources/Domain/PlayedMinutes.swift",
+      "find": "        if facts.sentOff {",
+      "replace": "        if facts.sentOff, false {",
+      "filter": "PlayedMinutesTests"
+    },
+    {
+      "id": "C6-cero-es-cero",
+      "description": "si da 0, se queda en 0",
+      "file": "Sources/Domain/PlayedMinutes.swift",
+      "find": "        return max(end - start, 1)",
+      "replace": "        return max(end - start, 0)",
+      "filter": "PlayedMinutesTests"
+    },
+    {
+      "id": "C7-descuento",
+      "description": "un minuto pasado el final cuenta",
+      "file": "Sources/Domain/PlayedMinutes.swift",
+      "find": "            end = min(end, minute)\n        }\n        if facts.sentOff {",
+      "replace": "            end = minute\n        }\n        if facts.sentOff {",
+      "filter": "PlayedMinutesTests"
+    },
+    {
+      "id": "L1-minuto-del-que-sale",
+      "description": "el lector no apunta el minuto del que sale",
+      "file": "Sources/Federation/RFFMMatchReportParser.swift",
+      "find": "            if wentOffAt[text(change.codjugadorSale)] == nil { wentOffAt[text(change.codjugadorSale)] = minute }",
+      "replace": "            _ = minute",
+      "filter": "RFFMMatchReportParserTests"
+    },
+    {
+      "id": "L2-salio-sin-minuto",
+      "description": "el lector no dice que salió si el cambio no trae minuto",
+      "file": "Sources/Federation/RFFMMatchReportParser.swift",
+      "find": "wentOff: wentOff.contains(code), wentOffMinute",
+      "replace": "wentOff: false, wentOffMinute",
+      "filter": "RFFMMatchReportParserTests"
+    },
+    {
+      "id": "K1-sin-duracion-calcula",
+      "description": "la carga calcula aunque la competición no tenga línea",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "                    PlayedMinutes.of(facts(of: published, in: due.report), duration: duration)",
+      "replace": "                    PlayedMinutes.of(facts(of: published, in: due.report), duration: 90)",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "K2-mandan-los-del-club",
+      "description": "los minutos del club mandan sobre los calculados",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "minutes: stored == .jugado ? (calculated ?? kept?.minutes) : nil,",
+      "replace": "minutes: stored == .jugado ? (kept?.minutes ?? calculated) : nil,",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "K3-sin-calculo-se-pierden",
+      "description": "sin cálculo, se pierden los minutos del club",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "minutes: stored == .jugado ? (calculated ?? kept?.minutes) : nil,",
+      "replace": "minutes: stored == .jugado ? calculated : nil,",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "K4-roja-de-cualquiera",
+      "description": "la expulsión se busca sin mirar el lado",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "            $0.side == player.side && $0.federationPlayerID == player.federationPlayerID && $0.type == .roja",
+      "replace": "            $0.federationPlayerID == player.federationPlayerID",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "G1-lineas-malas-callan",
+      "description": "las líneas malas no van al log",
+      "file": "Sources/HTTPAdapter/LoggedMatchDurations.swift",
+      "find": "        for problem in durations?.problems ?? [] {",
+      "replace": "        for problem in [MatchDurations.Problem]() {",
+      "filter": "LoggedMatchDurationsTests"
+    }
+  ]
+}

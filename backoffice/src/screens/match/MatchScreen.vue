@@ -31,6 +31,7 @@ import {
   neighbours,
   ownSide,
   scoreboardOf,
+  minutesNotice,
   situationNotice,
   situationOf,
   whenAndWhere,
@@ -96,6 +97,10 @@ const started = computed(() => (ready.value ? hasStarted(ready.value.match, read
 const notice = computed(() => {
   const shown = ready.value
   return shown && situationNotice(situationOf(shown.match, shown.season, shown.now), shown.match.reportLoadedAt)
+})
+const minutes = computed(() => {
+  const shown = ready.value
+  return shown && minutesNotice(situationOf(shown.match, shown.season, shown.now), shown.match.matchDurationMinutes)
 })
 const scoreboard = computed(() => ready.value && scoreboardOf(ready.value.match))
 const lineup = computed(() => {
@@ -336,6 +341,21 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
     >
       <p
         v-for="line in notice.lines"
+        :key="line"
+      >
+        {{ line }}
+      </p>
+    </NoticeBox>
+
+    <NoticeBox
+      v-if="minutes"
+      kind="info"
+      :mark="minutes.mark"
+      class="situation"
+      data-testid="minutos"
+    >
+      <p
+        v-for="line in minutes.lines"
         :key="line"
       >
         {{ line }}

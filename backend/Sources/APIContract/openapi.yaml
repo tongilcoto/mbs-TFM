@@ -5792,7 +5792,7 @@ components:
 
         **Cada parte es nula (o vacía) si no hay dato**: sin clasificación, ni puesto ni racha; sin partidos
         jugados, sin último; con la competición acabada, sin próximo.
-      required: [position, form, lastMatch, nextMatch, nextOpponentPosition]
+      required: [position, positionRoundNumber, form, lastMatch, nextMatch, nextOpponentPosition]
       properties:
         position:
           type: [integer, 'null']
@@ -5803,13 +5803,25 @@ components:
             tiene tabla (D-113). No se deduce de `Round.isCurrent`, que señala la primera por jugar. Nulo si
             todavía no hay ninguna.
           examples: [3]
+        positionRoundNumber:
+          type: [integer, 'null']
+          minimum: 1
+          readOnly: true
+          description: |
+            **La jornada de la clasificación de `position`** (DW-34): la de la jornada más alta que tiene tabla. Va
+            aparte porque **el puesto puede ir por detrás de la racha**: el partido toma su marcador del acta el
+            mismo día (D-143), y la federación publica la clasificación uno o dos días después. El cliente lo avisa
+            cuando es anterior a la jornada de `form[0]`. Nulo si no hay clasificación.
+          examples: [9]
         form:
           type: array
           readOnly: true
           maxItems: 5
           description: |
-            **La racha** de esa misma fila, la que da `StandingResponse.form`: las últimas 5 jornadas del equipo,
-            la más reciente primero, con la de descanso como una más (D-114). Vacía si no hay clasificación.
+            **La racha** del equipo: sus últimas 5 jornadas, la más reciente primero, con la de descanso como una
+            más (D-114). **Llega hasta la última jornada jugada** (D-144): la de la última clasificación o la del
+            último partido con marcador, la que vaya más lejos; así que puede ir una jornada por delante de
+            `StandingResponse.form` y de `position`. Vacía si no hay clasificación.
           items:
             $ref: '#/components/schemas/FormEntry'
         lastMatch:
@@ -5822,6 +5834,10 @@ components:
             cada lado con su marcador y con su fila de la clasificación de esa jornada, cuyo `previousPosition` es
             el puesto con el que el rival llegó al partido (D-112). **La jornada de descanso no cuenta** (D-105):
             es el último que se jugó de verdad. Nulo si todavía no ha jugado ninguno.
+
+            **Si su jornada aún no tiene clasificación** (el acta llegó antes que la tabla, D-143), cada lado
+            lleva su fila de la **última** clasificación, la de `positionRoundNumber` (D-149): su `position` es el
+            puesto con el que el rival llegó al partido. Cuando llega la tabla de la jornada, vuelve a ser la suya.
         nextMatch:
           type: [object, 'null']
           anyOf:
@@ -6102,6 +6118,9 @@ components:
             `Season.isCurrent`, que desde D-103 es «la que contiene hoy»: entre dos jornadas hay días que
             no son de ninguna, y entonces la que cuenta es la próxima.)*
 
+            **Solo cuentan las que van detrás de la última jornada ya acabada** (D-150): un partido movido a
+            más tarde alarga su jornada, pero si una jornada posterior ya acabó, aquella ya no está en curso.
+
             **Puede no haber ninguna**: si la competición ya terminó, todas las jornadas quedan con
             `false`. El cliente debe contemplar ese caso y caer en la última jornada.
         createdAt:
@@ -6368,7 +6387,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/MatchResponse'
         - type: object
-          required: [removedFromReport]
+          required: [removedFromReport, matchDurationMinutes]
           properties:
             removedFromReport:
               type: array
@@ -6379,6 +6398,17 @@ components:
                 convocado · Cambiado por el club». **Vacía sin el acta cargada.**
               items:
                 $ref: '#/components/schemas/ReportLineupEntry'
+            matchDurationMinutes:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 120
+              readOnly: true
+              description: |
+                **La duración del partido de su competición**, en minutos (D-145): la de su línea en el fichero
+                de duraciones del servidor, por federación, modalidad y categoría. **Nula si no tiene línea**:
+                su federación no apunta todos los cambios en el acta, y los minutos de los jugadores no se
+                calculan (D-146); la web lo avisa (DW-35).
+              examples: [90]
 
     ReportLineupEntry:
       type: object

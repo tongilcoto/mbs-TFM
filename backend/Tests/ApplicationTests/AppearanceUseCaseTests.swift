@@ -404,14 +404,14 @@ struct AppearanceUseCaseTests {
 
     // ── La cabecera del acta ────────────────────────────────────────────────
 
-    static func getMatch(_ s: Seeded) -> GetMatch {
+    static func getMatch(_ s: Seeded, durations: MatchDurations? = nil) -> GetMatch {
         let store = s.store
         return GetMatch(
             clubs: FakeClubRepository(store: store), seasons: FakeSeasonRepository(store: store),
             competitions: FakeCompetitionRepository(store: store), rounds: FakeRoundRepository(store: store),
             matches: FakeMatchRepository(store: store), standingRows: FakeStandingRowRepository(store: store),
             teams: FakeTeamRepository(store: store), opponentClubs: FakeOpponentClubRepository(store: store),
-            appearances: FakeAppearanceRepository(store: store))
+            appearances: FakeAppearanceRepository(store: store), durations: FixedMatchDurations(durations))
     }
 
     @Test("un partido entre dos rivales no tiene acta: 404 (D-130)")
@@ -443,5 +443,24 @@ struct AppearanceUseCaseTests {
         #expect(detail.reportLoadedAt == Self.after)
         #expect(detail.removedFromReport == [
             ReportLineupEntry(playerID: s.pedro.id, teamID: s.cadeteA.id, status: .convocadoSinMinutos)])
+    }
+
+    // ── La duración de la competición (DW-35) ───────────────────────────────
+
+    @Test("con línea en el fichero, la cabecera lleva la duración de su competición (DW-35)")
+    func headerWithDuration() async throws {
+        let s = try await Self.seed()
+        let durations = MatchDurations(text: "RFFM futbol_11 cadete 80\nRFFM futbol_11 senior 90")
+        let detail = try await Self.getMatch(s, durations: durations).execute(actor: Self.actor, id: s.match.id)
+        #expect(detail.matchDurationMinutes == 80)
+    }
+
+    @Test("sin línea para su competición, o sin fichero, la duración es nula: los minutos no se calculan (DW-35)")
+    func headerWithoutDuration() async throws {
+        let s = try await Self.seed()
+        let other = MatchDurations(text: "RFFM futbol_11 senior 90\nRFFM futbol_7 cadete 60\nFCF futbol_11 cadete 80")
+        #expect(try await Self.getMatch(s, durations: other).execute(actor: Self.actor, id: s.match.id)
+            .matchDurationMinutes == nil)
+        #expect(try await Self.getMatch(s).execute(actor: Self.actor, id: s.match.id).matchDurationMinutes == nil)
     }
 }
