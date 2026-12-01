@@ -3648,11 +3648,8 @@ paths:
                 items:
                   $ref: '#/components/schemas/SanctionBracketResponse'
         '400':
+          $ref: '#/components/responses/BadRequest'
           description: '`BAD_REQUEST`: falta `competitionId`. `INVALID_UUID`: no es un UUID.'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: |
@@ -3707,11 +3704,8 @@ paths:
                 items:
                   $ref: '#/components/schemas/SanctionBracketResponse'
         '400':
+          $ref: '#/components/responses/BadRequest'
           description: '`BAD_REQUEST`: falta `competitionId`. `INVALID_UUID`: no es un UUID.'
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
         '422':
           description: |
             Los umbrales no son **enteros mayores que 0 y estrictamente ascendentes** — la única regla que

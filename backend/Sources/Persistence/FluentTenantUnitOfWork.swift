@@ -113,4 +113,7 @@ struct FluentRepositories: Repositories {
     var goals: any GoalRepository { FluentGoalRepository(database: database) }
     var cards: any CardRepository { FluentCardRepository(database: database) }
     var absences: any AbsenceRepository { FluentAbsenceRepository(database: database) }
+    var sanctionBrackets: any SanctionBracketRepository {
+        FluentSanctionBracketRepository(database: database)
+    }
 }

@@ -18,6 +18,10 @@ import TestSupport
        .enabled(if: DatabaseAvailability.isReachable, "\(DatabaseAvailability.skipReason)"))
 struct CompetitionDetailEndpointTests {
 
+    /// Su propio club: las baterías corren a la vez entre ellas.
+    static let slug = "compdetail"
+
+
     typealias Seeded = CompetitionEndpointTests.Seeded
 
     static func request(
@@ -27,7 +31,7 @@ struct CompetitionDetailEndpointTests {
         try await app.testing().test(
             method, path,
             beforeRequest: { request in
-                request.headers.add(name: "X-Club", value: CompetitionEndpointTests.slug)
+                request.headers.add(name: "X-Club", value: Self.slug)
                 if let json {
                     request.headers.contentType = .json
                     request.body = ByteBuffer(string: json)
@@ -50,7 +54,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("una competición, con los mismos campos que en la lista, también el estado de la ingesta")
     func getsOne() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             try await Self.request(app, .GET, "/v1/competitions/\(seeded.a)") { response async throws in
                 #expect(response.status == .ok)
                 let body = try Self.competition(response)
@@ -66,7 +70,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("la que no existe en el club es 404 COMPETITION_NOT_FOUND")
     func getUnknownIsNotFound() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, _ in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, _ in
             try await Self.request(app, .GET, "/v1/competitions/\(UUID())") { response async throws in
                 #expect(response.status == .notFound)
                 #expect(try Self.problem(response).code == .COMPETITION_NOT_FOUND)
@@ -76,7 +80,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("un id que no es un UUID es 400 INVALID_UUID")
     func getMalformedIDIsBadRequest() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, _ in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, _ in
             try await Self.request(app, .GET, "/v1/competitions/no-es-un-uuid") { response async throws in
                 #expect(response.status == .badRequest)
                 #expect(try Self.problem(response).code == .INVALID_UUID)
@@ -88,7 +92,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("sincronizada, corregir la división y el grupo se guarda, y el nombre sale con ellos")
     func correctsTheLabelsOfASyncedOne() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             let path = "/v1/competitions/\(seeded.a)"
             try await Self.request(
                 app, .PATCH, path, json: #"{"divisionLabel":"Primera Infantil","groupLabel":"Grupo Uno"}"#
@@ -108,7 +112,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("sincronizada, cambiar la categoría es 409 NOT_EDITABLE_AFTER_SYNC con su campo (D-151)")
     func ageCategoryOfASyncedOneIsConflict() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             let path = "/v1/competitions/\(seeded.a)"
             try await Self.request(app, .PATCH, path, json: #"{"ageCategory":"cadete"}"#) { response async throws in
                 #expect(response.status == .conflict)
@@ -124,7 +128,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("sincronizada, cambiar un código de la federación también es 409 (D-22)")
     func coordinateOfASyncedOneIsConflict() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             try await Self.request(
                 app, .PATCH, "/v1/competitions/\(seeded.a)", json: #"{"federationGroupId":"12345"}"#
             ) { response async throws in
@@ -136,7 +140,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("sincronizada, reenviar la categoría y el género que ya tiene no es un cambio")
     func resendingTheSameValuesIsNotAConflict() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             try await Self.request(
                 app, .PATCH, "/v1/competitions/\(seeded.a)",
                 json: #"{"ageCategory":"infantil","gender":"masculino","groupLabel":"Grupo 9"}"#
@@ -149,7 +153,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("sin sincronizar, se corrigen la categoría, el género y los códigos")
     func everythingIsEditableBeforeTheFirstSync() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             try await Self.request(
                 app, .PATCH, "/v1/competitions/\(seeded.futbol7)",
                 json: #"{"ageCategory":"alevin","gender":"femenino","federationCompetitionId":"111","federationGroupId":"222"}"#
@@ -166,7 +170,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("un PATCH sin campos es 400 EMPTY_PATCH")
     func emptyPatchIsBadRequest() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             try await Self.request(app, .PATCH, "/v1/competitions/\(seeded.a)", json: "{}") { response async throws in
                 #expect(response.status == .badRequest)
                 #expect(try Self.problem(response).code == .EMPTY_PATCH)
@@ -176,7 +180,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("un rótulo solo con espacios es 422 INVALID_VALUE con su campo")
     func blankLabelIsInvalid() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, seeded in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
             try await Self.request(
                 app, .PATCH, "/v1/competitions/\(seeded.a)", json: #"{"groupLabel":"   "}"#
             ) { response async throws in
@@ -190,7 +194,7 @@ struct CompetitionDetailEndpointTests {
 
     @Test("corregir la que no existe en el club es 404 COMPETITION_NOT_FOUND")
     func patchUnknownIsNotFound() async throws {
-        try await CompetitionEndpointTests.withSeededClub { app, _ in
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, _ in
             try await Self.request(
                 app, .PATCH, "/v1/competitions/\(UUID())", json: #"{"groupLabel":"Grupo 2"}"#
             ) { response async throws in

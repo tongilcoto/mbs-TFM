@@ -50,4 +50,6 @@ public protocol Repositories: Sendable {
     var cards: any CardRepository { get }
     /// R8.6: las ausencias.
     var absences: any AbsenceRepository { get }
+    /// R9.7: los tramos de sanción de cada competición.
+    var sanctionBrackets: any SanctionBracketRepository { get }
 }

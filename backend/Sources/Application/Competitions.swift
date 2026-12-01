@@ -81,3 +81,47 @@ public struct UpdateCompetition: Sendable {
         }
     }
 }
+
+/// `GET /v1/sanction-brackets?competitionId=` (§5.1, plan R9): los tramos de una
+/// competición, por `seq`. Sin tramos, lista vacía (`D-10`); la competición que no
+/// existe, 404 del ámbito.
+public struct GetSanctionBrackets: Sendable {
+    private let competitions: any CompetitionRepository
+    private let brackets: any SanctionBracketRepository
+
+    public init(competitions: any CompetitionRepository, brackets: any SanctionBracketRepository) {
+        self.competitions = competitions
+        self.brackets = brackets
+    }
+
+    public func execute(competitionID: CompetitionID) async throws -> [StoredSanctionBracket] {
+        guard try await competitions.find(competitionID) != nil else {
+            throw ApplicationError.competitionNotFound(id: "\(competitionID)")
+        }
+        return try await brackets.list(competitionID: competitionID)
+    }
+}
+
+/// `PUT /v1/sanction-brackets?competitionId=` (§5.1, plan R9): sustituir el
+/// conjunto entero con unos umbrales (`D-50`, `D-51`). La derivación y su regla
+/// están en `SanctionBracket.derive`; `[]` los borra. Vale hacia atrás (`D-51`):
+/// las pendientes se calculan en vivo (R10).
+public struct ReplaceSanctionBrackets: Sendable {
+    private let competitions: any CompetitionRepository
+    private let brackets: any SanctionBracketRepository
+
+    public init(competitions: any CompetitionRepository, brackets: any SanctionBracketRepository) {
+        self.competitions = competitions
+        self.brackets = brackets
+    }
+
+    public func execute(competitionID: CompetitionID, thresholds: [Int]) async throws -> [StoredSanctionBracket] {
+        guard try await competitions.find(competitionID) != nil else {
+            throw ApplicationError.competitionNotFound(id: "\(competitionID)")
+        }
+        // TODO(§7): la comprobación de rol elevado (D-22), aplazada (plan R9, decisión 7).
+        let derived = try SanctionBracket.derive(thresholds: thresholds)
+        try await brackets.replace(competitionID: competitionID, with: derived)
+        return try await brackets.list(competitionID: competitionID)
+    }
+}

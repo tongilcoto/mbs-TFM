@@ -147,6 +147,10 @@ public enum TenantMigrations {
             // canónico de arriba las pone entre `Player` y `Appearance`, pero su
             // única FK, `Player`, está ya aplicada: su sitio es el final ([D-90]).
             CreateAbsences(),
+            // R9.7: los tramos de sanción ([D-10], [D-50], [D-51]). El LLD la
+            // describía desde F1, pero ninguna migración la creaba. Su única FK,
+            // `Competition`, está ya aplicada: su sitio es el final ([D-90]).
+            CreateSanctionBrackets(),
         ]
     }
 }

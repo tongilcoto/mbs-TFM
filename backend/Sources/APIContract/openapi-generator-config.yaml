@@ -37,6 +37,8 @@ filter:
     - listCompetitions        # R1 — las competiciones, con sus filtros, para la portada del backoffice
     - getCompetition          # R9.6 — una competición, con el estado de su ingesta, como en la lista
     - updateCompetition       # R9.6 — corregir: los rótulos siempre; códigos, género y categoría solo sin sincronizar (D-22, D-58, D-151)
+    - getSanctionBrackets     # R9.7 — los tramos de una competición, por seq; sin tramos, lista vacía (D-10)
+    - replaceSanctionBrackets # R9.7 — sustituir el conjunto con los umbrales (D-50, D-51); [] los borra
     - listSeasonRegistrations # R1 — los equipos de una temporada, con sus competiciones (D-102)
     - createSeason            # R2 — la temporada nace en la web, sin código de la federación (D-106)
     - createTeam              # R2 — el alta de equipo; si ya existe, lo inscribe en la temporada (D-107)
