@@ -424,6 +424,9 @@ su comprobación.
 | **4** · Resultados · [su plan](./Plan%20de%20desarrollo%20R4%20Resultados-001.md) | ✅ hecha | 16/16 | 2026-11-13 |
 | **5** · Portada del boceto · [su plan](./Plan%20de%20desarrollo%20R5%20Portada%20del%20boceto-001.md) | ✅ hecha | 11/11, y la mini-fase `R5.12` (el descanso con otro código en la RFFM) | 2026-11-14 |
 | **6** · Plantilla · [su plan](./Plan%20de%20desarrollo%20R6%20Plantilla-001.md) | ✅ hecha | 21/21, y seis pasos más a petición del desarrollador (`R6.18b`, `R6.19b` a `R6.19f`: el gris secundario en la web y la clasificación que dice de dónde sale) | 2026-11-22 |
+| **7** · Acta del partido · [su plan](./Plan%20de%20desarrollo%20R7%20Acta%20del%20partido-001.md) | ✅ hecha | 21/21, y dos pasos más que salieron al construir (`R7.16b`: lo que trajo el acta no se quita, se completa; `R7.17a`: corregir un gol o una tarjeta manda la ficha entera) | 2026-11-27 |
+| **8** · Ausencias · [su plan](./Plan%20de%20desarrollo%20R8%20Ausencias-001.md) | ✅ hecha | 19/19, y un paso más a petición del desarrollador (`R8.12b`: la columna «Estado») | 2026-11-29 |
+| Mini-fase · Mejora del acta · [su plan](./Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md) | ✅ hecha | 9/9 (`MA.0` a `MA.8`), y la jornada en curso detrás de la última acabada (`D-150`), fuera del plan | 2026-12-01 |
 
 **Punto de partida: 604 tests en el backend, 0 en la web.**
 
