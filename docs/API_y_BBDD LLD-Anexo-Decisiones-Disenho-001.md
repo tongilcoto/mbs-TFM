@@ -4633,6 +4633,9 @@ en curso la 2027/28, que no empieza hasta julio de 2027.
 **Enmienda** al LLD §3.2 (fila `Season`) y a las descripciones de `SeasonResponse.isCurrent` y
 `RoundResponse.isCurrent` del catálogo.
 
+**Enmendada por [D-150]** (2026-12-01, mini-fase «Mejora del acta»), en el punto 5: la jornada en curso solo se busca
+detrás de la última jornada ya acabada.
+
 ---
 
 ### D-104 · El equipo rival es de una temporada; el propio no
@@ -6521,6 +6524,27 @@ la base de trabajo no valen para nada, y las instalaciones de los clubes empieza
 **Lo que se asume a cambio.** Si un día se añade una línea al fichero en una instalación con actas cargadas, las
 anteriores de esa competición se quedan sin minutos; el club los apunta a mano.
 
+---
+
+### D-150 · La jornada en curso va detrás de la última jornada acabada
+
+**Lo que lo obligó a decidirse** (2026-12-01, mini-fase «Mejora del acta», visto por el desarrollador en la ficha del
+Cadete B). Un partido entre dos rivales de la jornada 9 se movió al miércoles 2 de diciembre, y la jornada se alargó
+hasta ese día. La jornada 10 ya se había jugado el 29 de noviembre y la 11 era el 12 de diciembre. Con la regla de
+[D-103] (punto 5), «la de fin más próximo que aún es ≥ hoy», el 1 de diciembre la jornada en curso era la 9. La ficha
+buscaba la posición desde la 9, y Resultados dejaba sin puesto a los rivales de la 11.
+
+**Decisión** (el desarrollador): **la jornada en curso es la de fin más próximo que aún es ≥ hoy, contando solo las
+que van detrás de la última jornada ya acabada**. Un partido movido a más tarde no retiene a todo el grupo: si una
+jornada posterior ya acabó, la suya ya no está en curso. Ese partido sigue en su jornada, con su fecha. El resto de la
+regla no cambia: el día en Madrid, como mucho una, ninguna si la competición terminó, y a igual fin la de número
+más bajo.
+
+**Lo que se asume a cambio.** Una jornada que se alarga sin que ninguna posterior haya acabado sigue en curso hasta su
+último partido, como antes.
+
+**Enmienda** a [D-103] (punto 5) y a la descripción de `RoundResponse.isCurrent` del catálogo.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6709,3 +6733,4 @@ anteriores de esa competición se quedan sin minutos; el club los apunta a mano.
 [D-146]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-147]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-148]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-150]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

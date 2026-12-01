@@ -6114,6 +6114,9 @@ components:
             `Season.isCurrent`, que desde D-103 es «la que contiene hoy»: entre dos jornadas hay días que
             no son de ninguna, y entonces la que cuenta es la próxima.)*
 
+            **Solo cuentan las que van detrás de la última jornada ya acabada** (D-150): un partido movido a
+            más tarde alarga su jornada, pero si una jornada posterior ya acabó, aquella ya no está en curso.
+
             **Puede no haber ninguna**: si la competición ya terminó, todas las jornadas quedan con
             `false`. El cliente debe contemplar ese caso y caer en la última jornada.
         createdAt:

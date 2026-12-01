@@ -206,4 +206,20 @@ struct RoundTests {
         }
         #expect(rounds.current(on: Self.instant("2025-10-08T12:00:00Z"))?.number == 4)
     }
+
+    /// `D-150`, el Cadete B del 1 de diciembre: un partido entre dos rivales de
+    /// la jornada 9, movido al miércoles 2, alarga la jornada hasta ese día;
+    /// pero la 10 ya acabó el 29, así que la que está en curso es la 11.
+    @Test("una jornada alargada por un partido movido no está en curso si otra posterior ya acabó")
+    func aStretchedRoundBehindAFinishedOne() throws {
+        let competition = CompetitionID(raw: UUID())
+        let spans = [(9, "21-11-2026", "02-12-2026"), (10, "28-11-2026", "29-11-2026"),
+                     (11, "12-12-2026", "12-12-2026"), (12, "19-12-2026", "19-12-2026")]
+        let rounds = try spans.map { number, start, end in
+            try Round(
+                id: RoundID(raw: UUID()), competitionID: competition, number: number,
+                startDate: Self.date(start), endDate: Self.date(end), createdAt: Date(), updatedAt: Date())
+        }
+        #expect(rounds.current(on: Self.instant("2026-12-01T10:00:00Z"))?.number == 11)
+    }
 }
