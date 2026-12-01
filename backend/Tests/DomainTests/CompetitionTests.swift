@@ -51,11 +51,13 @@ struct CompetitionTests {
 
         let updated = try competition.applying(
             gender: .femenino,
+            ageCategory: .cadete,
             federationCompetitionID: "99999999",
             federationGroupID: "88888888"
         )
 
         #expect(updated.gender == .femenino)
+        #expect(updated.ageCategory == .cadete)
         #expect(updated.federationCompetitionID == "99999999")
         #expect(updated.federationGroupID == "88888888")
     }
@@ -88,6 +90,18 @@ struct CompetitionTests {
         }
     }
 
+    /// **`ageCategory`, por el mismo motivo** (`D-151`, enmienda a `D-58`): la
+    /// ingesta la copia a cada rival que crea, donde entra en la clave única
+    /// (§3.5), y de ella sale la duración del partido (`D-145`).
+    @Test("sincronizada, la categoría tampoco se edita (D-151)")
+    func ageCategoryFreezesAfterSync() throws {
+        let competition = try Self.make(lastSyncedAt: Self.sincronizada)
+
+        #expect(throws: DomainError.notEditableAfterSync(field: "ageCategory")) {
+            try competition.applying(ageCategory: .cadete)
+        }
+    }
+
     /// La otra mitad de la regla, y la que evita que la guarda se lea como
     /// "sincronizada = congelada": los rótulos **solo se muestran**, así que
     /// corregir una errata sigue siendo posible para siempre.
@@ -96,9 +110,8 @@ struct CompetitionTests {
         let competition = try Self.make(lastSyncedAt: Self.sincronizada)
 
         let updated = try competition.applying(
-            ageCategory: .cadete, divisionLabel: "Preferente", groupLabel: "Grupo Único")
+            divisionLabel: "Preferente", groupLabel: "Grupo Único")
 
-        #expect(updated.ageCategory == .cadete)
         #expect(updated.divisionLabel == "Preferente")
         #expect(updated.groupLabel == "Grupo Único")
         #expect(updated.isSynced, "corregir un rótulo no deshace la sincronización")
@@ -113,6 +126,7 @@ struct CompetitionTests {
 
         let updated = try competition.applying(
             gender: .masculino,                    // el que ya tiene
+            ageCategory: .infantil,                 // el que ya tiene
             divisionLabel: "Segunda",               // esto sí cambia
             federationCompetitionID: "24037548"     // el que ya tiene
         )

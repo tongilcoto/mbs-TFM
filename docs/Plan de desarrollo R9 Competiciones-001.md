@@ -17,8 +17,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: en marcha desde el 2026-12-01**: decisiones y escenarios (`R9.1` a `R9.3`) y el
-> catálogo (`R9.4`); sigue el servidor (`R9.5`), en `feature/r9-competiciones-backend-1`.
+> **Estado del documento: en marcha desde el 2026-12-01**: decisiones y escenarios (`R9.1` a `R9.3`) el
+> catálogo y el dominio (`R9.4`, `R9.5`); sigue la competición en la API (`R9.6`), en `feature/r9-competiciones-backend-1`.
 
 ---
 
@@ -232,6 +232,7 @@ README del backend en su paso.)*
 | **R9.2** | ✅ 2026-12-01 | En la bitácora del backend, `D-151` (enmienda a `D-58`), y en el LLD del backend §5.1, la categoría junto al género. En el anexo de la web, `DW-38`. Esta ficha (§3). En el plan del backoffice, el mapa en ámbar con 🚧 R9, la fila de la R9 recortada y la de la R13 con la competición que nunca llegó a sincronizar |
 | **R9.3** | ✅ 2026-12-01 | La lista de casos, aprobada (15 casos). `competiciones.feature`: 17 escenarios, 23 con los ejemplos; dos más que la lista, al escribirla: el aviso de que los tramos valen hacia atrás, aparte de lo que sale al escribir, y «Sin sanción por acumulación de amarillas» con el campo vacío. Con `--dry-run`, **551 escenarios** (528 + 23 sin definir) |
 | **R9.4** | ✅ 2026-12-01 | **El catálogo**, con una decisión revisada con el desarrollador: unos umbrales que no son enteros mayores que 0 de menor a mayor dan **422 `INVALID_VALUE`** con `thresholds: …`, no 400 como decía el catálogo (enmienda a `D-51`, como `R8.4`, decisión 1). En `openapi.yaml`: la categoría junto al género en `updateCompetition` y `UpdateCompetitionRequest` (`D-151`); y los códigos de las cuatro operaciones: `COMPETITION_NOT_FOUND` (404), `EMPTY_PATCH` y `BAD_REQUEST`/`INVALID_UUID` (400), `INVALID_VALUE` (422) y `NOT_EDITABLE_AFTER_SYNC` (409). En el LLD del backend, §5.1. Encontrado: la tabla de los tramos no la crea ninguna migración (a `R9.7`). El servidor compila, **1382 tests** (1379 + 3 omitidos) y el censo, en verde y sin cambios. El linter del catálogo, por pasar por el desarrollador |
+| **R9.5** | ✅ 2026-12-01 | **Las reglas en el dominio**, en ciclos TDD, cada uno visto fallar antes. La categoría entra en la guarda de `Competition.applying` (`D-151`): sincronizada, 409 `NOT_EDITABLE_AFTER_SYNC` con `ageCategory`, y el mismo valor no es un cambio; el test de los rótulos ya no la incluye. `SanctionBracket.derive(thresholds:)` (`SanctionBracket.swift`, 5 tests, uno con 6 casos): `seq` y `yellowFrom` derivados, sin umbrales ningún tramo, y lo que no es mayor que 0 de menor a mayor, `INVALID_VALUE` en `thresholds`. **1388 tests** (1385 + 3 omitidos). A mitad, el desarrollador preguntó por la sanción automática a partir de las tarjetas: no estaba en ninguna rebanada y se fue a la R10, en su commit (`c9076f7`) |
 
 ---
 
