@@ -530,6 +530,8 @@ curl -s http://atleti.localhost:8080/v1/seasons/<id de la temporada>/registratio
   `nextOpponentPosition`, el puesto del rival en la última clasificación. **La última clasificación** es la de la
   jornada más alta que tiene tabla. Sin clasificación, sin partidos jugados o con todo jugado, la parte que falta
   sale nula (y la racha, vacía).
+- **Si la jornada del último partido aún no tiene clasificación** (el acta llegó antes que la tabla, `D-143`), cada
+  lado de `lastMatch` lleva su fila de la última clasificación, la de `positionRoundNumber` (`D-149`).
 - **Un equipo inscrito sin competición todavía** (el estado de junio) sale con `competitions` vacía.
 - Solo equipos **propios**. Ordenados por categoría, de menor a mayor edad, y por letra.
 - `team.clubName` es el **nombre corto** del club, y `team.displayName`, «nombre corto + categoría + letra»

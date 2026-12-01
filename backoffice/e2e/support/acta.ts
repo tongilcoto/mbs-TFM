@@ -61,6 +61,8 @@ export interface ActaNotes {
   cardId?: string
   /** Lo que el escenario rellenó en un formulario. */
   filled?: Record<string, unknown>
+  /** El marcador del acta, cuando el calendario aún no lo trae (D-143): el de sus goles, el local primero. */
+  actaScore?: { home: number; away: number }
 }
 
 /** Un jugador de la plantilla y cómo lo publica la Federación. */

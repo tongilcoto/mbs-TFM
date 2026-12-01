@@ -226,6 +226,59 @@ struct ListSeasonRegistrationsTests {
         #expect(last.away.standing?.position == 2)
     }
 
+    /// `D-149`, el sábado por la noche: el acta de la jornada 2 ya está cargada y
+    /// el partido tiene marcador, pero la jornada 2 aún no tiene tabla. Los lados
+    /// del último partido llevan su fila de la última clasificación, la de la 1; el
+    /// próximo, como siempre, sin fila.
+    @Test("si la jornada del último partido no tiene tabla, sus lados llevan su fila de la última clasificación")
+    func theLastMatchSidesFallBackToTheLatestTable() async throws {
+        let season = try Season(
+            id: SeasonID(raw: UUID()), label: try SeasonLabel("2026/27"), federationSeasonID: "22",
+            createdAt: Self.epoch, updatedAt: Self.epoch)
+        let liga = CompetitionID(raw: UUID())
+        let rounds = try (1...3).map {
+            try Round(id: RoundID(raw: UUID()), competitionID: liga, number: $0, startDate: Self.epoch,
+                      endDate: Self.epoch, createdAt: Self.epoch, updatedAt: Self.epoch)
+        }
+        let (cadeteA, rival, other) = (try Self.team(.cadete, "A"), try Self.team(.cadete, "B"), try Self.team(.cadete, "C"))
+        func match(_ round: Round, _ home: Team, _ away: Team, _ score: (Int, Int)?) throws -> Match {
+            try Match(
+                id: MatchID(raw: UUID()), competitionID: liga, roundID: round.id, kickoff: Kickoff(date: Self.epoch),
+                homeTeamID: home.id, awayTeamID: away.id,
+                result: try score.map { try MatchResult(homeScore: $0.0, awayScore: $0.1) },
+                status: score == nil ? .programado : .finalizado, createdAt: Self.epoch, updatedAt: Self.epoch)
+        }
+        func row(_ team: Team, _ position: Int, _ previous: Int?) throws -> StandingRow {
+            try StandingRow(
+                id: StandingRowID(raw: UUID()), competitionID: liga, roundID: rounds[0].id, teamID: team.id,
+                position: position, previousPosition: previous, played: 1, won: 0, drawn: 0, lost: 0, goalsFor: 0,
+                goalsAgainst: 0, points: 0, createdAt: Self.epoch, updatedAt: Self.epoch)
+        }
+        let actaFirst = try match(rounds[1], rival, cadeteA, (0, 2))
+        let next = try match(rounds[2], cadeteA, other, nil)
+        let store = IngestionStore()
+        await store.seed(club: Self.club)
+        await store.seed(
+            seasons: [season], rounds: rounds, teams: [cadeteA, rival, other],
+            matches: [try match(rounds[0], cadeteA, other, (1, 1)), actaFirst, next],
+            standingRows: [try row(cadeteA, 3, nil), try row(rival, 5, nil), try row(other, 1, nil)])
+        await store.seed(teamRegistrations: [try Self.registration(cadeteA, season.id, liga, code: "777")])
+
+        let result = try await Self.useCase(store).execute(actor: Self.actor, seasonID: season.id)
+
+        let summary = try #require(result.entries.first?.competitions.first).summary
+        #expect(summary.positionRoundNumber == 1)
+        let last = try #require(summary.lastMatch)
+        #expect(last.match == actaFirst)
+        #expect(last.home.standing?.position == 5, "el rival, con su puesto de la jornada 1")
+        #expect(last.away.standing?.position == 3, "el equipo, con su puesto de la jornada 1")
+        let upcoming = try #require(summary.nextMatch)
+        #expect(upcoming.match == next)
+        #expect(upcoming.home.standing == nil)
+        #expect(upcoming.away.standing == nil)
+        #expect(summary.nextOpponentPosition == 1)
+    }
+
     /// El id lo puso quien llama: es un dato suyo que no existe, **404**.
     @Test("una temporada que no existe es unknownSeason (404)")
     func anUnknownSeasonIsNotFound() async throws {

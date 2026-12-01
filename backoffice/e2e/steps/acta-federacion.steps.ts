@@ -58,6 +58,8 @@ interface Notes {
   rosterPublished?: FederationPlayer[]
   clubGoal?: Goal
   clubCard?: Card
+  /** Los minutos del acta del jugador del que habla el escenario: cuándo entra, cuándo sale y cuándo le expulsan. */
+  marks?: { cameOn?: number; wentOff?: number; sentOff?: number }
 }
 const notes = (world: ScenarioWorld) => ((world.data.acta.filled as Notes | undefined) ?? (world.data.acta.filled = {})) as Notes
 
@@ -187,6 +189,58 @@ Given('en el partido jugado sin acta hay apuntada una amarilla a un jugador, con
   this.data.acta.player = player
 })
 
+/** Cómo juega el jugador cuando el escenario mira sus minutos (D-147); con «ese jugador», en otro minuto que los suyos. */
+const minutesShape =
+  /^con (un jugador de la plantilla|ese jugador) como (titular|titular que sale en un cambio|suplente que entra en un cambio|suplente que entra y sale en dos cambios|titular expulsado)( en un minuto distinto de los suyos)?$/
+
+/**
+ * Las líneas del acta cuando el escenario mira los minutos: el jugador como dice, los demás de la plantilla titulares,
+ * y cada cambio con su minuto y a quién sustituye, para que ningún otro cambio toque al jugador. Los minutos, lejos
+ * del principio y del final, y anotados para el Then. La expulsión, una roja con su minuto.
+ */
+function minutesLines(world: ScenarioWorld, match: ActaMatch, report: MatchReport, [, whose, how]: RegExpExecArray): ReportPlayer[] {
+  const lineup = world.data.acta.lineup!
+  const who = whose === 'ese jugador' ? whoIs(world, world.data.acta.player!) : lineup[0]!
+  world.data.acta.player = who.player
+  const others = lineup.filter((l) => l !== who)
+  const used: number[] = []
+  const line = (l: ActaPlayer): ReportPlayer => {
+    const shirt = reportShirt(world, l.player, used)
+    used.push(shirt)
+    return { side: match.side, player: l.federation, shirt, starter: true }
+  }
+  // Otro minuto que el que tenía el jugador apuntado, si el escenario lo pide.
+  const minute = (from: number, to: number) => {
+    for (;;) {
+      const m = world.random.int(from, to)
+      if (m !== world.data.acta.number) return m
+    }
+  }
+  const mine = line(who)
+  const rest = others.map(line)
+  const marks: Notes['marks'] = {}
+  const comesOn = (l: ReportPlayer, at: number, replaces: FederationPlayer) => Object.assign(l, { starter: false, cameOn: true, cameOnAt: at, replaces })
+  if (how === 'titular que sale en un cambio') {
+    marks.wentOff = minute(10, 80)
+    comesOn(rest[0]!, marks.wentOff, who.federation)
+  } else if (how === 'suplente que entra en un cambio') {
+    marks.cameOn = minute(10, 80)
+    comesOn(mine, marks.cameOn, others[0]!.federation)
+  } else if (how === 'suplente que entra y sale en dos cambios') {
+    marks.cameOn = minute(10, 40)
+    marks.wentOff = minute(50, 80)
+    comesOn(mine, marks.cameOn, others[0]!.federation)
+    comesOn(rest[1]!, marks.wentOff, who.federation)
+  } else if (how === 'titular expulsado') {
+    marks.sentOff = minute(10, 80)
+    report.cards.push({ side: match.side, player: who.federation, minute: marks.sentOff, type: 'roja' })
+  }
+  notes(world).line = mine
+  notes(world).marks = marks
+  world.note(`${how}: ${JSON.stringify(marks)}`)
+  return [mine, ...rest, ...report.players.filter((p) => p.side !== match.side)]
+}
+
 /** Un titular del club en el acta, el primero. */
 const starterOf = (report: MatchReport, side: 'home' | 'away') => report.players.find((p) => p.side === side && p.starter)!
 
@@ -208,6 +262,8 @@ Given(/^la Federación cierra el acta del partido(?:, (con .+|sin ese jugador))?
     // Con un titular delante a quien sustituir.
     if (how === 'entra' && !report.players.some((p) => p.side === match.side && p.starter)) report.players.push(reportLine(match.side, this.data.acta.lineup![1]!, 90, 'titular'))
     n.line = line
+  } else if (minutesShape.test(what ?? '')) {
+    report.players = minutesLines(this, match, report, minutesShape.exec(what!)!)
   } else if (what === 'con ese jugador como suplente sin cambio') {
     const who = whoIs(this, player!)
     const line = reportLine(match.side, who, reportShirt(this, who.player, []), 'sin cambio')
@@ -390,6 +446,30 @@ Then('lo apuntado tiene al jugador como jugado, con los minutos que tenía y el 
     if (row?.shirtNumber !== notes(this).line!.shirt) throw new Error(`es ${row?.shirtNumber}, y el del acta ${notes(this).line!.shirt}`)
   })
 })
+
+// Los minutos que calcula la carga (D-147), con la duración del partido que da el servidor (D-145).
+Then(
+  /^lo apuntado tiene al jugador como jugado, con (la duración del partido|el minuto del cambio|la duración del partido menos el minuto del cambio|los minutos entre sus dos cambios|el minuto de la expulsión)$/,
+  async function (this: ScenarioWorld, which: string) {
+    const row = await rowOf(this, this.data.acta.player!.id)
+    const duration = ((await matchOf(this.club, theMatch(this).id)) as { matchDurationMinutes?: number | null }).matchDurationMinutes
+    const marks = notes(this).marks ?? {}
+    const expected: Record<string, number | undefined> = {
+      'la duración del partido': duration ?? undefined,
+      'el minuto del cambio': marks.wentOff,
+      'la duración del partido menos el minuto del cambio': duration == null || marks.cameOn === undefined ? undefined : duration - marks.cameOn,
+      'los minutos entre sus dos cambios': marks.wentOff === undefined || marks.cameOn === undefined ? undefined : marks.wentOff - marks.cameOn,
+      'el minuto de la expulsión': marks.sentOff,
+    }
+    await this.check('el estado', async () => {
+      if (row?.status !== 'jugado') throw new Error(`es ${row?.status ?? 'nada'}`)
+    })
+    await this.check('los minutos', async () => {
+      if (expected[which] === undefined) throw new Error(`no se sabe cuántos esperar: duración ${duration}, minutos del acta ${JSON.stringify(marks)}`)
+      if (row?.minutes !== expected[which]) throw new Error(`son ${row?.minutes ?? 'ninguno'}, y se esperaban ${expected[which]}`)
+    })
+  },
+)
 
 Then('lo apuntado tiene al jugador marcado como cambiado por el club', async function (this: ScenarioWorld) {
   const row = await rowOf(this, this.data.acta.player!.id)

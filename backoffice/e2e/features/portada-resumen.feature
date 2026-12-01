@@ -9,7 +9,8 @@
 # - Un equipo con dos competiciones (liga y copa): el enganche solo da una; cada competición es su fila desde la R1.
 # - La ingesta con fallos con datos ya traídos: se enseña lo que hay, igual que «Al día»; lo cubre portada.feature.
 # - Los colores de la racha y del resultado: son los de la R4, y axe mira su contraste en los dos modos.
-# - El ámbar de la jornada junto a la posición (DW-34): lo mira axe; su desfase caso a caso, las pruebas de piezas.
+# - El ámbar de la jornada junto a la posición y a los puestos de los rivales (DW-34, DW-37): lo mira axe; su desfase
+#   caso a caso, las pruebas de piezas.
 #
 # Vocabulario de los pasos:
 # - «la fila del equipo en la portada»: la de su competición.
@@ -30,7 +31,7 @@ Feature: El resumen de cada equipo en la portada
     When abro la portada de mi club
     Then la posición del equipo en la portada es su puesto tras la última jornada jugada
 
-  # DW-34: la clasificación llega uno o dos días después que el acta.
+  # DW-34: la clasificación llega uno o dos días después que el acta. Los puestos de los rivales, igual (DW-37, D-149).
   @ui
   Scenario: Si la clasificación va por detrás de la racha, la posición lleva al lado la jornada de esa clasificación
     Given en la temporada en curso de mi club juega un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario
@@ -95,6 +96,7 @@ Feature: El resumen de cada equipo en la portada
     When abro la portada de mi club
     Then el último partido del equipo en la portada es ese partido
     And el último partido tiene el marcador del acta, el local primero
+    And el último partido tiene a la izquierda del rival su puesto en la última clasificación de la Federación, con la jornada de esa clasificación al lado
 
   # ── El próximo partido ──
 
@@ -113,6 +115,7 @@ Feature: El resumen de cada equipo en la portada
     Given en la temporada en curso de mi club juega un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario
     When abro la portada de mi club
     Then el próximo partido del equipo en la portada es el de la jornada siguiente a la de ese partido
+    And el próximo partido tiene a la izquierda del rival su puesto en la última clasificación de la Federación, con la jornada de esa clasificación al lado
 
   @ui
   Scenario: Un próximo partido sin hora dice «hora por fijar»

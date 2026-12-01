@@ -5834,6 +5834,10 @@ components:
             cada lado con su marcador y con su fila de la clasificación de esa jornada, cuyo `previousPosition` es
             el puesto con el que el rival llegó al partido (D-112). **La jornada de descanso no cuenta** (D-105):
             es el último que se jugó de verdad. Nulo si todavía no ha jugado ninguno.
+
+            **Si su jornada aún no tiene clasificación** (el acta llegó antes que la tabla, D-143), cada lado
+            lleva su fila de la **última** clasificación, la de `positionRoundNumber` (D-149): su `position` es el
+            puesto con el que el rival llegó al partido. Cuando llega la tabla de la jornada, vuelve a ser la suya.
         nextMatch:
           type: [object, 'null']
           anyOf:

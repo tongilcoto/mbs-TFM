@@ -154,6 +154,18 @@ lo tenía, y no estaba en ninguna rebanada. **La misma regla que en Resultados**
 lleva al acta; en los que aún no se han jugado, la hora o «por fijar». Entre dos rivales y en la jornada de descanso,
 sin enlace: no tienen acta (`D-130`).
 
+### Decisión 10 · Con el acta antes que la clasificación, los puestos de los rivales salen de la última y llevan su jornada (`D-149`, `DW-37`)
+
+**Decidido** (2026-11-30, al pasar los escenarios de `MA.7`). El sábado por la noche, con el acta cargada y sin la
+clasificación de la jornada, el «Último» de la portada salía sin el puesto con el que llegó el rival: el servidor lo
+saca de la fila de la jornada del partido (`D-112`), que aún no existe. **El servidor** (`D-149`): en el resumen de la
+portada, si la jornada del último partido no tiene tabla, cada lado lleva su fila de la última clasificación, la
+misma de la que salen la posición y el puesto del rival del próximo; su puesto es el puesto con el que llegó el
+rival. Sin campo nuevo. **La web** (`DW-37`): el puesto de los dos rivales, en «Último» y en «Próximo», lleva la
+etiqueta ámbar de su jornada con la regla de `DW-34`. El ejemplo del desarrollador, el Cadete B tras ganar 2-0 en la
+jornada 11: «15º J10», «Último … 14º J10 C.D. MASRIVER A» y «Próximo … 3º J10 U.D. ARROYOFRESNO A». El lunes, con la
+clasificación de la jornada 11, todo vuelve a ser como antes.
+
 ## 5. Lo que le falta al servidor
 
 **No hay operaciones nuevas ni tablas nuevas.** Cambia lo que hace la carga del acta y lo que dice el resumen de la
@@ -169,6 +181,7 @@ portada.
 | La ingesta instalada lleva el diccionario y las duraciones (fuera del plan) | `Tools/Deploy` | `bb1a9e6` |
 | El lector de la RFFM lee de cada cambio el minuto y quién sale, y de cada tarjeta, la expulsión | `RFFMMatchReportParser` | `MA.4` |
 | La carga calcula los minutos y mandan sobre los del club (`D-146`, `D-147`); las líneas malas del fichero, al log, al leerlo | `IngestMatchReports` | `MA.5` |
+| En el resumen de la portada, sin tabla en la jornada del último partido, la fila de la última clasificación en cada lado (`D-149`): solo la descripción en el catálogo | `CompetitionSummaries`, `openapi.yaml` | `MA.7` |
 
 **Lo que no cambia**: las tablas (los minutos ya están en `appearances.minutes`), la web del acta (enseña los minutos
 que haya) y la federación de Cataluña (sin línea en el fichero, no se calcula).
@@ -183,7 +196,7 @@ escribirlos.)*
 | Fichero | Qué cubre |
 |---|---|
 | Añadidos a `jornada` | El marcador de un partido del club lleva a su acta; en uno por jugar, la hora o «por fijar»; entre dos rivales y en el descanso, sin enlace |
-| Añadidos a la portada | El partido con acta y sin calendario, en «Último» con su marcador; el «Próximo», el siguiente; la racha con esa jornada; el puesto con su jornada en ámbar, y sin ella cuando la clasificación está al día |
+| Añadidos a la portada | El partido con acta y sin calendario, en «Último» con su marcador; el «Próximo», el siguiente; la racha con esa jornada; el puesto con su jornada en ámbar, y sin ella cuando la clasificación está al día; con la decisión 10, el puesto del rival del «Último» y el del «Próximo», también con su jornada |
 | Añadidos a `acta-*.feature` | La cabecera con el marcador del acta; el aviso de los minutos en una categoría sin línea, y sin él en una con línea o antes del partido; los minutos de un titular, del que sale, del que entra, del que entra y sale y del expulsado; los minutos del club sustituidos. «Sin línea, sin minutos» no es un escenario aparte: es la tabla de «cómo juega» que ya había, ahora en una categoría que no calcula minutos |
 
 **Lo que no tiene escenario**: el cálculo caso a caso y la lectura del fichero (pruebas del servidor); la etiqueta de
@@ -216,14 +229,13 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | Paso | Qué |
 |---|---|
 | `MA.6` | Regenerar `schema.d.ts`; en la portada, la etiqueta ámbar de la jornada del puesto (`DW-34`), en el acta, el aviso de los minutos (`DW-35`), y en la jornada, el enlace al acta de los partidos del club
-| — | La federación falsa de los escenarios no repite un rival en dos ligas del mismo escenario: con la semilla 772578, la ingesta de la segunda liga chocaba con `uq_teams_identity` y fallaba «Ordenar por la ingesta» (fuera del plan) | `31a7133` |
 (`DW-36`), con sus pruebas de piezas; y escribir los escenarios de §6 |
 
 ### D · Los escenarios en verde y el cierre
 
 | Paso | Qué |
 |---|---|
-| `MA.7` | Los escenarios de §6 en verde y la pasada entera |
+| `MA.7` | Los escenarios de §6 en verde y la pasada entera; con la decisión 10, la fila de la última clasificación en el resumen (`D-149`, pruebas primero) y la etiqueta de los puestos de los rivales (`DW-37`, con sus pruebas de piezas) |
 | `MA.8` | El cierre: cifras, este plan al día y lo aprendido |
 
 ---
@@ -242,7 +254,10 @@ Todo en `feature/mejora-acta`, salvo que el desarrollador quiera ramas por fases
 | `MA.3` | `duraciones-partido.txt` (juvenil y senior de la RFFM, 90), su lectura en `Domain`, `Application` y `Storage`, y `MATCH_DURATIONS_FILE`; la decisión 8 (`DW-35`, enmienda a `D-145`) y `matchDurationMinutes` en el detalle del partido. Pruebas: el texto, el fichero del repositorio, la configuración, la cabecera con y sin línea, y la API con cadete y senior. Censo en verde | `2848ad9` |
 | `MA.4` | El lector de la RFFM lee de cada cambio el minuto, el que entra y el que sale (`cameOnMinute`, `wentOffMinute`); las expulsiones ya las leía (roja y doble amarilla, con su minuto). Acta de ejemplo: la grabación de las pruebas, ya con los datos cambiados, que trae 7 cambios. Tres pruebas | `7e3233f` |
 | `MA.5` | **Los minutos con los cambios del acta** (`D-147`): `PlayedMinutes` en el dominio (titular, cambios, expulsión, el descuento, el 0 que es 1, sin minuto no se sabe); la carga los escribe con la duración de su competición y mandan sobre los del club; el lector dice también «salió» sin minuto; las líneas malas del fichero, al log (`LoggedMatchDurations`), solo en la ingesta; `MATCH_DURATIONS_FILE` en el README; la federación falsa publica cambios con minuto y a quién sustituyen. **Mutación 14/14** (`Tools/Mutate/Catalogs/MA-5.json`) | `f2bbf4c` |
-| `MA.6` | **La web y los escenarios**: en la portada, la jornada en ámbar junto al puesto que va por detrás de la racha (`DW-34`, «15º J9», y al lector «puesto de la jornada 9»); en el acta, el aviso de los minutos (`DW-35`); en la jornada, el enlace al acta del partido del club (`DW-36`: el resultado, o la hora o «por fijar»). 14 pruebas de piezas nuevas, 856 en verde. Los escenarios de §6 escritos (21 nuevos; y en la portada y la jornada, «partido» donde la racha y el último partido decían «jornada», y la tabla de «cómo juega» de la carga, ahora en una categoría que no calcula minutos), con sus pasos por hacer en `MA.7` | este commit |
+| — | La federación falsa de los escenarios no repite un rival en dos ligas del mismo escenario: con la semilla 772578, la ingesta de la segunda liga chocaba con `uq_teams_identity` y fallaba «Ordenar por la ingesta» (fuera del plan) | `31a7133` |
+| `MA.6` | **La web y los escenarios**: en la portada, la jornada en ámbar junto al puesto que va por detrás de la racha (`DW-34`, «15º J9», y al lector «puesto de la jornada 9»); en el acta, el aviso de los minutos (`DW-35`); en la jornada, el enlace al acta del partido del club (`DW-36`: el resultado, o la hora o «por fijar»). 14 pruebas de piezas nuevas, 856 en verde. Los escenarios de §6 escritos (21 nuevos; y en la portada y la jornada, «partido» donde la racha y el último partido decían «jornada», y la tabla de «cómo juega» de la carga, ahora en una categoría que no calcula minutos), con sus pasos por hacer en `MA.7` | `0dda4ed` |
+| — | La jornada en curso va detrás de la última jornada acabada (`D-150`): un partido entre dos rivales de la jornada 9 del Cadete B, movido al 2 de diciembre, la dejaba en curso con la 10 ya jugada, y Resultados se quedaba sin el puesto de los rivales de la 11. Una prueba del dominio (fuera del plan) | `a13f007` |
+| `MA.7` | **Los pasos de los escenarios de §6**: los minutos del acta, el acta antes que el calendario, el enlace al acta desde la jornada y la jornada en ámbar en la portada; la federación falsa publica duraciones y actas sin marcador en el calendario. La decisión 10: en el resumen de la portada, si la jornada del último partido aún no tiene clasificación, sus dos lados llevan la fila de la última (`D-149`, con su prueba del caso de uso), y la jornada en ámbar junto al puesto de los rivales en Último y Próximo (`DW-37`, la pieza `RoundTag`, 5 pruebas de piezas nuevas, 861 en verde). La suite entera en verde: 528 de 528, semilla 694254 | — |
 
 ---
 

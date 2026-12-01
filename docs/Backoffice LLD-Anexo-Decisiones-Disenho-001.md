@@ -916,6 +916,30 @@ enlace**: no tienen acta (`D-130`).
 
 ---
 
+### DW-37 · En la portada, el puesto de los rivales que va por detrás de la racha también lleva su jornada
+
+**Qué hay que decidir** (2026-11-30, mini-fase «Mejora del acta», al pasar los escenarios de `MA.7`). Con `D-149`,
+mientras la Federación no publica la clasificación de la jornada del último partido, los tres puestos de la fila de
+un equipo salen de la clasificación anterior: el suyo, el del rival del último partido y el del rival del próximo.
+[DW-34] solo marcaba el del equipo.
+
+**Decisión** (el desarrollador), con el ejemplo del Cadete B el sábado por la noche, tras ganar 2-0 en la jornada 11:
+
+| Columna | Lo que se ve |
+|---|---|
+| Posición | «15º J10» ([DW-34]) |
+| Último | «V · En casa · 2 - 0 · 14º J10 · C.D. MASRIVER A» |
+| Próximo | «Sáb 19 dic, hora por fijar · Fuera · 3º J10 · U.D. ARROYOFRESNO A» |
+
+La misma etiqueta ámbar y la misma regla que [DW-34]: **solo cuando la clasificación va por detrás de la racha**, y
+el lector dice «puesto de la jornada 10». En «Último», mientras dure, el puesto es el `position` de la fila
+(`D-149`), que es el puesto con el que llegó el rival; con la tabla al día, el `previousPosition` de siempre. El
+lunes, con la clasificación de la jornada 11, las tres etiquetas se van y los números son los de siempre.
+
+**Lo que se asume a cambio.** Hasta tres etiquetas en la fila el fin de semana.
+
+---
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -933,3 +957,4 @@ enlace**: no tienen acta (`D-130`).
 [DW-34]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-35]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-36]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-37]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

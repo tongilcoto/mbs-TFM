@@ -35,6 +35,7 @@ export async function startApiServer(): Promise<Started> {
       RFFM_BASE_URL: `http://127.0.0.1:${config.federationPort}`,
       PHOTOS_DIR: config.photos,
       NAMES_DICTIONARY_FILE: config.namesDictionary,
+      MATCH_DURATIONS_FILE: config.matchDurations,
     },
   })
   startedBefore = true

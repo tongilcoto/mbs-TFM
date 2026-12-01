@@ -8,6 +8,7 @@ import HealthStatus from './HealthStatus.vue'
 import IconAction from './IconAction.vue'
 import OutcomeLetter from './OutcomeLetter.vue'
 import PositionBadge from './PositionBadge.vue'
+import RoundTag from './RoundTag.vue'
 import ScrollBox from './ScrollBox.vue'
 import SortableHeader from './SortableHeader.vue'
 import StreakBoxes from './StreakBoxes.vue'
@@ -155,13 +156,10 @@ function roundTarget(competition: CompetitionCell): ((round: number) => string) 
               <template v-if="competition.summary.position">
                 <PositionBadge :position="competition.summary.position" />
                 <!-- DW-34: el puesto es de una jornada anterior a la racha; el lector lo dice entero. -->
-                <span
+                <RoundTag
                   v-if="competition.summary.positionRound"
-                  class="round-tag"
-                >
-                  <span aria-hidden="true">J{{ competition.summary.positionRound }}</span>
-                  <span class="visually-hidden">puesto de la jornada {{ competition.summary.positionRound }}</span>
-                </span>
+                  :round="competition.summary.positionRound"
+                />
               </template>
               <span
                 v-else
@@ -193,6 +191,11 @@ function roundTarget(competition: CompetitionCell): ((round: number) => string) 
                   v-if="competition.summary.last.opponentPosition"
                   :position="competition.summary.last.opponentPosition"
                 />
+                <!-- DW-37: el puesto del rival, de la última clasificación mientras la de su jornada no llega. -->
+                <RoundTag
+                  v-if="competition.summary.last.opponentPosition && competition.summary.last.opponentPositionRound"
+                  :round="competition.summary.last.opponentPositionRound"
+                />
                 <span>{{ competition.summary.last.opponent }}</span>
               </div>
               <span
@@ -219,6 +222,11 @@ function roundTarget(competition: CompetitionCell): ((round: number) => string) 
                     <PositionBadge
                       v-if="competition.summary.next.opponentPosition"
                       :position="competition.summary.next.opponentPosition"
+                    />{{ ' ' }}
+                    <!-- DW-37: como el puesto del equipo, si va por detrás de la racha. -->
+                    <RoundTag
+                      v-if="competition.summary.next.opponentPosition && competition.summary.next.opponentPositionRound"
+                      :round="competition.summary.next.opponentPositionRound"
                     />{{ ' ' }}
                     <span>{{ competition.summary.next.opponent }}</span>
                   </span>
@@ -358,21 +366,6 @@ a.next:hover .when {
   line-height: 1.5rem;
 }
 /* Lo lee el lector de pantalla y no se ve. */
-/* DW-34: la jornada del puesto que va por detrás, en el ámbar de los avisos; texto y borde, sin relleno, para que
-   el número del puesto siga mandando. */
-.round-tag {
-  display: inline-block;
-  margin-left: 0.25rem;
-  padding: 0 0.3rem;
-  border: 1px solid var(--p-estado-aviso);
-  border-radius: 0.25rem;
-  color: var(--p-estado-aviso);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.125rem;
-  vertical-align: middle;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;

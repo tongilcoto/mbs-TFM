@@ -272,6 +272,23 @@ describe('el resumen de cada competición (plan R5, §3)', () => {
     expect(rowTexts()[0]![2]).toBe('15º J28 puesto de la jornada 28')
   })
 
+  // DW-37: el sábado por la noche, los puestos de los dos rivales también son de la clasificación anterior.
+  test('los puestos de los rivales de una jornada anterior a la racha llevan su jornada al lado, y el lector la dice entera', () => {
+    const summary = {
+      ...played,
+      position: 15,
+      positionRound: 28,
+      last: { ...played.last!, opponentPositionRound: 28 },
+      next: { ...played.next!, opponentPositionRound: 28 } as CompetitionCell['summary']['next'],
+    }
+    renderTable(cadete(summary), '2026/27', '2026-27')
+
+    expect(rowTexts()[0]!.slice(4, 6)).toEqual([
+      'V En casa 2 - 1 3º J28 puesto de la jornada 28 RAYO SUR B',
+      'Sáb 16 may 18:00 Fuera 18º J28 puesto de la jornada 28 ATLETICO NORTE A',
+    ])
+  })
+
   test('el puesto al día, sin jornada', () => {
     renderTable(cadete(played), '2026/27', '2026-27')
 

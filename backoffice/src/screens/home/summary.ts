@@ -15,8 +15,8 @@ export function summaryCell(summary: Summary, teamId: string): SummaryCell {
     position: summary.position ?? undefined,
     positionRound: lagging(summary),
     streak: streakBoxes(summary.form),
-    last: summary.lastMatch ? lastCell(summary.lastMatch, teamId) : undefined,
-    next: summary.nextMatch ? nextCell(summary.nextMatch, teamId, summary.nextOpponentPosition) : undefined,
+    last: summary.lastMatch ? lastCell(summary.lastMatch, teamId, summary.positionRoundNumber) : undefined,
+    next: summary.nextMatch ? nextCell(summary.nextMatch, teamId, summary.nextOpponentPosition, lagging(summary)) : undefined,
   }
 }
 
@@ -33,20 +33,26 @@ function sides(match: Match, teamId: string) {
 }
 
 // El servidor no manda como último un partido sin marcador (es el jugado); si faltara, no se inventa la letra.
-function lastCell(match: Match, teamId: string): LastMatchCell | undefined {
+// D-149: si la última clasificación es anterior a la jornada del partido, la fila del rival es de ella, y su puesto
+// (`position`) es el puesto con el que llegó; se rotula con su jornada (DW-37). Si no, el `previousPosition` de la
+// fila de su jornada (D-112).
+function lastCell(match: Match, teamId: string, tableRound?: number | null): LastMatchCell | undefined {
   const { atHome, own, other } = sides(match, teamId)
   if (own.score == null || other.score == null) return undefined
+  const behind = tableRound != null && tableRound < match.roundNumber
   return {
     outcome: own.score > other.score ? 'V' : own.score < other.score ? 'D' : 'E',
     atHome,
     score: `${match.home.score} - ${match.away.score}`,
     opponent: other.nameWithLetter,
-    opponentPosition: other.standing?.previousPosition ?? undefined,
+    opponentPosition: (behind ? other.standing?.position : other.standing?.previousPosition) ?? undefined,
+    ...(behind && other.standing ? { opponentPositionRound: tableRound } : {}),
   }
 }
 
 // El descanso (D-105) es el partido contra el equipo ficticio, que la web reconoce por el nombre, como en Resultados.
-function nextCell(match: Match, teamId: string, opponentPosition?: number | null): NextMatchCell {
+// El puesto del rival es de la última clasificación; si va por detrás de la racha, con su jornada (DW-37).
+function nextCell(match: Match, teamId: string, opponentPosition?: number | null, round?: number): NextMatchCell {
   const { atHome, other } = sides(match, teamId)
   if (other.nameWithLetter.includes(restDayName)) return { kind: 'rest', round: match.roundNumber }
   return {
@@ -57,5 +63,6 @@ function nextCell(match: Match, teamId: string, opponentPosition?: number | null
     atHome,
     opponent: other.nameWithLetter,
     opponentPosition: opponentPosition ?? undefined,
+    ...(round !== undefined && opponentPosition != null ? { opponentPositionRound: round } : {}),
   }
 }

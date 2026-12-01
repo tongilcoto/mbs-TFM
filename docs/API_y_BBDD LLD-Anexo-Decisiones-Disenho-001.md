@@ -5214,6 +5214,9 @@ que en `StandingResponse`. Lo que se dijo en el punto 1 deja de valer para él: 
 partido **sí varía en cada fila** del calendario de un equipo, que es el criterio de [D-32]. La racha sigue
 fuera. Una prueba por HTTP con rojo visto y **2/2 mutaciones** (`Tools/Mutate/Catalogs/R4-12.json`).
 
+**Enmendada por [D-149]** (2026-11-30, mini-fase «Mejora del acta»): en el resumen de la portada, si la jornada del
+último partido aún no tiene tabla, cada lado lleva su fila de la última clasificación.
+
 ### D-113 · Cada competición del equipo en una temporada trae su resumen: posición, racha, último y próximo partido
 
 **Lo que lo obligó a decidirse** (2026-11-13, al revisar con el desarrollador la portada de la rebanada 5 del
@@ -6524,6 +6527,32 @@ la base de trabajo no valen para nada, y las instalaciones de los clubes empieza
 **Lo que se asume a cambio.** Si un día se añade una línea al fichero en una instalación con actas cargadas, las
 anteriores de esa competición se quedan sin minutos; el club los apunta a mano.
 
+### D-149 · En el resumen de la portada, si la jornada del último partido aún no tiene clasificación, sus lados llevan su fila de la última
+
+**Lo que lo obligó a decidirse** (2026-11-30, mini-fase «Mejora del acta», al pasar los escenarios de `MA.7`). Con
+[D-143] el «Último» de la portada es el partido del acta el mismo día, pero su jornada aún no tiene clasificación:
+cada lado sale con la fila nula ([D-112]) y el rival, sin el puesto con el que llegó. La posición ([D-113]) y el
+puesto del rival del próximo ya salen de la última clasificación, la de la jornada anterior.
+
+**Decisión** (el desarrollador): en el resumen de la portada, **si la jornada del último partido no tiene tabla,
+cada lado lleva su fila de la última clasificación**, la de `positionRoundNumber`. El puesto de esa fila es el puesto
+con el que el rival llegó al partido: el mismo número que tendrá el `previousPosition` de su fila cuando llegue la
+tabla. Así los tres puestos de la fila salen de la misma clasificación, y la web los marca con su jornada (`DW-37`).
+Cuando llega la tabla de la jornada, todo vuelve a ser como antes. **Sin campo nuevo**: cambia la descripción de
+`MatchTeam.standing` en el resumen.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Sin puesto hasta que llegue la clasificación | Se pierde un dato que ya está (lo mismo que se descartó en `DW-34`) |
+| Un campo nuevo en el resumen, como `nextOpponentPosition` | No hace falta: la fila de la última tabla ya lo dice |
+
+**Lo que se asume a cambio.** Mientras dure, la fila de cada lado es de la jornada anterior a la del partido, no de
+la suya: quien la lea mira `positionRoundNumber` y toma su `position`, no su `previousPosition` (la web lo hace).
+Solo en el resumen de la portada: `listMatches` (Resultados y la jornada) sigue con la fila nula hasta que llega la
+tabla.
+
+**Enmienda** a [D-112] en el resumen de la portada.
+
 ---
 
 ### D-150 · La jornada en curso va detrás de la última jornada acabada
@@ -6733,4 +6762,5 @@ más bajo.
 [D-146]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-147]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-148]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-149]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-150]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

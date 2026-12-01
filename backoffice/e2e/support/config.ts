@@ -26,6 +26,9 @@ export const config = {
   /** El diccionario de nombres del servidor (D-123, R6.19): el del repositorio. El servidor de pruebas se lanza desde
    *  `backoffice/`, así que hay que darle la ruta entera. */
   namesDictionary: here('../../../backend/diccionario-nombres.txt'),
+  /** Las duraciones del partido del servidor (D-145): las del repositorio, juvenil y senior. Como el diccionario, con la
+   *  ruta entera: sin ella el servidor buscaría el fichero en `backoffice/` y no calcularía minutos en ninguna. */
+  matchDurations: here('../../../backend/duraciones-partido.txt'),
   /** Las respuestas grabadas de la federación, las mismas que usa el backend. */
   fixtures: here('../../../backend/Tests/FederationTests/Fixtures'),
   /** Las que se grabaron solo para los escenarios, porque el backend no las necesitaba. */

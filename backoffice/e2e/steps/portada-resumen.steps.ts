@@ -21,6 +21,7 @@ import { fakeFederation } from '../support/fake-federation.ts'
 import { currentSeason, playedCompetition, standingsAfter, team, type Competition, type Round } from '../support/invented.ts'
 import { becomes, shows } from '../support/look.ts'
 import type { ScenarioWorld } from '../support/world.ts'
+import { addActaFirstMatch } from './acta.steps.ts'
 import { addTeamThatPlayed, theCompetition } from './ficha.steps.ts'
 import { content, inAddress, row, theTeam } from './portada.steps.ts'
 
@@ -57,23 +58,49 @@ function sides(world: ScenarioWorld, plays: Competition, round: Round) {
 }
 
 /** El último, como lo escribe la web: «V En casa 3 - 1 2º C.D. LAS ROZAS A». */
-function expectedLast(world: ScenarioWorld, plays: Competition, round: Round): string {
-  const { fixture, atHome, rival, rivalName, venue } = sides(world, plays, round)
-  const [mine, theirs] = atHome ? [fixture.score!.home, fixture.score!.away] : [fixture.score!.away, fixture.score!.home]
+function expectedLast(
+  world: ScenarioWorld,
+  plays: Competition,
+  round: Round,
+  score = ownFixture(plays, round).score!,
+  behind?: number,
+): string {
+  const { atHome, rival, rivalName, venue } = sides(world, plays, round)
+  const [mine, theirs] = atHome ? [score.home, score.away] : [score.away, score.home]
   const letter = mine > theirs ? 'V' : mine < theirs ? 'D' : 'E'
   // Con el que llegó: el de la jornada anterior; en la primera, ninguno.
   const arrived = positionsAfter(plays, round.number - 1).get(rival.code)
-  return [letter, venue, `${fixture.score!.home} - ${fixture.score!.away}`, arrived ? `${arrived}º` : '', rivalName].filter(Boolean).join(' ')
+  return [letter, venue, `${score.home} - ${score.away}`, arrived ? `${arrived}º${roundTag(behind)}` : '', rivalName].filter(Boolean).join(' ')
+}
+
+/** DW-34 y DW-37: la jornada al lado de un puesto que va por detrás de la racha, como la oye el lector. */
+const roundTag = (round?: number) => (round === undefined ? '' : ` J${round} puesto de la jornada ${round}`)
+
+// ── El acta antes que el calendario (mini-fase «Mejora del acta», D-143 y DW-34) ──────────────────────────────
+
+/** La jornada del partido con el acta cargada y sin marcador en el calendario. */
+const actaFirstRound = (plays: Competition) => rounds(plays).find((r) => r.number === plays.actaFirstRound)!
+
+/** El marcador de su acta, el local primero. */
+const actaScore = (world: ScenarioWorld) => world.data.acta.actaScore!
+
+/** Lo que dice al lector el cuadro de ese partido, con el resultado de su acta. */
+function actaStreakLabel(world: ScenarioWorld, plays: Competition): string {
+  const round = actaFirstRound(plays)
+  const { atHome } = sides(world, plays, round)
+  const { home, away } = actaScore(world)
+  const [mine, theirs] = atHome ? [home, away] : [away, home]
+  return streakLabel({ round: round.number, outcome: mine > theirs ? 'Victoria' : mine < theirs ? 'Derrota' : 'Empate' })
 }
 
 /** El próximo, como lo escribe la web: «Sáb 21 nov 16:45 Fuera 3º C.D. LAS ROZAS A», o «… , hora por fijar …». */
-function expectedNext(world: ScenarioWorld, plays: Competition, round: Round): string {
+function expectedNext(world: ScenarioWorld, plays: Competition, round: Round, behind?: number): string {
   const { fixture, rival, rivalName, venue } = sides(world, plays, round)
   if (fixture.rest) return `Descansa · jornada ${round.number}`
   const when = fixture.time ? `${matchDay(round.date)} ${fixture.time}` : `${matchDay(round.date)}, hora por fijar`
   // El de hoy: el de la última clasificación.
   const today = positionsAfter(plays, lastPlayed(plays)).get(rival.code)
-  return [when, venue, today ? `${today}º` : '', rivalName].filter(Boolean).join(' ')
+  return [when, venue, today ? `${today}º${roundTag(behind)}` : '', rivalName].filter(Boolean).join(' ')
 }
 
 // ── Lo que se lee ────────────────────────────────────────────────────────────────────────────────────────────
@@ -129,6 +156,13 @@ function cellSays(world: ScenarioWorld, header: 'Posición' | 'Racha' | 'Último
 }
 
 // ── Los datos ────────────────────────────────────────────────────────────────────────────────────────────────
+
+Given(
+  'en la temporada en curso de mi club juega un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario',
+  async function (this: ScenarioWorld) {
+    await addActaFirstMatch(this)
+  },
+)
 
 Given('en la temporada en curso de mi club juega un equipo que descansó en una de las jornadas jugadas', async function (this: ScenarioWorld) {
   await addTeamThatPlayed(this, { ownRests: 'played' })
@@ -244,6 +278,80 @@ When('pulso en la portada el próximo partido del equipo', async function (this:
 
 Then('la posición del equipo en la portada es su puesto tras la última jornada jugada', async function (this: ScenarioWorld) {
   await cellSays(this, 'Posición', `${ownPosition(theCompetition(this))}º`)
+})
+
+// La posición con la última clasificación de la Federación, que va por detrás del acta: la de la jornada anterior.
+Then('la posición del equipo en la portada es su puesto en la última clasificación de la Federación', async function (this: ScenarioWorld) {
+  const expected = `${ownPosition(theCompetition(this))}º`
+  await this.check('el puesto', () =>
+    becomes(this.page, async () => ((await cellText(this, 'Posición')) ?? '(sin celda)').split(' ')[0]!, expected, 'el puesto'),
+  )
+})
+
+Then('la posición del equipo en la portada tiene al lado la jornada de esa clasificación', async function (this: ScenarioWorld) {
+  const text = `J${lastPlayed(theCompetition(this))}`
+  await this.check('la jornada al lado', async () => shows((await cellUnder(this, 'Posición'))!.getByText(text, { exact: true }), `«${text}»`))
+})
+
+Then('la jornada al lado de la posición dice al lector {string} y su número', async function (this: ScenarioWorld, said: string) {
+  const expected = `${said} ${lastPlayed(theCompetition(this))}`
+  await this.check('lo que oye el lector', () =>
+    becomes(this.page, async () => ((await cellText(this, 'Posición')) ?? '').split(' ').slice(2).join(' '), expected, 'lo que oye el lector'),
+  )
+})
+
+Then('la posición del equipo en la portada no tiene una jornada al lado', async function (this: ScenarioWorld) {
+  await cellSays(this, 'Posición', `${ownPosition(theCompetition(this))}º`)
+})
+
+Then('el cuadro más reciente de la racha del equipo en la portada es el de ese partido', async function (this: ScenarioWorld) {
+  const expected = String(actaFirstRound(theCompetition(this)).number)
+  await this.check('el cuadro más reciente', () =>
+    becomes(this.page, async () => (await streakIn(this))[0]?.seen ?? '(ninguno)', expected, 'el cuadro más reciente'),
+  )
+})
+
+Then('el cuadro más reciente de la racha dice al lector el resultado del marcador del acta', async function (this: ScenarioWorld) {
+  const expected = actaStreakLabel(this, theCompetition(this))
+  await this.check('lo que oye el lector', () =>
+    becomes(this.page, async () => (await streakIn(this))[0]?.heard ?? '(ninguno)', expected, 'el cuadro más reciente'),
+  )
+})
+
+Then('el último partido del equipo en la portada es ese partido', async function (this: ScenarioWorld) {
+  const plays = theCompetition(this)
+  const round = actaFirstRound(plays)
+  await cellSays(this, 'Último', expectedLast(this, plays, round, actaScore(this), round.number - 1))
+})
+
+Then('el último partido tiene a la izquierda del rival su puesto en la última clasificación de la Federación, con la jornada de esa clasificación al lado', async function (this: ScenarioWorld) {
+  const plays = theCompetition(this)
+  const round = actaFirstRound(plays)
+  const { rival, rivalName } = sides(this, plays, round)
+  const expected = `${positionsAfter(plays, lastPlayed(plays)).get(rival.code)}º${roundTag(lastPlayed(plays))} ${rivalName}`
+  await this.check('el puesto del rival', () =>
+    becomes(this.page, async () => ((await cellText(this, 'Último')) ?? '').endsWith(expected), true, `que el último acabe en «${expected}»`),
+  )
+})
+
+Then('el próximo partido tiene a la izquierda del rival su puesto en la última clasificación de la Federación, con la jornada de esa clasificación al lado', async function (this: ScenarioWorld) {
+  const plays = theCompetition(this)
+  const { rival, rivalName } = sides(this, plays, rounds(plays)[actaFirstRound(plays).number]!)
+  const expected = `${positionsAfter(plays, lastPlayed(plays)).get(rival.code)}º${roundTag(lastPlayed(plays))} ${rivalName}`
+  await this.check('el puesto del rival', () =>
+    becomes(this.page, async () => ((await cellText(this, 'Próximo')) ?? '').endsWith(expected), true, `que el próximo acabe en «${expected}»`),
+  )
+})
+
+Then('el último partido tiene el marcador del acta, el local primero', async function (this: ScenarioWorld) {
+  const { home, away } = actaScore(this)
+  const text = `${home} - ${away}`
+  await this.check('el marcador', async () => shows((await cellUnder(this, 'Último'))!.getByText(text, { exact: true }), `«${text}»`))
+})
+
+Then('el próximo partido del equipo en la portada es el de la jornada siguiente a la de ese partido', async function (this: ScenarioWorld) {
+  const plays = theCompetition(this)
+  await cellSays(this, 'Próximo', expectedNext(this, plays, rounds(plays)[actaFirstRound(plays).number]!, lastPlayed(plays)))
 })
 
 Then('la racha del equipo en la portada tiene un cuadro por cada partido jugado o descanso del equipo, hasta cinco', async function (this: ScenarioWorld) {
