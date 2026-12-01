@@ -3354,6 +3354,11 @@ campo**. Es el comportamiento correcto —el contador vive en las tarjetas, que 
 versionan los tramos: para un club pequeño, un histórico de configuraciones de sanción es maquinaria muy por
 encima del problema.
 
+**Enmendada** (2026-12-01, rebanada 9, `R9.4` del plan R9, elegido por el desarrollador): los umbrales que no son
+enteros mayores que 0 de menor a mayor dan **422 `INVALID_VALUE`** con `thresholds: …` en el `detail`, no 400. Es
+como el servidor trata ya toda regla de un valor (§5.4), y así el cliente enseña el motivo junto a su campo; el 400
+queda para lo que no se puede leer (falta `competitionId`).
+
 ---
 
 ### D-53 · El marcador manda y los goles no lo contradicen: sin validación de cuadre

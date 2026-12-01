@@ -17,8 +17,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: en marcha desde el 2026-12-01**: decisiones y escenarios (`R9.1` a `R9.3`); sigue el
-> servidor (fase B), en `feature/r9-competiciones-backend-1`.
+> **Estado del documento: en marcha desde el 2026-12-01**: decisiones y escenarios (`R9.1` a `R9.3`) y el
+> catálogo (`R9.4`); sigue el servidor (`R9.5`), en `feature/r9-competiciones-backend-1`.
 
 ---
 
@@ -159,14 +159,19 @@ de la ventana con tramos y sin ellos.
 ## 5. Lo que le falta al servidor
 
 **Hoy no hay ninguna de las cuatro operaciones**: están en el catálogo, pero no pasan aún por el generador de código.
-La tabla de los tramos (`competition_sanction_brackets`) sí existe, vacía. Con ellas, el servidor serviría
-**53 de las 89**.
+**Tampoco la tabla de los tramos** (`competition_sanction_brackets`): el LLD la describe (§3.2, §3.5), pero ninguna
+migración la crea. La competición sí tiene ya en el dominio su corrección con la guarda de `D-22` y `D-58`
+(`Competition.applying`). Con las cuatro, el servidor serviría **53 de las 89**.
+
+**La lista pide los tramos competición a competición** (`getSanctionBrackets`, una vez por fila): son cinco o seis por
+temporada, y así el catálogo no cambia. Si algún día son muchas, se meterían en `listCompetitions`.
 
 | Qué | Operaciones | Paso |
 |---|---|---|
-| **El catálogo al día**: la categoría, bloqueada tras sincronizar (`D-151`), y lo que salga del resto de §4 | — | *por apuntar* |
-| **La competición**: leerla y corregirla | `getCompetition`, `updateCompetition` | *por apuntar* |
-| **Los tramos**: leerlos y sustituirlos | `getSanctionBrackets`, `replaceSanctionBrackets` | *por apuntar* |
+| **El catálogo al día**: la categoría, bloqueada tras sincronizar (`D-151`), y los códigos de error de cada operación | — | `R9.4` |
+| **Las reglas**: la categoría en la guarda, y los tramos que salen de los umbrales (`D-51`) | — | `R9.5` |
+| **La competición**: leerla y corregirla | `getCompetition`, `updateCompetition` | `R9.6` |
+| **Los tramos**: su tabla (migración nueva), leerlos y sustituirlos | `getSanctionBrackets`, `replaceSanctionBrackets` | `R9.7` |
 
 ---
 
@@ -198,7 +203,16 @@ se puede guardar sale bajo su campo al pulsar «Guardar», y la ventana sigue ab
 
 ### B · El servidor
 
-*Por apuntar.*
+*(Apuntados el 2026-12-01, al cerrar `R9.3`. En `feature/r9-competiciones-backend-1`. Cada operación, a la tabla del
+README del backend en su paso.)*
+
+| Paso | Qué |
+|---|---|
+| `R9.4` | **El catálogo**, solo documentos: en `openapi.yaml`, la categoría junto al género en `updateCompetition` y `UpdateCompetitionRequest` (`D-151`); y en cada una de las cuatro operaciones, sus códigos: `COMPETITION_NOT_FOUND` (404), `NOT_EDITABLE_AFTER_SYNC` (409) e `INVALID_VALUE` con su campo (400). Las operaciones entran en el filtro del generador en su paso. El servidor compila y el censo sigue igual. El linter del catálogo lo pasa el desarrollador |
+| `R9.5` | **Las reglas en el dominio**, en ciclos TDD: la categoría en la guarda de `Competition.applying` (`D-151`); y los tramos que salen de los umbrales: `seq` y `yellowFrom` derivados, de menor a mayor y mayores que 0 (`D-51`) |
+| `R9.6` | **Leer y corregir la competición**, en ciclos TDD con pruebas de la API: `getCompetition` y `updateCompetition`; los rótulos siempre, la categoría, el género y los códigos solo sin sincronizar (409), el mismo valor no es un cambio |
+| `R9.7` | **Los tramos**, en ciclos TDD: la migración de la tabla `competition_sanction_brackets` (única por competición y `seq`, §3.5), probada contra Postgres; `getSanctionBrackets` (en orden, lista vacía sin tramos, 404 del ámbito) y `replaceSanctionBrackets` (sustituye el conjunto, `[]` los borra, idempotente) |
+| `R9.8` | **El cierre de la fase B**: tests, mutación (su catálogo en `Tools/Mutate/Catalogs/R9-8.json`), censo en verde. El servidor sirve **53 de las 89** |
 
 ### C · La web (`feature/r9-competiciones-backoffice-1`)
 
@@ -217,6 +231,7 @@ se puede guardar sale bajo su campo al pulsar «Guardar», y la ventana sigue ab
 | **R9.1** | ✅ 2026-12-01 | Las siete decisiones: la 1 y la 2 una a una, sobre maquetas en HTML (fuera del repositorio) con las competiciones de la base de trabajo; la 4 a la 7, juntas, para ir rápido. Al ver la 2, el desarrollador recolocó la rebanada («apenas aporta nada»): solo el nombre y los tramos; borrar y los códigos, a la R13. Encontrado al prepararla: la categoría no es un rótulo (la copia la ingesta a los rivales y decide la duración del partido), y de ahí `D-151` |
 | **R9.2** | ✅ 2026-12-01 | En la bitácora del backend, `D-151` (enmienda a `D-58`), y en el LLD del backend §5.1, la categoría junto al género. En el anexo de la web, `DW-38`. Esta ficha (§3). En el plan del backoffice, el mapa en ámbar con 🚧 R9, la fila de la R9 recortada y la de la R13 con la competición que nunca llegó a sincronizar |
 | **R9.3** | ✅ 2026-12-01 | La lista de casos, aprobada (15 casos). `competiciones.feature`: 17 escenarios, 23 con los ejemplos; dos más que la lista, al escribirla: el aviso de que los tramos valen hacia atrás, aparte de lo que sale al escribir, y «Sin sanción por acumulación de amarillas» con el campo vacío. Con `--dry-run`, **551 escenarios** (528 + 23 sin definir) |
+| **R9.4** | ✅ 2026-12-01 | **El catálogo**, con una decisión revisada con el desarrollador: unos umbrales que no son enteros mayores que 0 de menor a mayor dan **422 `INVALID_VALUE`** con `thresholds: …`, no 400 como decía el catálogo (enmienda a `D-51`, como `R8.4`, decisión 1). En `openapi.yaml`: la categoría junto al género en `updateCompetition` y `UpdateCompetitionRequest` (`D-151`); y los códigos de las cuatro operaciones: `COMPETITION_NOT_FOUND` (404), `EMPTY_PATCH` y `BAD_REQUEST`/`INVALID_UUID` (400), `INVALID_VALUE` (422) y `NOT_EDITABLE_AFTER_SYNC` (409). En el LLD del backend, §5.1. Encontrado: la tabla de los tramos no la crea ninguna migración (a `R9.7`). El servidor compila, **1382 tests** (1379 + 3 omitidos) y el censo, en verde y sin cambios. El linter del catálogo, por pasar por el desarrollador |
 
 ---
 
