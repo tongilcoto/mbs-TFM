@@ -17,8 +17,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: en marcha desde el 2026-12-01**: decisiones cerradas (`R9.1`, `R9.2`); siguen los
-> escenarios (`R9.3`), en `feature/r9-competiciones-backend-1`.
+> **Estado del documento: en marcha desde el 2026-12-01**: decisiones y escenarios (`R9.1` a `R9.3`); sigue el
+> servidor (fase B), en `feature/r9-competiciones-backend-1`.
 
 ---
 
@@ -172,7 +172,17 @@ La tabla de los tramos (`competition_sanction_brackets`) sí existe, vacía. Con
 
 ## 6. Los escenarios
 
-*(Se escriben en `R9.3`, con la* skill *de escenarios, sobre la lista de casos que apruebe el desarrollador.)*
+*(Escritos en `R9.3`, con la* skill *de escenarios, sobre la lista de casos que aprobó el desarrollador. Sus pasos
+se definen con la web y se ponen en verde en la fase D.)*
+
+| Fichero | Escenarios | Qué cubre |
+|---|---|---|
+| `competiciones.feature` (nuevo) | 17 (23 con los ejemplos) | La entrada del menú; la lista de la temporada en curso, sus columnas, el selector y la temporada vacía; la columna de los tramos, con y sin; corregir la división y el grupo (en la fila y en la portada), que se mantiene tras pasar la ingesta, los campos vacíos y «Cancelar»; los tramos que salen al escribir, el aviso de que valen hacia atrás, guardarlos, vaciarlos y los umbrales que no van de menor a mayor |
+
+**Lo que no tiene escenario:** lo que la ventana no enseña, que se manda solo lo que cambió y los umbrales mal
+escritos en todas sus combinaciones (pruebas de piezas); la categoría que el servidor rechaza tras sincronizar
+(pruebas del servidor); quién puede cambiarlo (aplazado). **Supuesto, por fijar al construir:** el aviso de lo que no
+se puede guardar sale bajo su campo al pulsar «Guardar», y la ventana sigue abierta.
 
 ---
 
@@ -206,6 +216,7 @@ La tabla de los tramos (`competition_sanction_brackets`) sí existe, vacía. Con
 |---|---|---|
 | **R9.1** | ✅ 2026-12-01 | Las siete decisiones: la 1 y la 2 una a una, sobre maquetas en HTML (fuera del repositorio) con las competiciones de la base de trabajo; la 4 a la 7, juntas, para ir rápido. Al ver la 2, el desarrollador recolocó la rebanada («apenas aporta nada»): solo el nombre y los tramos; borrar y los códigos, a la R13. Encontrado al prepararla: la categoría no es un rótulo (la copia la ingesta a los rivales y decide la duración del partido), y de ahí `D-151` |
 | **R9.2** | ✅ 2026-12-01 | En la bitácora del backend, `D-151` (enmienda a `D-58`), y en el LLD del backend §5.1, la categoría junto al género. En el anexo de la web, `DW-38`. Esta ficha (§3). En el plan del backoffice, el mapa en ámbar con 🚧 R9, la fila de la R9 recortada y la de la R13 con la competición que nunca llegó a sincronizar |
+| **R9.3** | ✅ 2026-12-01 | La lista de casos, aprobada (15 casos). `competiciones.feature`: 17 escenarios, 23 con los ejemplos; dos más que la lista, al escribirla: el aviso de que los tramos valen hacia atrás, aparte de lo que sale al escribir, y «Sin sanción por acumulación de amarillas» con el campo vacío. Con `--dry-run`, **551 escenarios** (528 + 23 sin definir) |
 
 ---
 
