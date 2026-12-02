@@ -216,7 +216,13 @@ README del backend en su paso.)*
 
 ### C · La web (`feature/r9-competiciones-backoffice-1`)
 
-*Por apuntar.*
+*(Apuntados el 2026-12-02, al abrir la fase C.)* Dos pasos, para ir rápido. Cada uno se ve en el navegador antes del
+siguiente; sus escenarios siguen sin definir hasta la fase D.
+
+| Paso | Qué |
+|---|---|
+| `R9.9` | **La pantalla, de solo lectura**: los tipos de datos sacados otra vez del catálogo (cambió en `R9.4`); «Competiciones» en el menú, debajo de «Equipos»; la ruta `/competiciones?temporada=`, con el selector de la portada; la tabla de §3 con sus cuatro columnas («Tramos de sanción», los umbrales separados por « · » o «Sin tramos» en gris), y la frase de la temporada sin competiciones |
+| `R9.10` | **La ventana «Competición»**: «División» y «Grupo», que no quedan vacíos; el campo de los umbrales, leído por una pieza aparte con sus pruebas (enteros mayores que 0, de menor a mayor), con los tramos que salen debajo al momento o «Sin sanción por acumulación de amarillas»; la frase fija en ámbar; «Guardar» manda solo lo que cambió (`updateCompetition`, `replaceSanctionBrackets`), cierra y repinta la fila; los avisos bajo su campo, con la ventana abierta; «Cancelar» no guarda nada |
 
 ### D · Los escenarios en verde y el cierre (`feature/r9-competiciones-tests`)
 
