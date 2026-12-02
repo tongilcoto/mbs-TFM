@@ -1,4 +1,4 @@
-<!-- El menú lateral (LLD-B §6.6): solo lo que ya existe. En la rebanada 1, «Equipos». -->
+<!-- El menú lateral (LLD-B §6.6): solo lo que ya existe. En la rebanada 1, «Equipos»; en la 9, «Competiciones». -->
 <template>
   <nav
     class="side-menu"
@@ -9,6 +9,11 @@
         <!-- RouterLink marca la entrada de la pantalla abierta con aria-current, que el lector dice en voz alta. -->
         <RouterLink to="/">
           Equipos
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink to="/competiciones">
+          Competiciones
         </RouterLink>
       </li>
     </ul>
