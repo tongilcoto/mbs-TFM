@@ -71,6 +71,20 @@ export interface ScenarioData {
   acta: ActaNotes
   /** Las ausencias que el escenario ha apuntado o escrito, para comparar después (plan R8). */
   ausencias: AbsenceNotes
+  /** Lo que el escenario ha preparado o escrito en Competiciones, para comparar después (plan R9). */
+  competiciones?: CompeticionesNotes
+}
+
+/** Competiciones (plan R9). */
+export interface CompeticionesNotes {
+  /** Las competiciones de los equipos de la temporada en curso, cuando el escenario da de alta más de uno. */
+  current?: Competition[]
+  /** Los umbrales guardados antes del escenario; vacío, sin tramos. */
+  thresholds?: number[]
+  /** Lo escrito en la ventana: la división, el grupo y los umbrales. */
+  division?: string
+  group?: string
+  written?: number[]
 }
 
 /** Un jugador que publica la ficha de equipo de la Federación falsa. */

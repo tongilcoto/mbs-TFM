@@ -31,7 +31,7 @@ Feature: Las competiciones del club
   Scenario: «Competiciones», en el menú, lleva a la pantalla Competiciones
     Given estoy en la portada de mi club
     When pulso el enlace "Competiciones" del menú
-    Then estoy en Competiciones
+    Then se abre Competiciones
 
   @ui
   Scenario: Competiciones enseña las competiciones de la temporada en curso
@@ -93,7 +93,7 @@ Feature: Las competiciones del club
   @e2e
   Scenario: El nombre corregido se mantiene después de pasar la ingesta
     Given en la temporada en curso de mi club juega un equipo en una competición con la división y el grupo corregidos
-    When pasa la ingesta
+    When pasa la ingesta de la competición
     Then la fila de la competición en Competiciones tiene el nombre con la división y el grupo corregidos
 
   @ui
