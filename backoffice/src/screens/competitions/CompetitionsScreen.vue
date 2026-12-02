@@ -1,17 +1,24 @@
 <!-- Competiciones: las de una temporada, con su modalidad, el equipo del club y sus tramos de sanción (plan R9, §3;
      DW-38). Pide la lista de temporadas una vez; con la elegida, sus equipos y sus competiciones a la vez, y después
-     los tramos de cada competición, también a la vez (plan R9, §5: la lista no los trae). -->
+     los tramos de cada competición, también a la vez (plan R9, §5: la lista no los trae). Un clic en una fila abre la
+     ventana «Competición», y lo que guarda se pinta en la fila sin volver a pedir nada. -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
 import { asResult } from '../../api/result'
+import type { components } from '../../api/schema'
 import LoadError from '../../components/LoadError.vue'
 import ScrollBox from '../../components/ScrollBox.vue'
 import SeasonPicker from '../../components/SeasonPicker.vue'
 import { chooseSeason, newestFirst, type Season, type SeasonChoice, todayHere, toAddress } from '../home/seasons'
+import CompetitionDialog from './CompetitionDialog.vue'
 import { type CompetitionRow, competitionRows } from './rows'
+
+type Competition = components['schemas']['CompetitionResponse']
+type Registration = components['schemas']['TeamRegistrationResponse']
+type Bracket = components['schemas']['SanctionBracketResponse']
 
 // Los estados de toda pantalla (LLD-B §3.1), como en la portada.
 type State =
@@ -22,12 +29,23 @@ type State =
   | { kind: 'noCompetitions' }
   | { kind: 'competitions'; rows: CompetitionRow[] }
 
+// Lo que llegó del servidor, para rehacer las filas cuando la ventana guarda algo.
+interface Loaded {
+  competitions: Competition[]
+  registrations: Registration[]
+  brackets: Map<string, Bracket[]>
+}
+
 const route = useRoute()
 const router = useRouter()
 
 const state = ref<State>({ kind: 'loading' })
 const seasons = ref<Season[]>()
 const choice = ref<SeasonChoice>()
+// Vigilado: la ventana abierta sale de aquí.
+const loaded = shallowRef<Loaded>()
+// La competición cuya ventana está abierta.
+const editing = ref<string>()
 
 // Cada carga cancela la anterior, y salir de la pantalla cancela la que quede (LLD-B §3.2).
 let pending: AbortController | undefined
@@ -39,6 +57,7 @@ async function load() {
   pending?.abort()
   const leaving = new AbortController()
   pending = leaving
+  editing.value = undefined
   state.value = { kind: 'loading' }
 
   try {
@@ -101,12 +120,40 @@ async function load() {
         return [competition.id, result.ok ? result.data : []]
       }),
     )
-    state.value = { kind: 'competitions', rows: competitionRows(answered.data, registered.data, byCompetition) }
+    loaded.value = { competitions: answered.data, registrations: registered.data, brackets: byCompetition }
+    paint()
   } catch (error) {
     // Cancelada por otra carga o por salir de la pantalla: no hay nada que enseñar.
     if (leaving.signal.aborted) return
     throw error
   }
+}
+
+function paint() {
+  const data = loaded.value
+  if (!data) return
+  state.value = { kind: 'competitions', rows: competitionRows(data.competitions, data.registrations, data.brackets) }
+}
+
+const editedCompetition = computed(() => loaded.value?.competitions.find((c) => c.id === editing.value))
+
+// Lo que la ventana ha guardado, en la fila: el nombre que devuelve el servidor, o los tramos nuevos.
+function saved(part: { competition: Competition } | { brackets: Bracket[] }) {
+  const data = loaded.value
+  if (!data || !editing.value) return
+  loaded.value =
+    'competition' in part
+      ? { ...data, competitions: data.competitions.map((c) => (c.id === part.competition.id ? part.competition : c)) }
+      : { ...data, brackets: new Map(data.brackets).set(editing.value, part.brackets) }
+  paint()
+}
+
+// Al cerrar la ventana, el foco vuelve a la fila de la que salió (LLD-B §10.3).
+async function closeDialog() {
+  const id = editing.value
+  editing.value = undefined
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-competition="${id}"]`)?.focus()
 }
 
 // Al abrir, y cada vez que cambia la temporada de la dirección (el selector, o «Atrás»).
@@ -194,12 +241,22 @@ const caption = computed(() => `Competiciones de la temporada ${chosen.value?.se
         </tr>
       </thead>
       <tbody>
+        <!-- Toda la fila abre la ventana; con el teclado, el botón del nombre (LLD-B §10.1). -->
         <tr
           v-for="row in state.rows"
           :key="row.id"
+          class="clickable"
+          @click="editing = row.id"
         >
           <th scope="row">
-            {{ row.name }}
+            <button
+              type="button"
+              class="open"
+              :data-competition="row.id"
+              @click.stop="editing = row.id"
+            >
+              {{ row.name }}
+            </button>
           </th>
           <td>{{ row.modality }}</td>
           <td>{{ row.team }}</td>
@@ -214,6 +271,15 @@ const caption = computed(() => `Competiciones de la temporada ${chosen.value?.se
       </tbody>
     </table>
   </ScrollBox>
+
+  <CompetitionDialog
+    v-if="editedCompetition"
+    :key="editedCompetition.id"
+    :competition="editedCompetition"
+    :brackets="loaded?.brackets.get(editedCompetition.id) ?? []"
+    @saved="saved"
+    @close="closeDialog"
+  />
 </template>
 
 <style scoped>
@@ -246,6 +312,25 @@ thead th {
 }
 tbody th {
   font-weight: 400;
+}
+.clickable {
+  cursor: pointer;
+}
+.clickable:hover {
+  background: var(--p-content-hover-background);
+}
+/* El nombre es un botón, pero se lee como el texto de la fila. */
+.open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.open:hover {
+  text-decoration: underline;
 }
 .muted {
   color: var(--p-text-muted-color);
