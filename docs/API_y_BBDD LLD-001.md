@@ -1351,6 +1351,9 @@ Tres lecturas que no son evidentes en la tabla:
   ya a cada `Team` que creó, y ahí forma parte de la clave única (§3.5). Cambiarlo después de sincronizar no
   corrige una errata, deja la competición diciendo una cosa y sus equipos otra → **409**. Misma guarda, mismo
   código, distinta razón.
+- **Y `ageCategory`, por la misma razón** ([D-151], enmienda a [D-58]): tampoco es un rótulo. La ingesta la copia a
+  cada rival que crea, donde entra en la clave única (§3.5), y de ella sale la duración del partido ([D-145]).
+  Tras sincronizar, **409** `NOT_EDITABLE_AFTER_SYNC`. Siempre editables quedan solo `divisionLabel` y `groupLabel`.
 - **Filtro nuevo `?gender=`** en `GET /v1/competitions`, en pie de igualdad con `?modality=` y
   `?ageCategory=`: son la terna que valida la participación de un equipo (§3.2).
 - **`DELETE` → 409 si tiene dependientes.** Para deshacerse de una temporada entera con sus datos, la vía es
@@ -1754,7 +1757,7 @@ Tres lecturas que no son evidentes en la tabla:
 | Método | Ruta | Caso de uso | Éxito | Errores |
 |--------|------|-------------|-------|---------|
 | **GET** | `/v1/sanction-brackets?competitionId=` | `GetSanctionBrackets` | **200** + `[SanctionBracketResponse]` | 400 (falta `competitionId`), 404 (competición inexistente) |
-| **PUT** | `/v1/sanction-brackets?competitionId=` | `ReplaceSanctionBrackets` | **200** + `[SanctionBracketResponse]` | 400 (umbrales no ascendentes), **403** (rol), 404 |
+| **PUT** | `/v1/sanction-brackets?competitionId=` | `ReplaceSanctionBrackets` | **200** + `[SanctionBracketResponse]` | 400 (falta `competitionId`), 422 (umbrales no ascendentes), **403** (rol), 404 |
 
 - **Primer recurso de *configuración*, no de hechos**, y de ahí que rompa dos patrones: sin borrado lógico
   (§4.4) y **sin escritura fila a fila**. El resto del dominio manual registra **lo que pasó**; esto declara
@@ -3008,6 +3011,8 @@ Los dos niveles inferiores son **muchos, rápidos y deterministas** (los puertos
 [D-140]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-141]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-142]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-145]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-151]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-64]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-65]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-66]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

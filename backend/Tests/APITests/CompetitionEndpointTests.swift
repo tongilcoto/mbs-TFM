@@ -42,7 +42,10 @@ struct CompetitionEndpointTests {
         let femenino: CompetitionID, otherSeason: CompetitionID
     }
 
+    /// `slug`: cada batería que lo usa trae el suyo (R9.6, R9.7). Las baterías
+    /// corren a la vez entre ellas, y con el mismo club una borraba el de otra.
     static func withSeededClub(
+        slug: String = slug,
         _ body: @escaping @Sendable (Application, Seeded) async throws -> Void
     ) async throws {
         try await TestEnvironment.withApp(clock: FixedClock(instant: now)) { app in

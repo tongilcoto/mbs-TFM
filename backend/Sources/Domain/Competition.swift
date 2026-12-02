@@ -123,15 +123,16 @@ extension Competition {
     ///
     /// | Campos | Regla |
     /// |---|---|
-    /// | `ageCategory`, `divisionLabel`, `groupLabel` | **siempre** editables: solo se muestran |
-    /// | `federationCompetitionID`, `federationGroupID`, **`gender`** | solo mientras `lastSyncedAt` sea `nil` |
+    /// | `divisionLabel`, `groupLabel` | **siempre** editables: solo se muestran |
+    /// | `federationCompetitionID`, `federationGroupID`, **`gender`**, **`ageCategory`** | solo mientras `lastSyncedAt` sea `nil` |
     ///
     /// Cambiar una coordenada después de sincronizar es **repuntar a otro
-    /// calendario** con datos ya colgando. Y `gender` sigue esa misma regla
-    /// aunque no sea coordenada (`D-58`) —es el único campo que lo hace— porque
-    /// **ya se propagó** a cada `Team` que creó la ingesta, donde forma parte de
-    /// la clave única (§3.5): cambiarlo después dejaría la competición diciendo
-    /// una cosa y sus equipos otra.
+    /// calendario** con datos ya colgando. Y `gender` y `ageCategory` siguen esa
+    /// misma regla aunque no sean coordenadas (`D-58`, `D-151`) porque **ya se
+    /// propagaron** a cada `Team` que creó la ingesta, donde forman parte de la
+    /// clave única (§3.5): cambiarlos después dejaría la competición diciendo una
+    /// cosa y sus equipos otra. De la categoría sale además la duración del
+    /// partido (`D-145`).
     ///
     /// `seasonID` y `modality` no aparecen: una competición no se muda de
     /// temporada, y cambiar la modalidad invalidaría la identidad de sus equipos.
@@ -148,6 +149,8 @@ extension Competition {
     ) throws -> Competition {
         if isSynced {
             try requireUnchanged(gender, self.gender, field: "gender")
+            // `D-151`: la categoría, por el mismo motivo que el género.
+            try requireUnchanged(ageCategory, self.ageCategory, field: "ageCategory")
             try requireUnchanged(
                 federationCompetitionID, self.federationCompetitionID,
                 field: "federationCompetitionId")

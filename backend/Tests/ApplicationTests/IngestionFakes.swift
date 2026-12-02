@@ -535,6 +535,7 @@ struct FakeRepositories: Repositories {
     var goals: any GoalRepository { FakeGoalRepository(store: store) }
     var cards: any CardRepository { FakeCardRepository(store: store) }
     var absences: any AbsenceRepository { FakeAbsenceRepository() }
+    var sanctionBrackets: any SanctionBracketRepository { FakeSanctionBracketRepository() }
 }
 
 /// **Ordena igual que el adaptador Fluent**, y por lo mismo que su hermano de
@@ -990,4 +991,10 @@ struct FakeAbsenceRepository: AbsenceRepository {
     func seasonID(of playerID: PlayerID) async throws -> SeasonID? { nil }
     func save(_ absence: Absence) async throws {}
     func delete(_ id: AbsenceID) async throws {}
+}
+
+/// La ingesta no toca los tramos de sanción (R9.7): un doble vacío.
+struct FakeSanctionBracketRepository: SanctionBracketRepository {
+    func list(competitionID: CompetitionID) async throws -> [StoredSanctionBracket] { [] }
+    func replace(competitionID: CompetitionID, with brackets: [SanctionBracket]) async throws {}
 }

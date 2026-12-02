@@ -27,7 +27,7 @@ secciones de *este* fichero van siempre como enlace, para no confundirlas con la
 ## 0. Qué hay montado
 
 Entregadas **F0 a F8** y **F10**, más F6-bis, F6-ter, F9-bis, F10-bis y F10-ter; **F9 aplazada sin código**
-(`D-95`). Y el **backoffice**, empezado: rebanadas 1 a 5 cerradas ([portada](../docs/Plan%20de%20desarrollo%20R1%20Portada%20base-001.md), [alta de equipo](../docs/Plan%20de%20desarrollo%20R2%20Alta%20de%20equipo-001.md), [enganche](../docs/Plan%20de%20desarrollo%20R3%20Enganche-001.md), [resultados](../docs/Plan%20de%20desarrollo%20R4%20Resultados-001.md) y [portada del boceto](../docs/Plan%20de%20desarrollo%20R5%20Portada%20del%20boceto-001.md)), y la mini-fase `R5.12`, el descanso con cualquier código negativo en la RFFM. La rebanada 6 ([plantilla](../docs/Plan%20de%20desarrollo%20R6%20Plantilla-001.md)), empezada: las cinco operaciones de datos de jugadores, el buscador de perfiles, y la foto: su almacén, su saneado y sus tres operaciones; la parte del servidor, cerrada (mutación 43/43). Y la sincronización de la plantilla con la RFFM (R6.14, mutación 36/36). La rebanada 7 ([acta del partido](../docs/Plan%20de%20desarrollo%20R7%20Acta%20del%20partido-001.md)), con su primera parte del servidor cerrada (B1): las tablas del acta, `getMatch`, la convocatoria, los goles, las tarjetas y los refuerzos (mutación 37/37); la carga del acta, en otra rama. La rebanada 8 ([ausencias](../docs/Plan%20de%20desarrollo%20R8%20Ausencias-001.md)), con su parte del servidor cerrada: la tabla y las cinco operaciones de las ausencias (mutación 27/27). La mini-fase [mejora del acta](../docs/Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md): el marcador del acta en el partido en cuanto se carga, los minutos calculados con los cambios del acta y la duración de cada competición (`duraciones-partido.txt`, mutación 14/14), y la jornada en curso detrás de la última acabada. **1382 tests.** Qué trajo cada fase: [Plan §4](../docs/Plan%20de%20desarrollo%20backend%20pre%20backoffice-001.md). La
+(`D-95`). Y el **backoffice**, empezado: rebanadas 1 a 5 cerradas ([portada](../docs/Plan%20de%20desarrollo%20R1%20Portada%20base-001.md), [alta de equipo](../docs/Plan%20de%20desarrollo%20R2%20Alta%20de%20equipo-001.md), [enganche](../docs/Plan%20de%20desarrollo%20R3%20Enganche-001.md), [resultados](../docs/Plan%20de%20desarrollo%20R4%20Resultados-001.md) y [portada del boceto](../docs/Plan%20de%20desarrollo%20R5%20Portada%20del%20boceto-001.md)), y la mini-fase `R5.12`, el descanso con cualquier código negativo en la RFFM. La rebanada 6 ([plantilla](../docs/Plan%20de%20desarrollo%20R6%20Plantilla-001.md)), empezada: las cinco operaciones de datos de jugadores, el buscador de perfiles, y la foto: su almacén, su saneado y sus tres operaciones; la parte del servidor, cerrada (mutación 43/43). Y la sincronización de la plantilla con la RFFM (R6.14, mutación 36/36). La rebanada 7 ([acta del partido](../docs/Plan%20de%20desarrollo%20R7%20Acta%20del%20partido-001.md)), con su primera parte del servidor cerrada (B1): las tablas del acta, `getMatch`, la convocatoria, los goles, las tarjetas y los refuerzos (mutación 37/37); la carga del acta, en otra rama. La rebanada 8 ([ausencias](../docs/Plan%20de%20desarrollo%20R8%20Ausencias-001.md)), con su parte del servidor cerrada: la tabla y las cinco operaciones de las ausencias (mutación 27/27). La mini-fase [mejora del acta](../docs/Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md): el marcador del acta en el partido en cuanto se carga, los minutos calculados con los cambios del acta y la duración de cada competición (`duraciones-partido.txt`, mutación 14/14), y la jornada en curso detrás de la última acabada. La rebanada 9 ([competiciones](../docs/Plan%20de%20desarrollo%20R9%20Competiciones-001.md)), con su parte del servidor cerrada: leer y corregir una competición, la categoría bloqueada tras sincronizar, y los tramos de sanción con su tabla (mutación 27/27). **1413 tests.** Qué trajo cada fase: [Plan §4](../docs/Plan%20de%20desarrollo%20backend%20pre%20backoffice-001.md). La
 [auditoría 002](./Plan%20de%20auditor%C3%ADa-002.md) está **cerrada** (2026-10-04). Para conectar una
 federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-001.md).
 
@@ -39,6 +39,8 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `GET /v1/seasons`                                                                     | Backoffice R1 — [§4.3](#temporadas) |
 | `POST /v1/seasons`                                                                    | Backoffice R2 — [§4.3](#temporadas) |
 | `GET /v1/competitions`                                                                | Backoffice R1 — [§4.4](#competiciones) |
+| `GET /v1/competitions/{id}` · `PATCH /v1/competitions/{id}`                           | Backoffice R9.6: una competición, como en la lista; corregirla — [§4.4](#competiciones) |
+| `GET /v1/sanction-brackets?competitionId=` · `PUT …`                                 | Backoffice R9.7: los tramos de sanción de una competición; sustituirlos con los umbrales — [§4.4](#competiciones) |
 | `GET /v1/seasons/{id}/registrations`                                                  | Backoffice R1; el resumen, R5 — [§4.5](#equipos-de-la-temporada) |
 | `POST /v1/teams`                                                                      | Backoffice R2 — [§4.6](#alta-de-equipo) |
 | `GET /v1/teams/{id}`                                                                  | Backoffice R3 — [§4.6](#alta-de-equipo) |
@@ -63,7 +65,7 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `GET /v1/absences/{id}` · `POST /v1/absences`                                        | Backoffice R8.6: una ausencia, con `isActive` según el día de hoy (`D-38`, `D-142`); una sin vuelta de cada tipo (`D-39`); en la temporada pasada sí y en la archivada no (`D-140`) |
 | `GET /v1/absences?playerId=` \| `?teamId=&seasonId=`                                 | Backoffice R8.7: las de un jugador o las de una plantilla, en una consulta; por inicio, con `active` y `type` (`D-38`, `D-40`) |
 | `PUT /v1/absences/{id}` · `DELETE /v1/absences/{id}`                                 | Backoffice R8.8: corregir con la ausencia entera (`D-139`), que es también dar de alta y reabrir; borrar lo apuntado por error (`D-40`), y la borrada no cuenta para el 409 |
-| Las otras 40 del *spec*                                                               | ⛔ no generadas — [§7](#7-el-spec) |
+| Las otras 36 del *spec*                                                               | ⛔ no generadas — [§7](#7-el-spec) |
 
 **La tabla solo recoge lo que se puede llamar por HTTP, no todo lo que está hecho.** De F1 a F5 no se añadió
 ningún endpoint, y era lo previsto: la ingesta se lanza con un comando (`ingest`), no desde la API (§2.3-b).
@@ -510,6 +512,35 @@ partir del registro de pasadas (`/v1/ingestion-runs`):
   perder un fallo anterior («La anterior tuvo fallos»).
 - `lastSyncedAt` es la última sincronización **buena**; `lastIngestionAt`, cuándo acabó la última pasada, **bien
   o mal**. Si son distintas, la última falló.
+
+**Una competición, y corregirla** (rebanada 9). La misma respuesta que en la lista, estado de la ingesta incluido:
+
+```sh
+curl -s http://atleti.localhost:8080/v1/competitions/<uuid> | jq
+curl -s -X PATCH http://atleti.localhost:8080/v1/competitions/<uuid> \
+  -H 'Content-Type: application/json' -d '{"divisionLabel":"Primera Infantil","groupLabel":"Grupo 12"}' | jq
+```
+
+| Campo del `PATCH` | Cuándo se puede cambiar |
+|---|---|
+| `divisionLabel`, `groupLabel` | **Siempre**: solo se leen, y la ingesta no los vuelve a escribir (§3.7). Vacíos, **422** `INVALID_VALUE` |
+| `ageCategory`, `gender`, `federationCompetitionId`, `federationGroupId` | **Solo si aún no se ha sincronizado** (`lastSyncedAt` vacío). Después, **409** `NOT_EDITABLE_AFTER_SYNC` (`D-22`, `D-58`, `D-151`); reenviar el valor que ya tiene no es un cambio |
+
+- `{}` es **400** `EMPTY_PATCH`; una competición que no es del club, **404** `COMPETITION_NOT_FOUND`.
+
+**Los tramos de sanción por amarillas** (rebanada 9, `D-10`, `D-50`, `D-51`). Se mandan los **umbrales** y el
+servidor saca los tramos: `[5, 10, 13, 16]` son 0-5, 6-10, 11-13 y 14-16.
+
+```sh
+curl -s "http://atleti.localhost:8080/v1/sanction-brackets?competitionId=<uuid>" | jq
+curl -s -X PUT "http://atleti.localhost:8080/v1/sanction-brackets?competitionId=<uuid>" \
+  -H 'Content-Type: application/json' -d '{"thresholds":[5,10,13,16]}' | jq
+```
+
+- **`PUT` sustituye el conjunto entero**; `{"thresholds":[]}` los borra. Repetirlo deja lo mismo.
+- Sin tramos, **lista vacía**: esa competición no sanciona por acumulación.
+- Umbrales que no son mayores que 0 de menor a mayor: **422** `INVALID_VALUE`, con `thresholds: …`.
+- **Vale hacia atrás**: las amarillas pendientes (R10) se cuentan con los tramos de hoy.
 
 <a id="equipos-de-la-temporada"></a>
 ### 4.5 Los equipos de una temporada

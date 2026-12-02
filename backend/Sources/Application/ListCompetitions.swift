@@ -25,7 +25,13 @@ public struct ListCompetitions: Sendable {
     }
 
     public func execute(_ filter: CompetitionFilter) async throws -> [CompetitionListing] {
-        let list = try await competitions.list(filter)
+        try await listings(of: try await competitions.list(filter))
+    }
+
+    /// Unas competiciones ya leídas, con su estado de la ingesta. Es también la
+    /// respuesta de `getCompetition` y `updateCompetition` (R9.6), para que una
+    /// competición diga lo mismo sola que en la lista.
+    public func listings(of list: [Competition]) async throws -> [CompetitionListing] {
         let ids = list.map(\.id)
         // Las dos últimas de cada clase: la última decide, y la anterior dice qué
         // había antes de una pasada en marcha (`previousIngestionHealth`).

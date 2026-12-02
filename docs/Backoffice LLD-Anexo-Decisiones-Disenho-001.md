@@ -938,6 +938,31 @@ lunes, con la clasificación de la jornada 11, las tres etiquetas se van y los n
 
 **Lo que se asume a cambio.** Hasta tres etiquetas en la fila el fin de semana.
 
+### DW-38 · La pantalla Competiciones: las de una temporada, y en una ventana el nombre y los tramos
+
+**Qué hay que decidir** (2026-12-01, rebanada 9, decisiones 1, 2 y 4 a 7 del plan R9). Qué enseña la pantalla
+Competiciones (`/competiciones`) y cómo se corrige una competición y se fijan sus tramos de sanción. En el club todo
+está sincronizado, así que de la competición solo se puede cambiar sin romper nada la división y el grupo (`D-151`).
+
+**Decisión** (el desarrollador; vista sobre maquetas en HTML con las competiciones de la base de trabajo):
+
+1. **La lista: las competiciones de una temporada, con el selector de la portada** (`/competiciones?temporada=2026-27`).
+   Columnas: la competición, la modalidad, el equipo del club que juega en ella y sus tramos («5 · 10 · 13 · 16», o
+   «Sin tramos» en gris).
+2. **Un clic en la fila abre una ventana** encima de la lista, no una página: `/temporadas/:t/competiciones/:id` ya es
+   Jornada y clasificación. En ella, **el nombre** (división y grupo, lo único que se corrige) y **los tramos**, con un
+   solo «Guardar». La categoría, el género y los códigos de la federación no se enseñan.
+3. **Los tramos, en un campo con los umbrales separados por comas** («5, 10, 13, 16»), que es lo que recibe el servidor
+   (`D-51`). Debajo, al momento, cómo quedan: «De 0 a 5 · de 6 a 10 · …». Lo que no va de menor a mayor se avisa bajo
+   el campo y no se guarda.
+4. **Una frase fija avisa de que el cambio vale hacia atrás** (`D-51`): cuenta todas las amarillas de la temporada,
+   también las de antes. Sin paso de confirmación.
+5. **Sin tramos**: el campo vacío y «Sin sanción por acumulación de amarillas» (`D-10`). Vaciarlo borra los tramos.
+6. **Quién puede cambiarlo se aplaza**, como en las otras rebanadas: aún no hay usuarios ni roles.
+
+**Lo que se asume a cambio.** Los tramos no se notan en ninguna otra pantalla hasta la R10 (las amarillas
+pendientes). Borrar una competición y corregir sus códigos pasan a la R13.
+
 ---
 
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -958,3 +983,4 @@ lunes, con la clasificación de la jornada 11, las tres etiquetas se van y los n
 [DW-35]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-36]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-37]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-38]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

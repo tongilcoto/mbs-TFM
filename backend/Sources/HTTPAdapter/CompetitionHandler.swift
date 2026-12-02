@@ -33,6 +33,67 @@ extension APIHandler {
     }
 }
 
+/// `GET` y `PATCH /v1/competitions/{competitionId}` (§5.1, plan R9, R9.6): una
+/// competición, y corregirla. La que no existe la lanzan los casos de uso (404
+/// `COMPETITION_NOT_FOUND`); la guarda de `D-22`/`D-58`/`D-151`, el Dominio (409),
+/// y el rótulo vacío también (422): los traduce el middleware.
+extension APIHandler {
+    public func getCompetition(_ input: Operations.getCompetition.Input) async throws
+        -> Operations.getCompetition.Output
+    {
+        let actor = try actors.currentActor()
+        let competitionID: CompetitionID
+        do {
+            competitionID = CompetitionID(raw: try Self.uuid(input.path.competitionId, field: "competitionId"))
+        } catch let error as InvalidUUID {
+            return .badRequest(Self.invalidUUID(error))
+        }
+        let clock = self.clock
+        let listing = try await unitOfWork.withRepositories(actor: actor) { repositories in
+            try await GetCompetition(
+                competitions: repositories.competitions, ingestionRuns: repositories.ingestionRuns, clock: clock
+            ).execute(competitionID: competitionID)
+        }
+        return .ok(.init(body: .json(listing.toResponse())))
+    }
+
+    public func updateCompetition(_ input: Operations.updateCompetition.Input) async throws
+        -> Operations.updateCompetition.Output
+    {
+        let actor = try actors.currentActor()
+        let competitionID: CompetitionID
+        do {
+            competitionID = CompetitionID(raw: try Self.uuid(input.path.competitionId, field: "competitionId"))
+        } catch let error as InvalidUUID {
+            return .badRequest(Self.invalidUUID(error))
+        }
+        guard case .json(let body) = input.body else {
+            return .badRequest(.init(body: .application_problem_plus_json(
+                Self.problem(status: 400, code: .BAD_REQUEST,
+                             title: "El cuerpo debe ser application/json"))))
+        }
+        let command = UpdateCompetition.Command(
+            gender: body.gender?.value1.toDomain(), ageCategory: body.ageCategory?.value1.toDomain(),
+            divisionLabel: body.divisionLabel, groupLabel: body.groupLabel,
+            federationCompetitionID: body.federationCompetitionId, federationGroupID: body.federationGroupId)
+        // `minProperties: 1`, que el generador ignora (`D-65`): un `PATCH {}` no
+        // pide nada, y es 400, no 422 (como `updateClub`).
+        guard !command.isEmpty else {
+            return .badRequest(.init(body: .application_problem_plus_json(
+                Self.problem(status: 400, code: .EMPTY_PATCH,
+                             title: "El cuerpo debe traer al menos un campo",
+                             detail: "minProperties: 1"))))
+        }
+        let clock = self.clock
+        let listing = try await unitOfWork.withRepositories(actor: actor) { repositories in
+            try await UpdateCompetition(
+                competitions: repositories.competitions, ingestionRuns: repositories.ingestionRuns, clock: clock
+            ).execute(competitionID: competitionID, command: command)
+        }
+        return .ok(.init(body: .json(listing.toResponse())))
+    }
+}
+
 extension CompetitionListing {
     /// Mapeo `Caso de uso → DTO` (§2.2): la competición, con los tres campos que
     /// se derivan al leerla (`D-89`). `previousIngestionHealth` solo viene con
