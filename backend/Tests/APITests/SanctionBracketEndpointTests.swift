@@ -128,6 +128,17 @@ struct SanctionBracketEndpointTests {
         }
     }
 
+    @Test("sustituir los tramos de una competición deja los de las demás como estaban")
+    func replacingLeavesTheOtherCompetitionsAlone() async throws {
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
+            try await Self.request(app, .PUT, Self.path(seeded.cadete), json: #"{"thresholds":[3,6]}"#) { _ in }
+            try await Self.request(app, .PUT, Self.path(seeded.a), json: #"{"thresholds":[5,10,13,16]}"#) { _ in }
+            try await Self.request(app, .GET, Self.path(seeded.cadete)) { response async throws in
+                #expect(try Self.shape(response) == [Bracket(seq: 1, from: 0, to: 3), Bracket(seq: 2, from: 4, to: 6)])
+            }
+        }
+    }
+
     @Test("sustituir con la lista vacía borra los tramos (D-51)")
     func emptyThresholdsDeleteTheBrackets() async throws {
         try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in

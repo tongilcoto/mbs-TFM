@@ -1,0 +1,222 @@
+{
+  "title": "R9.8 · el cierre de la fase B: corregir una competición y sus tramos de sanción",
+  "filter": "CompetitionTests|SanctionBracket|CompetitionDetailEndpointTests",
+  "mutations": [
+    {
+      "id": "D1-categoria-libre",
+      "description": "sincronizada, la categoría se cambia (D-151)",
+      "file": "Sources/Domain/Competition.swift",
+      "find": "try requireUnchanged(ageCategory, self.ageCategory, field: \"ageCategory\")",
+      "replace": "_ = ageCategory",
+      "filter": "CompetitionTests|CompetitionDetailEndpointTests"
+    },
+    {
+      "id": "D2-campo-de-la-categoria",
+      "description": "el 409 de la categoría nombra otro campo",
+      "file": "Sources/Domain/Competition.swift",
+      "find": "self.ageCategory, field: \"ageCategory\")",
+      "replace": "self.ageCategory, field: \"gender\")",
+      "filter": "CompetitionTests|CompetitionDetailEndpointTests"
+    },
+    {
+      "id": "D3-umbral-repetido",
+      "description": "un umbral igual al anterior vale",
+      "file": "Sources/Domain/SanctionBracket.swift",
+      "find": "guard threshold > previous else {",
+      "replace": "guard threshold >= previous else {",
+      "filter": "SanctionBracket"
+    },
+    {
+      "id": "D4-umbral-cero",
+      "description": "un umbral 0 vale",
+      "file": "Sources/Domain/SanctionBracket.swift",
+      "find": "var previous = 0",
+      "replace": "var previous = -1",
+      "filter": "SanctionBracket"
+    },
+    {
+      "id": "D5-primero-desde-1",
+      "description": "el primer tramo empieza en 1, no en 0",
+      "file": "Sources/Domain/SanctionBracket.swift",
+      "find": "yellowFrom: index == 0 ? 0 : previous + 1",
+      "replace": "yellowFrom: index == 0 ? 1 : previous + 1",
+      "filter": "SanctionBracket"
+    },
+    {
+      "id": "D6-solapados",
+      "description": "cada tramo empieza en el umbral anterior, no en el siguiente",
+      "file": "Sources/Domain/SanctionBracket.swift",
+      "find": "yellowFrom: index == 0 ? 0 : previous + 1",
+      "replace": "yellowFrom: index == 0 ? 0 : previous",
+      "filter": "SanctionBracket"
+    },
+    {
+      "id": "D7-posicion-desde-0",
+      "description": "las posiciones empiezan en 0",
+      "file": "Sources/Domain/SanctionBracket.swift",
+      "find": "seq: index + 1,",
+      "replace": "seq: index,",
+      "filter": "SanctionBracket"
+    },
+    {
+      "id": "D8-sin-memoria",
+      "description": "cada umbral se compara con 0, no con el anterior",
+      "file": "Sources/Domain/SanctionBracket.swift",
+      "find": "            previous = threshold\n",
+      "replace": "            _ = threshold\n",
+      "filter": "SanctionBracket"
+    },
+    {
+      "id": "A1-no-guarda",
+      "description": "la corrección no se guarda",
+      "file": "Sources/Application/Competitions.swift",
+      "find": "try await competitions.save(updated)",
+      "replace": "_ = updated",
+      "filter": "CompetitionDetailEndpointTests"
+    },
+    {
+      "id": "A2-devuelve-la-de-antes",
+      "description": "la respuesta trae la competición sin corregir",
+      "file": "Sources/Application/Competitions.swift",
+      "find": "return try await listings.listings(of: [updated])[0]",
+      "replace": "return try await listings.listings(of: [current])[0]",
+      "filter": "CompetitionDetailEndpointTests"
+    },
+    {
+      "id": "A3-vacio-nunca",
+      "description": "un PATCH sin campos no es EMPTY_PATCH",
+      "file": "Sources/Application/Competitions.swift",
+      "find": "gender == nil && ageCategory == nil && divisionLabel == nil",
+      "replace": "false && ageCategory == nil && divisionLabel == nil",
+      "filter": "CompetitionDetailEndpointTests"
+    },
+    {
+      "id": "A4-vacio-sin-categoria",
+      "description": "un PATCH que solo trae la categoría cuenta como vacío",
+      "file": "Sources/Application/Competitions.swift",
+      "find": "gender == nil && ageCategory == nil && divisionLabel == nil",
+      "replace": "gender == nil && divisionLabel == nil",
+      "filter": "CompetitionDetailEndpointTests"
+    },
+    {
+      "id": "A5-leer-sin-404",
+      "description": "leer los tramos de una competición que no existe da la lista vacía",
+      "file": "Sources/Application/Competitions.swift",
+      "find": "public func execute(competitionID: CompetitionID) async throws -> [StoredSanctionBracket] {\n        guard try await competitions.find(competitionID) != nil else {",
+      "replace": "public func execute(competitionID: CompetitionID) async throws -> [StoredSanctionBracket] {\n        guard true else {",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "A6-sustituir-sin-404",
+      "description": "sustituir los tramos de una competición que no existe no da 404",
+      "file": "Sources/Application/Competitions.swift",
+      "find": "thresholds: [Int]) async throws -> [StoredSanctionBracket] {\n        guard try await competitions.find(competitionID) != nil else {",
+      "replace": "thresholds: [Int]) async throws -> [StoredSanctionBracket] {\n        guard true else {",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "A7-no-sustituye",
+      "description": "el PUT devuelve los tramos sin haberlos guardado",
+      "file": "Sources/Application/Competitions.swift",
+      "find": "try await brackets.replace(competitionID: competitionID, with: derived)",
+      "replace": "_ = derived",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "P1-sin-orden",
+      "description": "la lista no sale por posición",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": ".sort(\\.$seq)",
+      "replace": ".sort(\\.$yellowTo, .descending)",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "P2-lista-de-todas",
+      "description": "la lista trae los tramos de todas las competiciones",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "            .filter(\\.$competition.$id == competitionID.raw)\n            .sort(\\.$seq)",
+      "replace": "            .sort(\\.$seq)",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "P3-no-borra",
+      "description": "sustituir añade sin borrar los de antes",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "            .filter(\\.$competition.$id == competitionID.raw)\n            .delete()",
+      "replace": "            .filter(\\.$competition.$id == competitionID.raw)\n            .all()",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "P4-borra-de-todas",
+      "description": "sustituir los de una competición borra los de las demás",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "            .filter(\\.$competition.$id == competitionID.raw)\n            .delete()",
+      "replace": "            .delete()",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "S1-sin-unique",
+      "description": "la base deja dos tramos en la misma posición",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "            .unique(on: \"competition_id\", \"seq\", name: \"uq_competition_sanction_brackets_seq\")\n",
+      "replace": "",
+      "filter": "SanctionBracketSchemaTests"
+    },
+    {
+      "id": "S2-check-posicion",
+      "description": "la base deja la posición 0",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "\"seq >= 1\"",
+      "replace": "\"seq >= 0\"",
+      "filter": "SanctionBracketSchemaTests"
+    },
+    {
+      "id": "S3-check-negativa",
+      "description": "la base deja una amarilla negativa",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "\"yellow_from >= 0 AND",
+      "replace": "\"yellow_from >= -1 AND",
+      "filter": "SanctionBracketSchemaTests"
+    },
+    {
+      "id": "S4-check-al-reves",
+      "description": "la base deja un tramo que acaba antes de empezar",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "yellow_from <= yellow_to\"",
+      "replace": "yellow_from <= yellow_to + 1\"",
+      "filter": "SanctionBracketSchemaTests"
+    },
+    {
+      "id": "S5-sin-cascada",
+      "description": "borrar la competición no se lleva sus tramos",
+      "file": "Sources/Persistence/SanctionBracketRecord.swift",
+      "find": "onDelete: .cascade",
+      "replace": "onDelete: .noAction",
+      "filter": "SanctionBracketSchemaTests"
+    },
+    {
+      "id": "H1-categoria-no-llega",
+      "description": "el adaptador no pasa la categoría al caso de uso",
+      "file": "Sources/HTTPAdapter/CompetitionHandler.swift",
+      "find": "ageCategory: body.ageCategory?.value1.toDomain(),",
+      "replace": "ageCategory: nil,",
+      "filter": "CompetitionDetailEndpointTests"
+    },
+    {
+      "id": "H2-desde-mal",
+      "description": "la respuesta pone la posición donde va el inicio del tramo",
+      "file": "Sources/HTTPAdapter/SanctionBracketHandler.swift",
+      "find": "yellowFrom: bracket.yellowFrom,",
+      "replace": "yellowFrom: bracket.seq,",
+      "filter": "SanctionBracketEndpointTests"
+    },
+    {
+      "id": "H3-otra-competicion",
+      "description": "la respuesta no dice de qué competición es el tramo",
+      "file": "Sources/HTTPAdapter/SanctionBracketHandler.swift",
+      "find": "competitionId: \"\\(competitionID)\", seq: bracket.seq,",
+      "replace": "competitionId: \"\", seq: bracket.seq,",
+      "filter": "SanctionBracketEndpointTests"
+    }
+  ]
+}
