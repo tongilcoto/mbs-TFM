@@ -224,9 +224,14 @@ siguiente; sus escenarios siguen sin definir hasta la fase D.
 | `R9.9` | **La pantalla, de solo lectura**: los tipos de datos sacados otra vez del catálogo (cambió en `R9.4`); «Competiciones» en el menú, debajo de «Equipos»; la ruta `/competiciones?temporada=`, con el selector de la portada; la tabla de §3 con sus cuatro columnas («Tramos de sanción», los umbrales separados por « · » o «Sin tramos» en gris), y la frase de la temporada sin competiciones |
 | `R9.10` | **La ventana «Competición»**: «División» y «Grupo», que no quedan vacíos; el campo de los umbrales, leído por una pieza aparte con sus pruebas (enteros mayores que 0, de menor a mayor), con los tramos que salen debajo al momento o «Sin sanción por acumulación de amarillas»; la frase fija en ámbar; «Guardar» manda solo lo que cambió (`updateCompetition`, `replaceSanctionBrackets`), cierra y repinta la fila; los avisos bajo su campo, con la ventana abierta; «Cancelar» no guarda nada |
 
-### D · Los escenarios en verde y el cierre (`feature/r9-competiciones-tests`)
+### D · Los escenarios en verde y el cierre (`feature/r9-competiciones-tests-1`)
 
-*Por apuntar.*
+*(Apuntados el 2026-12-02, al cerrar la fase C, que se fusionó en el PR #64.)*
+
+| Paso | Qué |
+|---|---|
+| `R9.11` | **`competiciones.feature` en verde** (23 con los ejemplos), con axe en los dos modos. Los tramos de antes de cada escenario y el nombre ya corregido, por la API (`replaceSanctionBrackets`, `updateCompetition`). Un desajuste entre los escenarios y la web que salga al definir los pasos, se plantea aquí |
+| `R9.12` | **El cierre**: la pasada entera, en segundo plano; el mapa de pantallas de 🚧 R9 a ✅ R9; la fila de la R9 en el plan del backoffice; `AGENTS.md` y su enlace en «Documentación clave»; el estado de este plan; y la descripción del PR |
 
 ---
 
