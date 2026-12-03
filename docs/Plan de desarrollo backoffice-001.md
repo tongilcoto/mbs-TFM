@@ -137,7 +137,7 @@ flowchart TB
         direction TB
         mEq["Equipos · R1"]
         mTem["Temporadas · R11"]
-        mCom["Competiciones · 🚧 R9"]
+        mCom["Competiciones · ✅ R9"]
         mRiv["Rivales · R12"]
         mIng["Ingesta · R14"]
         mClub["Club · R14"]
@@ -166,7 +166,7 @@ flowchart TB
     subgraph GESTION["Gestión"]
         direction TB
         GT["/temporadas · R11"]
-        GCo["<b>/competiciones</b> · 🚧 R9<br/>corregir y tramos de sanción"]
+        GCo["<b>/competiciones</b> · ✅ R9<br/>corregir el nombre y tramos de sanción"]
         GR["/rivales · R12"]
         GI["/ingesta · R14"]
         GC["/club · R14"]
@@ -201,8 +201,8 @@ flowchart TB
     classDef enCurso fill:#6b4a12,stroke:#f0b54a,color:#fff
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
-    class mEq,NF,P,A,F,R,J,ACTA hecha
-    class PL,JUG,mCom,GCo enCurso
+    class mEq,NF,P,A,F,R,J,ACTA,mCom,GCo hecha
+    class PL,JUG enCurso
     class mTem,mRiv,mIng,mClub,mPer,E,AX,GT,GR,GI,GC,GP pendiente
 ```
 
@@ -427,6 +427,7 @@ su comprobación.
 | **7** · Acta del partido · [su plan](./Plan%20de%20desarrollo%20R7%20Acta%20del%20partido-001.md) | ✅ hecha | 21/21, y dos pasos más que salieron al construir (`R7.16b`: lo que trajo el acta no se quita, se completa; `R7.17a`: corregir un gol o una tarjeta manda la ficha entera) | 2026-11-27 |
 | **8** · Ausencias · [su plan](./Plan%20de%20desarrollo%20R8%20Ausencias-001.md) | ✅ hecha | 19/19, y un paso más a petición del desarrollador (`R8.12b`: la columna «Estado») | 2026-11-29 |
 | Mini-fase · Mejora del acta · [su plan](./Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md) | ✅ hecha | 9/9 (`MA.0` a `MA.8`), y la jornada en curso detrás de la última acabada (`D-150`), fuera del plan | 2026-12-01 |
+| **9** · Competiciones · [su plan](./Plan%20de%20desarrollo%20R9%20Competiciones-001.md) | ✅ hecha | 12/12, recortada al ver la decisión 2: solo el nombre y los tramos de sanción (borrar y los códigos, a la R13; la sanción automática a partir de las tarjetas, a la R10) | 2026-12-03 |
 
 **Punto de partida: 604 tests en el backend, 0 en la web.**
 
