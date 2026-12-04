@@ -7815,7 +7815,7 @@ components:
         **Es el único DTO del contrato con un solo DTO y sin ningún hermano de escritura**, ni siquiera de
         corrección: `Round` llegó a tener uno solo teniendo `PATCH` descartado por no haber nada que
         corregir; aquí, además, el dato ni siquiera es del club.
-      required: [id, competitionId, fullName, teamLabel, goals, rank, createdAt, updatedAt]
+      required: [id, competitionId, playerId, fullName, teamLabel, goals, rank, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -7831,6 +7831,15 @@ components:
           readOnly: true
           description: |
             Competición del ranking. La temporada se alcanza por aquí, no por un `seasonId` propio (D-28).
+        playerId:
+          type: [string, 'null']
+          format: uuid
+          readOnly: true
+          description: |
+            **El jugador del club, si lo es** (D-157): la fila de la temporada de la competición cuyo perfil
+            tiene el mismo código en la federación que esta fila. **Nulo** si no casa: un rival, o un jugador
+            del club sin código. **Nunca por el nombre.** Es lo que deja a la pestaña Estadísticas poner al
+            mejor goleador del equipo con su puesto en la liga.
         fullName:
           type: string
           readOnly: true

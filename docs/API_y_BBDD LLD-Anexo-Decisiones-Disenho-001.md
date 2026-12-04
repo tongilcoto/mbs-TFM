@@ -570,6 +570,9 @@ y datos que nadie va a introducir a mano.
 **Decisión.** Los provee el propietario de la liga vía API y se almacenan en `LeagueScorer`, **solo lectura**
 y **no ligada a `Player`**. La vista derivada correspondiente lee de esta tabla, **no** de `Goal`.
 
+**Enmendada por [D-157]** (2026-12-04, rebanada 10): las filas del ranking se reconocen como jugadores del club
+por su código en la federación, nunca por el nombre.
+
 ---
 
 ### D-10 · Sanción por amarillas: tramos configurables por competición
@@ -6720,6 +6723,26 @@ partidos con «jugado» tienen minutos, y 18 de 88 goles del club los marcó un 
 
 **Lo que se asume a cambio.** Cinco operaciones nuevas en el catálogo, de solo lectura.
 
+### D-157 · El goleador de la liga se casa con el jugador del club por su código en la federación
+
+**Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, al preparar `R10.7`). La decisión 3 del plan R10 pone,
+debajo de los 3 primeros de la liga, al mejor goleador del equipo con su puesto. [D-09] dice que las filas del ranking
+no se cruzan con `Player`: son texto del proveedor. Cruzar por el nombre del equipo sería frágil.
+
+**Decisión** (el desarrollador): **por el código del jugador en la federación**. Cada fila del ranking ya lo guarda
+(`federation_player_id`, la clave del *upsert*, [D-93]), y el perfil del jugador del club también ([D-126]): los dos
+los pone el conector de cada federación (en la RFFM, `codigo_jugador`). En la base de trabajo, 65 filas del ranking
+casan con 53 perfiles del club.
+
+- `LeagueScorerResponse.playerId`: la fila del jugador del club en la temporada de la competición cuyo perfil tiene
+  ese código; **nulo** si no casa (un rival, o un jugador sin código).
+- **No se casa por el nombre**, ni del jugador ni del equipo.
+- La web toma como «el mejor del equipo» la primera fila cuyo `playerId` es de la plantilla del equipo.
+
+**Lo que se asume a cambio.** Un jugador del club sin código en su perfil no se reconoce en el ranking.
+
+**Enmienda** a [D-09] (el ranking sigue siendo del proveedor, pero sus filas se reconocen por el código).
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6916,3 +6939,4 @@ partidos con «jugado» tienen minutos, y 18 de 88 goles del club los marcó un 
 [D-154]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-155]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-156]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-157]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

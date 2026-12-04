@@ -229,7 +229,9 @@ entera, con el mismo equipo (10 partidos jugados; sus goles en las actas, 13, lo
   del acta en que consta «Jugado»; los de «Convocado sin minutos» no cuentan, `D-132`).
 - **Goleadores de la liga**: los 3 primeros de la federación, con el puesto (los empates lo comparten) y el equipo; y
   debajo, en ámbar, **el mejor goleador del equipo con su puesto en la liga**, que el boceto no trae (si no, el equipo
-  casi nunca sale). Si la federación no publica goleadores, el recuadro no sale (`D-48`).
+  casi nunca sale). Si la federación no publica goleadores, el recuadro no sale (`D-48`). *(Al preparar `R10.7`:
+  el mejor del equipo se reconoce en el ranking por el código del jugador en la federación, que traen la fila y el
+  perfil; nunca por el nombre. `D-157`, pedido por el desarrollador.)*
 - **Rendimiento**: Total, En casa y Fuera, con J, G, E, P, GF, GC y Pts, y la racha de los 5 últimos (G, E, P en
   círculos de color, el más reciente a la izquierda), sacado de los resultados.
 
@@ -497,7 +499,7 @@ README del backend en su paso.)*
 | `R10.4` | **El catálogo**, solo documentos: en `openapi.yaml`, las cinco operaciones nuevas, con sus respuestas y sus códigos de error, bajo la etiqueta `Statistics`; el puesto de los goleadores de la liga, siempre presente (`D-156`); y las zonas, «Área pequeña» y «Área grande». Las operaciones entran en el filtro del generador en su paso. **El gol y la ausencia cambian en el catálogo en su paso** (`R10.5`, `R10.6`): sus campos nuevos son obligatorios en lo que ya sirve el servidor, que dejaría de compilar |
 | `R10.5` | **El gol**, en ciclos TDD, con su catálogo (`ownGoal`, `goalkeeperPlayerId`, `GoalPlayType` sin `en_propia_puerta`): la marca `own_goal` (migración nueva que pasa a ella los goles en propia puerta que hay, con el tipo de jugada vacío), sus reglas (el goleador del equipo que encaja, sin asistencia) y la carga del acta que la pone (código `102`); y `goalkeeper_player_id`, solo en los goles que encaja el equipo propio |
 | `R10.6` | **La ausencia ligada a su tarjeta**, con su catálogo (`cardId`, y la marca de la sanción que ya no cuadra): `card_id`, solo en una sanción y del mismo jugador (migración nueva) |
-| `R10.7` | **Los goleadores de la liga**: `listLeagueScorers`, con el puesto sacado de los goles y los empates compartidos |
+| `R10.7` | **Los goleadores de la liga**: `listLeagueScorers`, con el puesto sacado de los goles y los empates compartidos, y `playerId` por el código en la federación (`D-157`) |
 | `R10.8` | **El equipo**: `getTeamPerformance` (total, en casa, fuera y la racha) y `getTeamGoalBreakdown` (marcados y encajados, completados de cuántos, la propia puerta aparte) |
 | `R10.9` | **Los jugadores**: `listTeamPlayerStats` (la Plantilla, con los partidos del ⚠ y «Sanción a») y `getPlayerStats` (la ficha: total, por equipo y sus tres desgloses) |
 | `R10.10` | **Los avisos de sanción**: `listSanctionNotices`, por partido o por jugador (`D-155`: el umbral, las rojas, pasado el último tramo, la doble amarilla que no suma; si ya está apuntada; si una apuntada ya no cuadra) |
@@ -521,6 +523,7 @@ README del backend en su paso.)*
 | **R10.2** | ✅ 2026-12-04 | En la bitácora del backend, `D-152` (en propia puerta, aparte; enmienda a `D-52` y `D-135`), `D-153` (nuestro portero), `D-154` (aviso y un clic, la ausencia con su tarjeta), `D-155` (cuándo hay aviso y cuántos partidos) y `D-156` (qué cuenta cada cifra), con sus notas en `D-10`, `D-52` y `D-135`; el LLD del backend al día (el gol, la ausencia, los tipos de jugada y los modelos de lectura). En el anexo de la web, `DW-39` a `DW-44`. Encontrado al escribirlas: `D-39` no deja dos ausencias vivas del mismo tipo; resuelto en la decisión 13 (se cierra la viva y se abre otra), apuntado en `D-154` y `DW-44` |
 | **R10.3** | ✅ 2026-12-04 | La lista de casos, aprobada (42, más el de la decisión 14); al revisarla, el desarrollador pidió «Área pequeña» y «Área grande», y que el ⚠ diga varios partidos (commit aparte, con la decisión 14). Escritos: `estadisticas.feature` y `sanciones.feature`, nuevos; `plantilla.feature`, `jugador.feature` y `acta-goles.feature`, ampliados (uno cambiado: en propia puerta se sigue preguntando el tipo de jugada). 51 escenarios, 60 con los ejemplos. Con `--dry-run`, **610 escenarios** (551 + 59 sin definir; el cambiado sigue definido) |
 | **R10.4** | ✅ 2026-12-04 | En el catálogo, **94 operaciones**: `getTeamPerformance`, `getTeamGoalBreakdown` y `listTeamPlayerStats` (bajo la inscripción del equipo), `getPlayerStats` y `listSanctionNotices`, con sus esquemas (`GoalBreakdown`, con cada cifra y sus goles en propia puerta; `SanctionCountdown`; `SanctionNoticeResponse`), bajo la etiqueta `Statistics`; `SanctionReason`, la lista nueva con nombres, en el filtro de esquemas del generador (`D-109`). El puesto de `LeagueScorerResponse` pasa a obligatorio. «Área pequeña» y «Área grande» en `x-enum-names`: la web las toma al regenerar `schemas.json` en la fase C, donde cambian también sus pruebas. Cambio del plan: el gol y la ausencia, a `R10.5` y `R10.6`, porque romperían lo que ya sirve el servidor. El servidor compila y el censo sale en `0` |
+| **R10.4b** | ✅ 2026-12-04 | Al preguntar cómo encontrar al mejor del equipo en la liga, el desarrollador señaló que cada fila del ranking trae el código del jugador (`codigo_jugador` en la RFFM): `D-157`, enmienda a `D-09`; `LeagueScorerResponse.playerId` en el catálogo |
 | **R10.5** | 🚧 | |
 
 ---
