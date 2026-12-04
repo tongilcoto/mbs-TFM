@@ -105,3 +105,4 @@ filter:
     - IngestionOutcome
     - IngestionSkipReason
     - NamesDictionarySkipReason
+    - SanctionReason
