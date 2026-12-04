@@ -88,16 +88,20 @@ public struct Absence: Identifiable, Equatable, Sendable {
     public let type: AbsenceType
     public let dates: AbsenceDates
     public let comment: EntryComment?
+    /// La tarjeta que provocó la sanción (`D-154`): la pone la web al apuntarla desde
+    /// el aviso. Nula en las apuntadas a mano.
+    public let card: CardID?
     public let createdAt: Date
     public let updatedAt: Date
 
     public init(id: AbsenceID, playerID: PlayerID, type: AbsenceType, dates: AbsenceDates,
-                comment: EntryComment?, createdAt: Date, updatedAt: Date) {
+                comment: EntryComment?, card: CardID? = nil, createdAt: Date, updatedAt: Date) {
         self.id = id
         self.playerID = playerID
         self.type = type
         self.dates = dates
         self.comment = comment
+        self.card = card
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -106,4 +110,12 @@ public struct Absence: Identifiable, Equatable, Sendable {
     /// no haya empezado. La que tiene la vuelta apuntada, aunque sea futura, no
     /// (`D-142`, punto 3).
     public var isOpen: Bool { dates.actualReturn == nil }
+
+    /// **La tarjeta, solo en una sanción** (`D-154`): una lesión no la provoca una
+    /// tarjeta. Que sea del mismo jugador lo mira el caso de uso, que la lee.
+    public static func requireCard(_ card: CardID?, for type: AbsenceType) throws {
+        guard card == nil || type == .sancion else {
+            throw DomainError.invalidValue(field: "cardId", reason: "solo en una sanción")
+        }
+    }
 }

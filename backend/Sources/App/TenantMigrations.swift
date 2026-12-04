@@ -155,6 +155,10 @@ public enum TenantMigrations {
             // ([D-152]), y «nuestro portero» ([D-153]). Altera `goals` y mueve los
             // goles en propia puerta que hay: al final ([D-90]).
             MarkOwnGoalsAndGoalkeeper(),
+            // R10.6: la ausencia guarda la tarjeta que provocó la sanción
+            // ([D-154]). Altera `absences` con una FK a `cards`, las dos ya
+            // aplicadas: al final ([D-90]).
+            AddCardToAbsences(),
         ]
     }
 }

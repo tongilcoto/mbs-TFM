@@ -24,6 +24,8 @@ public final class AbsenceRecord: Model, @unchecked Sendable {
     /// Puede ser futura ([D-142]).
     @OptionalField(key: "actual_return_date") public var actualReturnDate: Date?
     @OptionalField(key: "comment") public var comment: String?
+    /// La tarjeta que provocó la sanción ([D-154]). La pone `AddCardToAbsences`.
+    @OptionalParent(key: "card_id") public var card: CardRecord?
 
     @Timestamp(key: "deleted_at", on: .delete) public var deletedAt: Date?
     @Timestamp(key: "created_at", on: .create) public var createdAt: Date?
@@ -99,7 +101,8 @@ extension AbsenceRecord {
             id: AbsenceID(raw: id), playerID: PlayerID(raw: $player.id), type: type,
             dates: try AbsenceDates(start: startDate, expectedReturn: expectedReturnDate,
                                     actualReturn: actualReturnDate),
-            comment: try EntryComment.make(comment), createdAt: createdAt, updatedAt: updatedAt)
+            comment: try EntryComment.make(comment), card: $card.id.map(CardID.init(raw:)),
+            createdAt: createdAt, updatedAt: updatedAt)
     }
 
     fileprivate func apply(_ absence: Absence) {
@@ -109,6 +112,7 @@ extension AbsenceRecord {
         expectedReturnDate = absence.dates.expectedReturn
         actualReturnDate = absence.dates.actualReturn
         comment = absence.comment?.value
+        $card.id = absence.card?.raw
     }
 }
 
@@ -150,5 +154,33 @@ public struct FluentAbsenceRepository: AbsenceRepository {
 
     public func delete(_ id: AbsenceID) async throws {
         try await AbsenceRecord.find(id.raw, on: database)?.delete(on: database)
+    }
+}
+
+/// **La migración 31ª** (R10.6): la ausencia guarda la tarjeta que provocó la
+/// sanción ([D-154]), para que su aviso se apague y para avisar si luego la tarjeta
+/// se borra o deja de sancionar.
+///
+/// La FK se vacía si la tarjeta se borra de verdad; el borrado normal de una tarjeta
+/// es lógico ([D-36]), y la ausencia la sigue apuntando, que es lo que la web avisa.
+/// El `CHECK`, el del dominio: **solo en una sanción**.
+public struct AddCardToAbsences: AsyncMigration {
+    public init() {}
+
+    public func prepare(on database: any Database) async throws {
+        try await database.schema(AbsenceRecord.schema)
+            .field("card_id", .uuid, .references(CardRecord.schema, "id", onDelete: .setNull))
+            .update()
+        try await database.checkConstraint(
+            table: AbsenceRecord.schema, name: "chk_absences_card_only_on_sanction",
+            expression: "card_id IS NULL OR type = 'sancion'")
+        try await database.index(table: AbsenceRecord.schema, name: "idx_absences_card", columns: ["card_id"])
+    }
+
+    public func revert(on database: any Database) async throws {
+        try await database.dropIndex(name: "idx_absences_card")
+        try await database.dropCheckConstraint(
+            table: AbsenceRecord.schema, name: "chk_absences_card_only_on_sanction")
+        try await database.schema(AbsenceRecord.schema).deleteField("card_id").update()
     }
 }

@@ -164,6 +164,74 @@ struct AbsenceEndpointTests {
         }
     }
 
+    // ── La tarjeta que provocó la sanción (D-154) ───────────────────────────
+
+    /// Una tarjeta de un jugador en el partido jugado, por la API de las tarjetas.
+    static func card(_ app: Application, _ s: A.Seeded, player: PlayerID? = nil) async throws -> String {
+        let box = A.Box()
+        try await send(app, .POST, "/v1/cards",
+                       json: CardEndpointTests.cardJSON(s, player: player, type: "roja")) {
+            (response: TestingHTTPResponse) async throws in
+            #expect(response.status == .created)
+            box.id = try A.decode(Components.Schemas.CardResponse.self, response).id
+        }
+        return box.id
+    }
+
+    @Test("una sanción apuntada desde su aviso guarda la tarjeta que la provocó (D-154)")
+    func sanctionKeepsItsCard() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let card = try await Self.card(app, s)
+            let absence = try await Self.create(app, Self.absenceJSON(
+                s, type: "sancion", extra: #""cardId": "\#(card)""#))
+            #expect(absence.cardId == card)
+        }
+    }
+
+    @Test("la tarjeta que la sanción no admite es 422, con su código", arguments: [
+        ("en una lesión", "INVALID_VALUE"),
+        ("de otro jugador", "INVALID_VALUE"),
+        ("que no existe", "REFERENCE_NOT_FOUND"),
+    ])
+    func cardRejections(_ case: String, _ code: String) async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let json: String
+            switch `case` {
+            case "en una lesión":
+                json = Self.absenceJSON(s, extra: #""cardId": "\#(try await Self.card(app, s))""#)
+            case "de otro jugador":
+                let card = try await Self.card(app, s, player: s.pedro)
+                json = Self.absenceJSON(s, type: "sancion", extra: #""cardId": "\#(card)""#)
+            default:
+                json = Self.absenceJSON(s, type: "sancion", extra: #""cardId": "\#(UUID())""#)
+            }
+            try await Self.send(app, .POST, "/v1/absences", json: json) { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try A.code(response) == code)
+            }
+        }
+    }
+
+    @Test("corregir una sanción cuya tarjeta se borró la guarda igual (D-154)")
+    func keepsACardThatWasDeleted() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let card = try await Self.card(app, s)
+            let absence = try await Self.create(app, Self.absenceJSON(
+                s, type: "sancion", extra: #""cardId": "\#(card)""#))
+            try await Self.send(app, .DELETE, "/v1/cards/\(card)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .noContent)
+            }
+            let body = #"{"type": "sancion", "startDate": "2025-10-01", "expectedReturnDate": "2025-10-12", "cardId": "\#(card)"}"#
+            try await Self.send(app, .PUT, "/v1/absences/\(absence.id)", json: body) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
+                let updated = try A.decode(Components.Schemas.AbsenceResponse.self, response)
+                #expect(updated.cardId == card)
+                #expect(updated.expectedReturnDate == "2025-10-12")
+            }
+        }
+    }
+
     // ── Leer una ────────────────────────────────────────────────────────────
 
     @Test("getAbsence trae la ausencia, con cada campo")

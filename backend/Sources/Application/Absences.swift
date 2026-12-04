@@ -8,11 +8,29 @@ public struct AbsenceRepositories: Sendable {
     let seasons: any SeasonRepository
     let players: any PlayerRepository
     let absences: any AbsenceRepository
+    let cards: any CardRepository
 
-    public init(seasons: any SeasonRepository, players: any PlayerRepository, absences: any AbsenceRepository) {
+    public init(seasons: any SeasonRepository, players: any PlayerRepository, absences: any AbsenceRepository,
+                cards: any CardRepository) {
         self.seasons = seasons
         self.players = players
         self.absences = absences
+        self.cards = cards
+    }
+
+    /// **La tarjeta que provocó la sanción** (`D-154`): solo en una sanción, y una
+    /// tarjeta **del mismo jugador** que existe. Si llega la misma que ya tenía, no se
+    /// vuelve a mirar: la tarjeta puede haberse borrado después, y la ausencia la
+    /// guarda igual para que la web lo avise.
+    func requireCard(_ card: CardID?, of absence: Absence, keeping previous: CardID? = nil) async throws {
+        try Absence.requireCard(card, for: absence.type)
+        guard let card, card != previous else { return }
+        guard let found = try await cards.find(card) else {
+            throw ApplicationError.referenceNotFound(field: "cardId", id: "\(card)")
+        }
+        guard found.playerID == absence.playerID else {
+            throw DomainError.invalidValue(field: "cardId", reason: "la tarjeta es de otro jugador")
+        }
     }
 
     /// La temporada del jugador; si no existe, es un dato roto: el 404 de quien llama.
@@ -133,15 +151,17 @@ public struct CreateAbsence: Sendable {
         public let expectedReturnDate: Date?
         public let actualReturnDate: Date?
         public let comment: String?
+        public let card: CardID?
 
         public init(playerID: PlayerID, type: AbsenceType, startDate: Date, expectedReturnDate: Date? = nil,
-                    actualReturnDate: Date? = nil, comment: String? = nil) {
+                    actualReturnDate: Date? = nil, comment: String? = nil, card: CardID? = nil) {
             self.playerID = playerID
             self.type = type
             self.startDate = startDate
             self.expectedReturnDate = expectedReturnDate
             self.actualReturnDate = actualReturnDate
             self.comment = comment
+            self.card = card
         }
     }
 
@@ -158,7 +178,8 @@ public struct CreateAbsence: Sendable {
         let now = clock.now()
         let absence = Absence(
             id: AbsenceID(raw: ids.next()), playerID: player.id, type: command.type, dates: dates,
-            comment: try EntryComment.make(command.comment), createdAt: now, updatedAt: now)
+            comment: try EntryComment.make(command.comment), card: command.card, createdAt: now, updatedAt: now)
+        try await r.requireCard(command.card, of: absence)
         try await r.requireFits(absence)
         try await r.absences.save(absence)
         return absence
@@ -183,14 +204,16 @@ public struct UpdateAbsence: Sendable {
         public let expectedReturnDate: Date?
         public let actualReturnDate: Date?
         public let comment: String?
+        public let card: CardID?
 
         public init(type: AbsenceType, startDate: Date, expectedReturnDate: Date? = nil,
-                    actualReturnDate: Date? = nil, comment: String? = nil) {
+                    actualReturnDate: Date? = nil, comment: String? = nil, card: CardID? = nil) {
             self.type = type
             self.startDate = startDate
             self.expectedReturnDate = expectedReturnDate
             self.actualReturnDate = actualReturnDate
             self.comment = comment
+            self.card = card
         }
     }
 
@@ -202,7 +225,9 @@ public struct UpdateAbsence: Sendable {
         try dates.requireStart(in: season)
         let updated = Absence(
             id: absence.id, playerID: absence.playerID, type: command.type, dates: dates,
-            comment: try EntryComment.make(command.comment), createdAt: absence.createdAt, updatedAt: clock.now())
+            comment: try EntryComment.make(command.comment), card: command.card, createdAt: absence.createdAt,
+            updatedAt: clock.now())
+        try await r.requireCard(command.card, of: updated, keeping: absence.card)
         try await r.requireFits(updated)
         try await r.absences.save(updated)
         return updated

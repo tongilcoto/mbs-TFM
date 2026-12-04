@@ -7402,6 +7402,14 @@ components:
             sub-recurso de cierre. **Puede ser futura** (D-142): la ausencia sigue en curso hasta ese día.
         comment:
           $ref: '#/components/schemas/AbsenceComment'
+        cardId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            **La tarjeta que provocó la sanción** (D-154): la pone la web al apuntarla desde el aviso de
+            sanción. **Solo con `type = sancion`**, y una tarjeta **del mismo jugador** → si no, 422
+            `INVALID_VALUE` con `cardId`; una que no existe, 422 `REFERENCE_NOT_FOUND`. Nula en las
+            apuntadas a mano.
 
     UpdateAbsenceRequest:
       type: object
@@ -7427,6 +7435,12 @@ components:
           format: date
         comment:
           $ref: '#/components/schemas/AbsenceComment'
+        cardId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            La tarjeta que provocó la sanción (D-154); como el resto, la que no llega queda vacía. **La que ya
+            tenía no se vuelve a comprobar**: puede haberse borrado después, y la ausencia la guarda igual.
 
     AbsenceResponse:
       type: object
@@ -7469,6 +7483,13 @@ components:
             en curso.
         comment:
           $ref: '#/components/schemas/AbsenceComment'
+        cardId:
+          type: [string, 'null']
+          format: uuid
+          readOnly: true
+          description: |
+            **La tarjeta que provocó la sanción** (D-154), si se apuntó desde su aviso; nula si se apuntó a
+            mano. Una sanción viva ligada a una tarjeta apaga su aviso (`listSanctionNotices`).
         isActive:
           type: boolean
           readOnly: true

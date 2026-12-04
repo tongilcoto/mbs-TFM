@@ -107,4 +107,17 @@ struct AbsenceTests {
             try dates.requireStart(in: Self.season)
         }
     }
+
+    @Test("la tarjeta que la provocó, solo en una sanción (D-154)", arguments: AbsenceType.allCases)
+    func cardOnlyOnASanction(_ type: AbsenceType) throws {
+        let card = CardID(raw: UUID())
+        try Absence.requireCard(nil, for: type)
+        if type == .sancion {
+            try Absence.requireCard(card, for: type)
+        } else {
+            #expect(throws: DomainError.invalidValue(field: "cardId", reason: "solo en una sanción")) {
+                try Absence.requireCard(card, for: type)
+            }
+        }
+    }
 }
