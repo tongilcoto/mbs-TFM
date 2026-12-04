@@ -40,6 +40,8 @@ filter:
     - getSanctionBrackets     # R9.7 — los tramos de una competición, por seq; sin tramos, lista vacía (D-10)
     - replaceSanctionBrackets # R9.7 — sustituir el conjunto con los umbrales (D-50, D-51); [] los borra
     - listLeagueScorers       # R10.7 — el ranking de goleadores, con el puesto siempre (D-156) y el jugador del club, que casa el conector (D-157)
+    - getTeamPerformance      # R10.8 — total, en casa y fuera, con la racha de los 5 últimos (D-156)
+    - getTeamGoalBreakdown    # R10.8 — los goles marcados y encajados, cada cifra con su propia puerta (D-152, D-156)
     - listSeasonRegistrations # R1 — los equipos de una temporada, con sus competiciones (D-102)
     - createSeason            # R2 — la temporada nace en la web, sin código de la federación (D-106)
     - createTeam              # R2 — el alta de equipo; si ya existe, lo inscribe en la temporada (D-107)
