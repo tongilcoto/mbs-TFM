@@ -213,6 +213,80 @@ Feature: La plantilla de un equipo
     When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
     Then la fila del refuerzo no dice "NO DISPONIBLE"
 
+  # ── Las cifras de cada jugador (plan R10, decisiones 4 y 5; D-153, D-155, D-156, DW-42) ──
+  # «las cifras de la fila»: las columnas «Jugados», «Sin min.», «Goles», «En propia», «Encajados», «Asist.», amarillas
+  # y rojas. Las convocatorias, los goles y las tarjetas se apuntan por la API (`createAppearance`, `createGoal`,
+  # `createCard`), y los tramos de la competición también (`replaceSanctionBrackets`). «Encajados»: los goles del
+  # rival en los que el jugador es «Nuestro portero» (D-153). Las cuentas, una a una, son pruebas del servidor.
+
+  @ui
+  Scenario: Las cifras de la fila cuentan lo que el jugador ha hecho con el equipo
+    Given un jugador de la plantilla del equipo tiene en la temporada en curso partidos jugados y sin minutos, goles, asistencias, amarillas y una roja
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna "Jugados" de la fila del jugador tiene sus partidos jugados
+    And la columna "Sin min." de la fila del jugador tiene sus partidos sin minutos
+    And la columna "Goles" de la fila del jugador tiene sus goles
+    And la columna "Asist." de la fila del jugador tiene sus asistencias
+    And las columnas de amarillas y de rojas de la fila del jugador tienen sus tarjetas
+
+  @ui
+  Scenario: Un gol en propia puerta cuenta en «En propia», no en «Goles»
+    Given un jugador de la plantilla del equipo ha marcado en la temporada en curso un gol normal y uno en propia puerta
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna "Goles" de la fila del jugador dice 1
+    And la columna "En propia" de la fila del jugador dice 1
+
+  @ui
+  Scenario: «Encajados» cuenta los goles del rival en los que el jugador fue «Nuestro portero»
+    Given un jugador de la plantilla del equipo es «Nuestro portero» en varios goles del rival en la temporada en curso
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna "Encajados" de la fila del jugador tiene esos goles
+
+  @ui
+  Scenario Outline: Un jugador al que le faltan <cuántas> para el final del tramo tiene «<qué dice>» en «Sanción a»
+    Given la competición del equipo tiene tramos de sanción
+    And un jugador de la plantilla del equipo tiene en la temporada en curso las amarillas justas para que le falten <cuántas> para el final del tramo
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna "Sanción a" de la fila del jugador dice "<qué dice>"
+
+    Examples:
+      | cuántas | qué dice    |
+      | 1       | 1 amarilla  |
+      | 2       | 2 amarillas |
+
+  @ui
+  Scenario Outline: Un jugador <cómo> tiene vacía «Sanción a»
+    Given <la competición>
+    And un jugador de la plantilla del equipo tiene amarillas en la temporada en curso, <cuántas>
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna "Sanción a" de la fila del jugador está vacía
+
+    Examples:
+      | cómo                          | la competición                                       | cuántas                                                  |
+      | al que le faltan 3            | la competición del equipo tiene tramos de sanción    | las justas para que le falten 3 para el final del tramo |
+      | en una competición sin tramos | la competición del equipo no tiene tramos de sanción | una o más                                                |
+
+  @ui
+  Scenario: Un gol en partidos en que el jugador figura «Convocado sin minutos» lleva ⚠, con esos partidos
+    Given un jugador de la plantilla del equipo ha marcado en la temporada en curso en dos partidos en que figura «Convocado sin minutos»
+    And estoy en la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    When paso el ratón por el ⚠ de la columna "Goles" de la fila del jugador
+    Then el aviso tiene la fecha y el rival de cada uno de los dos partidos
+    And el aviso dice que se corrija en el acta
+
+  @ui
+  Scenario: Un gol en un partido en que el jugador figura «Jugado» no lleva ⚠
+    Given un jugador de la plantilla del equipo ha marcado en la temporada en curso solo en partidos en que figura «Jugado»
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna "Goles" de la fila del jugador no tiene ⚠
+
+  @ui
+  Scenario: Lo que un jugador hace de refuerzo con otro equipo no cuenta en las cifras de su plantilla
+    Given un jugador de la plantilla del equipo ha marcado en la temporada en curso con el equipo y de refuerzo con otro equipo de mi club
+    When abro la pestaña Plantilla de la ficha del equipo, en la temporada en curso
+    Then la columna "Goles" de la fila del jugador tiene solo los goles con el equipo
+    And la columna "Jugados" de la fila del jugador tiene solo los partidos con el equipo
+
   # ── Sin jugadores ──
 
   @ui

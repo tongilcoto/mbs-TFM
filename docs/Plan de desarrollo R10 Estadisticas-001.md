@@ -19,8 +19,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: decisiones y documentos cerrados** (`R10.1` y `R10.2`, 2026-12-04); siguen los escenarios
-> (`R10.3`), en `feature/r10-estadisticas-backend-1`.
+> **Estado del documento: fase A cerrada** (`R10.1` a `R10.3`, 2026-12-04); sigue el servidor (`R10.4`), en
+> `feature/r10-estadisticas-backend-1`.
 
 ---
 
@@ -460,12 +460,20 @@ confirman al cerrar `R10.3` (§7).
 
 ## 6. Los escenarios
 
-*(Se escriben en `R10.3`, con la* skill *de escenarios, sobre la lista de casos que apruebe el desarrollador. Sus
-pasos se definen con la web y se ponen en verde en la fase D.)*
+*(Escritos en `R10.3`, con la* skill *de escenarios, sobre la lista de casos que aprobó el desarrollador. Sus pasos
+se definen con la web y se ponen en verde en la fase D.)*
 
 | Fichero | Escenarios | Qué cubre |
 |---|---|---|
-| | | |
+| `estadisticas.feature` (nuevo) | 13 (16 con los ejemplos) | Entrar en la pestaña y el equipo sin partidos; el recuadro Equipo (media entre jugados), el recuadro Liga (empates, el mejor del equipo con su puesto, sin goleadores); el rendimiento y la racha; el desglose: los completados, cada zona (el penalti, solo en «Penalti»), la propia puerta entre paréntesis y sin ella, y el gol sin lado del ataque |
+| `plantilla.feature` (amplía) | 8 (10) | Las cifras de la fila; la propia puerta aparte; los encajados; «Sanción a» con 1 y 2, y vacía con 3 y sin tramos; el ⚠ con varios partidos, y sin él; los partidos de refuerzo, fuera |
+| `jugador.feature` (amplía) | 7 (8) | Las cifras de la ficha; los minutos apuntados en N de M; la raya en los encajados; «Sanción a» vacía con su porqué; el total y una sección por equipo, o una sola; la sección de goles sin goles |
+| `acta-goles.feature` (cambia 1, añade 5) | 6 (7) | En propia puerta, el tipo de jugada se sigue preguntando (cambia) y se guarda la jugada del rival; «Nuestro portero»: solo en los goles del rival, vacío y con todos los que jugaron, se guarda, también en un gol de la Federación |
+| `sanciones.feature` (nuevo) | 17 (19) | Cuándo sale el aviso: el umbral, la roja directa y la doble amarilla, sin tramos, la amarilla que no llega, pasado el último tramo, la doble amarilla que no suma, y en la ficha; apuntar: el formulario rellenado, guardar, cambiar los partidos; con una sanción abierta, ligada o a mano (decisiones 13 y 14); y la sanción que ya no cuadra, y la que sí |
+
+**Lo que no tiene escenario:** los colores, el volteo de los iconos y los lados vistos desde el equipo que ataca
+(pruebas de piezas); cambiar un dibujo SVG (su README); cada cifra del desglose y cada tramo, una a una (pruebas del
+servidor); lo que el servidor rechaza (pruebas del servidor); que la tabla se desplace de lado.
 
 ---
 
@@ -481,8 +489,19 @@ pasos se definen con la web y se ponen en verde en la fase D.)*
 
 ### B · El servidor (`feature/r10-estadisticas-backend-1`)
 
-*(Se apuntan al cerrar `R10.3`. Cada operación, a la tabla del README del backend en su paso. El cierre, con la
-mutación.)*
+*(Apuntados el 2026-12-04, al cerrar `R10.3`. En `feature/r10-estadisticas-backend-1`. Cada operación, a la tabla del
+README del backend en su paso.)*
+
+| Paso | Qué |
+|---|---|
+| `R10.4` | **El catálogo**, solo documentos: en `openapi.yaml`, el gol con `ownGoal` y `goalkeeperPlayerId`, y `GoalPlayType` sin `en_propia_puerta` (`D-152`, `D-153`); la ausencia con `cardId` (`D-154`); las cinco operaciones nuevas, con sus respuestas y sus códigos de error; y las zonas, «Área pequeña» y «Área grande», en las descripciones. Las operaciones entran en el filtro del generador en su paso |
+| `R10.5` | **El gol**, en ciclos TDD: la marca `own_goal` (migración nueva que pasa a ella los goles en propia puerta que hay, con el tipo de jugada vacío), sus reglas (el goleador del equipo que encaja, sin asistencia) y la carga del acta que la pone (código `102`); y `goalkeeper_player_id`, solo en los goles que encaja el equipo propio |
+| `R10.6` | **La ausencia ligada a su tarjeta**: `card_id`, solo en una sanción y del mismo jugador (migración nueva) |
+| `R10.7` | **Los goleadores de la liga**: `listLeagueScorers`, con el puesto sacado de los goles y los empates compartidos |
+| `R10.8` | **El equipo**: `getTeamPerformance` (total, en casa, fuera y la racha) y `getTeamGoalBreakdown` (marcados y encajados, completados de cuántos, la propia puerta aparte) |
+| `R10.9` | **Los jugadores**: `listTeamPlayerStats` (la Plantilla, con los partidos del ⚠ y «Sanción a») y `getPlayerStats` (la ficha: total, por equipo y sus tres desgloses) |
+| `R10.10` | **Los avisos de sanción**: `listSanctionNotices`, por partido o por jugador (`D-155`: el umbral, las rojas, pasado el último tramo, la doble amarilla que no suma; si ya está apuntada; si una apuntada ya no cuadra) |
+| `R10.11` | **El cierre de la fase B**: tests, mutación (su catálogo en `Tools/Mutate/Catalogs/R10-11.json`), censo en verde. El servidor sirve **59 de las 94** |
 
 ### C · La web (`feature/r10-estadisticas-backoffice-1`)
 
@@ -500,7 +519,8 @@ mutación.)*
 |---|---|---|
 | **R10.1** | ✅ 2026-12-04 | Las doce decisiones, una a una, sobre maquetas en HTML (fuera del repositorio) con el Cadete B de la base de trabajo (nombres cambiados) y datos inventados donde la base no llega. Entraron las seis piezas (la D, «la joya de la corona»). Salieron al verlas, pedidas por el desarrollador: «Nuestro portero» en el gol del rival (decisión 5), los totales y las tres secciones de goles en la ficha (decisión 7) y «en propia puerta» aparte del tipo de jugada, que enmienda `D-52` (decisión 8). La sanción, con aviso y un clic, ligada a su tarjeta (decisiones 9 a 12); la doble amarilla ya la resolvía `D-45` |
 | **R10.2** | ✅ 2026-12-04 | En la bitácora del backend, `D-152` (en propia puerta, aparte; enmienda a `D-52` y `D-135`), `D-153` (nuestro portero), `D-154` (aviso y un clic, la ausencia con su tarjeta), `D-155` (cuándo hay aviso y cuántos partidos) y `D-156` (qué cuenta cada cifra), con sus notas en `D-10`, `D-52` y `D-135`; el LLD del backend al día (el gol, la ausencia, los tipos de jugada y los modelos de lectura). En el anexo de la web, `DW-39` a `DW-44`. Encontrado al escribirlas: `D-39` no deja dos ausencias vivas del mismo tipo; resuelto en la decisión 13 (se cierra la viva y se abre otra), apuntado en `D-154` y `DW-44` |
-| **R10.3** | 🚧 | |
+| **R10.3** | ✅ 2026-12-04 | La lista de casos, aprobada (42, más el de la decisión 14); al revisarla, el desarrollador pidió «Área pequeña» y «Área grande», y que el ⚠ diga varios partidos (commit aparte, con la decisión 14). Escritos: `estadisticas.feature` y `sanciones.feature`, nuevos; `plantilla.feature`, `jugador.feature` y `acta-goles.feature`, ampliados (uno cambiado: en propia puerta se sigue preguntando el tipo de jugada). 51 escenarios, 60 con los ejemplos. Con `--dry-run`, **610 escenarios** (551 + 59 sin definir; el cambiado sigue definido) |
+| **R10.4** | 🚧 | |
 
 ---
 

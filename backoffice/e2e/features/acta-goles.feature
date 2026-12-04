@@ -1,4 +1,5 @@
-# Los goles del acta de un partido (plan R7, decisiones 5d y 7, y R7.3 P5 y P6; D-09, D-52, D-131, D-135, D-137).
+# Los goles del acta de un partido (plan R7, decisiones 5d y 7, y R7.3 P5 y P6; D-09, D-52, D-131, D-135, D-137; y
+# plan R10, decisiones 5 y 8, D-152, D-153 y DW-41).
 # Los goles que hay antes de cada escenario se apuntan por la API (`createGoal`), y los de la Federación, con la
 # ingesta. Los jugadores, al azar.
 #
@@ -119,12 +120,20 @@ Feature: Los goles del acta
     Then el goleador del formulario dice "Jugador rival" y está bloqueado
 
   @ui
-  Scenario: En propia puerta, el formulario no pregunta el tipo de jugada ni la asistencia
+  Scenario: En propia puerta, el formulario sigue preguntando el tipo de jugada, pero no la asistencia
     Given el equipo tiene un partido jugado sin acta
     And estoy en el formulario de un gol nuevo del acta
     When marco «En propia puerta» en el formulario del gol
-    Then el formulario del gol no tiene el tipo de jugada
+    Then el formulario del gol tiene el tipo de jugada
     And el formulario del gol no tiene la asistencia
+
+  @e2e
+  Scenario: Un gol en propia puerta guarda la jugada del rival que lo provocó
+    Given el equipo tiene un partido jugado sin acta
+    And en el formulario de un gol nuevo del acta he elegido el equipo rival, marcado «En propia puerta» y elegido un tipo de jugada
+    When pulso "Guardar" en el formulario del gol
+    Then los goles apuntados tienen un gol en propia puerta del rival, con ese tipo de jugada
+    And la fila del gol dice que fue en propia puerta
 
   @ui
   Scenario: En un penalti, la zona no ofrece «Fuera del área» y no hay lado del remate
@@ -148,6 +157,37 @@ Feature: Los goles del acta
     And en el partido jugado sin acta hay convocados, no convocados y un refuerzo apuntado
     When abro el formulario de un gol nuevo del acta
     Then la lista del goleador tiene a todos los de la convocatoria, en su orden, también los no convocados y el refuerzo
+
+  # ── Nuestro portero (plan R10, decisión 5) ──
+  # «el desplegable «Nuestro portero»»: el del formulario del gol, solo en los goles del rival. «Los que jugaron»: los
+  # jugadores del equipo con «Jugado» en la convocatoria del partido, porteros o no.
+
+  @ui
+  Scenario Outline: El formulario de un gol <de quién> <qué> el desplegable «Nuestro portero»
+    Given el equipo tiene un partido jugado sin acta
+    And estoy en el formulario de un gol nuevo del acta
+    When elijo <el equipo> en el formulario del gol
+    Then el formulario del gol <qué> el desplegable «Nuestro portero»
+
+    Examples:
+      | de quién   | el equipo          | qué       |
+      | del rival  | el equipo rival    | tiene     |
+      | del club   | el equipo del club | no tiene  |
+
+  @ui
+  Scenario: El desplegable «Nuestro portero» llega vacío, con todos los que jugaron
+    Given el equipo tiene un partido jugado sin acta, con jugadores de campo y un portero con «Jugado» en la convocatoria
+    And estoy en el formulario de un gol nuevo del acta
+    When elijo el equipo rival en el formulario del gol
+    Then el desplegable «Nuestro portero» no tiene a nadie elegido
+    And el desplegable «Nuestro portero» ofrece a todos los que jugaron, también a los que no son porteros
+
+  @e2e
+  Scenario: Elegir «Nuestro portero» lo guarda en el gol del rival
+    Given el equipo tiene un partido jugado sin acta
+    And en el formulario de un gol nuevo del acta he elegido el equipo rival y uno de los que jugaron en «Nuestro portero»
+    When pulso "Guardar" en el formulario del gol
+    Then los goles apuntados tienen ese gol del rival, con ese jugador de «Nuestro portero»
 
   # ── Corregir, cancelar y borrar ──
 
@@ -185,6 +225,13 @@ Feature: Los goles del acta
     When abro el formulario de ese gol de la Federación
     Then el equipo, el goleador, «En propia puerta» y el minuto del formulario están bloqueados
     And el desglose y el comentario del formulario están sin bloquear
+
+  @e2e
+  Scenario: En un gol del rival de la Federación, «Nuestro portero» se guarda
+    Given el equipo tiene un partido con el acta cargada, con un gol del rival
+    And en el formulario de ese gol de la Federación he elegido uno de los que jugaron en «Nuestro portero»
+    When pulso "Guardar" en el formulario del gol
+    Then los goles apuntados tienen ese gol del rival, con ese jugador de «Nuestro portero»
 
   @ui
   Scenario: Un gol de la Federación que no fue penalti no ofrece «Penalti»
