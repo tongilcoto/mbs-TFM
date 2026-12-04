@@ -571,7 +571,7 @@ y datos que nadie va a introducir a mano.
 y **no ligada a `Player`**. La vista derivada correspondiente lee de esta tabla, **no** de `Goal`.
 
 **Enmendada por [D-157]** (2026-12-04, rebanada 10): las filas del ranking se reconocen como jugadores del club
-por su código en la federación, nunca por el nombre.
+por un puerto del conector de cada federación; la RFFM, por su código.
 
 ---
 
@@ -6723,23 +6723,27 @@ partidos con «jugado» tienen minutos, y 18 de 88 goles del club los marcó un 
 
 **Lo que se asume a cambio.** Cinco operaciones nuevas en el catálogo, de solo lectura.
 
-### D-157 · El goleador de la liga se casa con el jugador del club por su código en la federación
+### D-157 · El goleador de la liga se casa con el jugador del club por un puerto del conector
 
 **Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, al preparar `R10.7`). La decisión 3 del plan R10 pone,
 debajo de los 3 primeros de la liga, al mejor goleador del equipo con su puesto. [D-09] dice que las filas del ranking
 no se cruzan con `Player`: son texto del proveedor. Cruzar por el nombre del equipo sería frágil.
 
-**Decisión** (el desarrollador): **por el código del jugador en la federación**. Cada fila del ranking ya lo guarda
-(`federation_player_id`, la clave del *upsert*, [D-93]), y el perfil del jugador del club también ([D-126]): los dos
-los pone el conector de cada federación (en la RFFM, `codigo_jugador`). En la base de trabajo, 65 filas del ranking
-casan con 53 perfiles del club.
+**Decisión** (el desarrollador): **casar es del conector, por un puerto**, como en la plantilla y el acta
+([D-126], punto 2): cada federación sabe qué es lo mejor que publica para identificar a un jugador.
 
-- `LeagueScorerResponse.playerId`: la fila del jugador del club en la temporada de la competición cuyo perfil tiene
-  ese código; **nulo** si no casa (un rival, o un jugador sin código).
-- **No se casa por el nombre**, ni del jugador ni del equipo.
+- **Un puerto nuevo de `FederationClient`** para el ranking: la aplicación le pasa las filas (con lo que guardan:
+  código y nombre) y nuestros jugadores de la temporada (identificador, nombre y código del perfil); el conector
+  devuelve las parejas. **No lee la base**, como `matchPlayers`.
+- **Aparte de `matchPlayers`**, porque la regla puede ser otra: el ranking está lleno de rivales, y casar por el
+  nombre podría dar a un rival el nombre de uno de los nuestros. **La RFFM casa solo por su código**
+  (`codigo_jugador`, que la fila ya guarda como `federation_player_id`, [D-93]; el perfil, también, [D-126]). En la
+  base de trabajo, 65 filas del ranking casan así con 53 perfiles del club.
+- `LeagueScorerResponse.playerId`: el jugador del club de la pareja; **nulo** si el conector no lo casa.
 - La web toma como «el mejor del equipo» la primera fila cuyo `playerId` es de la plantilla del equipo.
 
-**Lo que se asume a cambio.** Un jugador del club sin código en su perfil no se reconoce en el ranking.
+**Lo que se asume a cambio.** Con la RFFM, un jugador del club sin código en su perfil no se reconoce en el ranking.
+Una federación sin código tendrá que decidir en su conector si casa por el nombre.
 
 **Enmienda** a [D-09] (el ranking sigue siendo del proveedor, pero sus filas se reconocen por el código).
 

@@ -7836,9 +7836,9 @@ components:
           format: uuid
           readOnly: true
           description: |
-            **El jugador del club, si lo es** (D-157): la fila de la temporada de la competición cuyo perfil
-            tiene el mismo código en la federación que esta fila. **Nulo** si no casa: un rival, o un jugador
-            del club sin código. **Nunca por el nombre.** Es lo que deja a la pestaña Estadísticas poner al
+            **El jugador del club, si lo es** (D-157): su fila de la temporada de la competición, según el
+            conector de la federación, que es quien sabe identificarlo (la RFFM, por su código). **Nulo** si no
+            casa: un rival, o un jugador del club que el conector no reconoce. Es lo que deja a la pestaña Estadísticas poner al
             mejor goleador del equipo con su puesto en la liga.
         fullName:
           type: string
