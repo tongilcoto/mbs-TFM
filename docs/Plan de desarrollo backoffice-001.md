@@ -154,14 +154,14 @@ flowchart TB
     subgraph FICHA["Ficha del equipo · cabecera: temporada, competición, posición · /temporadas/:temporada/equipos/:id/…"]
         direction TB
         R["<b>Resultados</b> · R4<br/>/temporadas/:temporada/equipos/:id/resultados<br/><i>boceto 2</i>"]
-        E["<b>Estadísticas</b> · R10<br/>…/equipos/:id/estadisticas<br/><i>boceto 4</i>"]
-        PL["<b>Plantilla</b> · ✅ R6, ✅ R7, ✅ R8, R10<br/>…/equipos/:id/plantilla<br/>R6: lista · R7: refuerzos · R8: disponibilidad · R10: cifras<br/><i>boceto 5</i>"]
+        E["<b>Estadísticas</b> · 🚧 R10<br/>…/equipos/:id/estadisticas<br/><i>boceto 4</i>"]
+        PL["<b>Plantilla</b> · ✅ R6, ✅ R7, ✅ R8, 🚧 R10<br/>…/equipos/:id/plantilla<br/>R6: lista · R7: refuerzos · R8: disponibilidad · R10: cifras<br/><i>boceto 5</i>"]
         AX["<b>Menú ⋮ del equipo</b> · R13<br/>corregir, borrar, liberar, reclamar"]
     end
 
     J["<b>Jornada + clasificación</b> · R4<br/>/temporadas/:temporada/competiciones/:id<br/>?jornada=22<br/><i>boceto 3</i>"]
-    ACTA["<b>Acta del partido</b> · ✅ R7, ✅ R8<br/>/temporadas/:temporada/partidos/:id<br/>R7: el acta · R8: el aviso de las ausencias en la convocatoria"]
-    JUG["<b>Ficha del jugador</b> · ✅ R6, ✅ R8, R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras"]
+    ACTA["<b>Acta del partido</b> · ✅ R7, ✅ R8, 🚧 R10<br/>/temporadas/:temporada/partidos/:id<br/>R7: el acta · R8: el aviso de las ausencias en la convocatoria · R10: nuestro portero en los goles encajados"]
+    JUG["<b>Ficha del jugador</b> · ✅ R6, ✅ R8, 🚧 R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras"]
 
     subgraph GESTION["Gestión"]
         direction TB
@@ -201,9 +201,9 @@ flowchart TB
     classDef enCurso fill:#6b4a12,stroke:#f0b54a,color:#fff
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
-    class mEq,NF,P,A,F,R,J,ACTA,mCom,GCo hecha
-    class PL,JUG enCurso
-    class mTem,mRiv,mIng,mClub,mPer,E,AX,GT,GR,GI,GC,GP pendiente
+    class mEq,NF,P,A,F,R,J,mCom,GCo hecha
+    class E,PL,JUG,ACTA enCurso
+    class mTem,mRiv,mIng,mClub,mPer,AX,GT,GR,GI,GC,GP pendiente
 ```
 
 Colores: **verde** = hecha · **ámbar** = en curso, o a medias si llega en varias rebanadas (✅ = esa rebanada, ya
