@@ -1058,6 +1058,9 @@ del acta (R7) con `D-152` y `D-153`.
    la ausencia queda ligada a la tarjeta y el aviso desaparece.
 3. **En las ausencias de la ficha**, junto a una sanción que ya no cuadra: «⚠ La tarjeta que la provocó ya no está» o
    «⚠ Con los tramos de ahora serían N partidos». El club decide.
+4. **Si ya tiene una sanción viva** (decisión 13 del plan R10), el formulario lo avisa («Tiene una sanción abierta
+   desde el 16/11: se cerrará con vuelta real el día de este partido») y, al guardar, la web la cierra con esa vuelta
+   real y crea la nueva (`D-39`: no dos sanciones vivas).
 
 **Lo que se asume a cambio.** Un clic por sanción, como la convocatoria con las ausencias (`DW-29`): la web propone y el
 club confirma.

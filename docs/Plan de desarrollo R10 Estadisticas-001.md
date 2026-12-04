@@ -391,6 +391,20 @@ solo dice que las rojas «provocan sanción directa». Con una roja directa, el 
   30.ª…; si es 14–16, cada 3.
 - Hoy nadie se acerca: el jugador con más amarillas lleva 5.
 
+### Decisión 13 · Una tarjeta con una sanción viva: se cierra la viva y se abre otra
+
+**Qué había que decidir.** *(Encontrado al escribir `R10.2`.)* `D-39` no deja dos ausencias vivas del mismo tipo, y el
+botón «Apuntar sanción» podría pedir una segunda sanción mientras la primera sigue viva.
+
+**Decidido** (el desarrollador): **si está de sanción no puede ver otra tarjeta**, porque no juega. Si aun así la ve
+(la sanción viva se apuntó mal, o ya la había cumplido), **se cierra la viva y se abre otra**:
+
+- El formulario que abre «Apuntar sanción» lo avisa: «Tiene una sanción abierta desde el 16/11: se cerrará con vuelta
+  real el día de este partido».
+- Al guardar, la web pone a la sanción viva la vuelta real en la fecha del partido de la tarjeta nueva (jugó ese día,
+  así que ya había vuelto) y crea la nueva, ligada a su tarjeta.
+- `D-39` no cambia.
+
 ### Ya decidido antes: la doble amarilla no suma para el ciclo
 
 La pregunta de si la primera amarilla de una doble amarilla suma para el ciclo la respondió `D-45`: la doble amarilla
@@ -466,7 +480,7 @@ mutación.)*
 | Paso | Hecho | Lo que se comprobó |
 |---|---|---|
 | **R10.1** | ✅ 2026-12-04 | Las doce decisiones, una a una, sobre maquetas en HTML (fuera del repositorio) con el Cadete B de la base de trabajo (nombres cambiados) y datos inventados donde la base no llega. Entraron las seis piezas (la D, «la joya de la corona»). Salieron al verlas, pedidas por el desarrollador: «Nuestro portero» en el gol del rival (decisión 5), los totales y las tres secciones de goles en la ficha (decisión 7) y «en propia puerta» aparte del tipo de jugada, que enmienda `D-52` (decisión 8). La sanción, con aviso y un clic, ligada a su tarjeta (decisiones 9 a 12); la doble amarilla ya la resolvía `D-45` |
-| **R10.2** | ✅ 2026-12-04 | En la bitácora del backend, `D-152` (en propia puerta, aparte; enmienda a `D-52` y `D-135`), `D-153` (nuestro portero), `D-154` (aviso y un clic, la ausencia con su tarjeta), `D-155` (cuándo hay aviso y cuántos partidos) y `D-156` (qué cuenta cada cifra), con sus notas en `D-10`, `D-52` y `D-135`; el LLD del backend al día (el gol, la ausencia, los tipos de jugada y los modelos de lectura). En el anexo de la web, `DW-39` a `DW-44`. Encontrado al escribirlas: `D-39` no deja dos ausencias vivas del mismo tipo, y un jugador puede tener dos sanciones a la vez (se plantea en `R10.3`) |
+| **R10.2** | ✅ 2026-12-04 | En la bitácora del backend, `D-152` (en propia puerta, aparte; enmienda a `D-52` y `D-135`), `D-153` (nuestro portero), `D-154` (aviso y un clic, la ausencia con su tarjeta), `D-155` (cuándo hay aviso y cuántos partidos) y `D-156` (qué cuenta cada cifra), con sus notas en `D-10`, `D-52` y `D-135`; el LLD del backend al día (el gol, la ausencia, los tipos de jugada y los modelos de lectura). En el anexo de la web, `DW-39` a `DW-44`. Encontrado al escribirlas: `D-39` no deja dos ausencias vivas del mismo tipo; resuelto en la decisión 13 (se cierra la viva y se abre otra), apuntado en `D-154` y `DW-44` |
 | **R10.3** | 🚧 | |
 
 ---

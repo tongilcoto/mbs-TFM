@@ -6670,6 +6670,9 @@ sanciones que nadie ha apuntado.
 - **El aviso se da por atendido** cuando hay una ausencia viva ligada a esa tarjeta.
 - **Si la tarjeta se borra o se corrige, o cambian los tramos** ([D-51]), la ausencia no se toca. El aviso de la
   ausencia lo dice («la tarjeta ya no está», «con los tramos de hoy serían N partidos») y el club decide.
+- **Una tarjeta con una sanción viva** (decisión 13 del plan R10): si está de sanción no juega, así que no debería
+  verla; si la ve, la sanción viva se cierra con vuelta real en la fecha de ese partido y se abre otra. [D-39] (no dos
+  ausencias vivas del mismo tipo) no cambia.
 
 **Lo que se asume a cambio.** Un clic por sanción. A cambio, nunca hay que deshacer algo que el servidor guardó solo,
 y con una roja directa el club escribe lo que diga el comité.
