@@ -975,7 +975,9 @@ de la ficha del equipo (boceto 4), sabiendo que casi ningún gol tiene aún su d
 2. **El orden**: goleadores del equipo y de la liga, en dos columnas; el rendimiento; y el desglose, a lo ancho.
 3. **Goleadores del equipo**: los 3 primeros, con su media entre partidos jugados. **De la liga**: los 3 primeros, y
    debajo, en ámbar, el mejor del equipo con su puesto. Sin goleadores de la federación, el recuadro no sale (`D-48`).
-4. **Rendimiento**: Total, En casa y Fuera, con J, G, E, P, GF, GC, Pts y la racha de los 5 últimos en círculos.
+4. **Rendimiento**: Total, En casa y Fuera, con J, G, E, P, GF, GC, Pts y la racha de los 5 últimos, **con la misma
+   pieza de la clasificación y la portada** (`StreakBoxes`, cada cuadro con su jornada); en la total, el descanso
+   cuenta (`D-114`).
 5. **El desglose, un bloque para los marcados y otro para los encajados**, cada uno en dos filas: el área (zona, punto
    de penalti, portería en tres, banderines de córner e iconos de jugada por lado) y la figura del jugador (parte del
    cuerpo), con sus cifras en texto a la derecha. Más goles, color más intenso; izquierda y derecha, desde el equipo

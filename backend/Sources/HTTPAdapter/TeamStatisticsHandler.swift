@@ -48,14 +48,15 @@ extension APIHandler {
 
     static func teamStatisticsRepositories(_ r: any Repositories) -> TeamStatisticsRepositories {
         TeamStatisticsRepositories(teams: r.teams, seasons: r.seasons, registrations: r.teamRegistrations,
-                                   matches: r.matches, goals: r.goals)
+                                   matches: r.matches, rounds: r.rounds, goals: r.goals)
     }
 }
 
 extension PerformanceLine {
     func toContract() -> Components.Schemas.PerformanceLine {
         .init(played: played, won: won, drawn: drawn, lost: lost, goalsFor: goalsFor, goalsAgainst: goalsAgainst,
-              points: points, form: form.map { $0.toContract() })
+              points: points,
+              form: form.map { .init(roundNumber: $0.roundNumber, outcome: .init(value1: $0.outcome.toContract())) })
     }
 }
 

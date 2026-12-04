@@ -233,7 +233,10 @@ entera, con el mismo equipo (10 partidos jugados; sus goles en las actas, 13, lo
   el mejor del equipo se reconoce en el ranking por un puerto del conector de cada federación, que sabe identificar al
   jugador; la RFFM, por su código. `D-157`, pedido por el desarrollador.)*
 - **Rendimiento**: Total, En casa y Fuera, con J, G, E, P, GF, GC y Pts, y la racha de los 5 últimos (G, E, P en
-  círculos de color, el más reciente a la izquierda), sacado de los resultados.
+  círculos de color, el más reciente a la izquierda), sacado de los resultados. *(Al revisar `R10.8`, el
+  desarrollador: la racha ya existe en otras pantallas, así que **el mismo modelo y la misma pieza** que la
+  clasificación y la portada, cada cuadro con su jornada; aquí, además, en casa y fuera. En la total, el descanso
+  cuenta como una jornada más, `D-114`.)*
 
 ### Decisión 4 · Las cifras de cada jugador en la Plantilla
 
@@ -528,6 +531,7 @@ README del backend en su paso.)*
 | **R10.6** | ✅ 2026-12-04 | La ausencia guarda la tarjeta que provocó la sanción (`D-154`): `cardId` en el catálogo (opcional al corregir: la que no llega queda vacía, y la web de hoy sigue funcionando); solo en una sanción (dominio y `CHECK`), de una tarjeta que existe y del mismo jugador; **la que ya tenía no se vuelve a comprobar**, porque la tarjeta puede haberse borrado. **La migración 31ª** (`AddCardToAbsences`), con su FK a `cards`. La marca de la sanción que ya no cuadra pasa a `R10.10`, con la cuenta de los tramos. **1428 tests** (1425 + 3 omitidos), censo en `0` |
 | **R10.7** | ✅ 2026-12-04 | `listLeagueScorers` servido (**54 de las 94**): el puesto, el de la federación o sacado de los goles con los empates compartidos y contando todo el ranking, no solo la página (`LeagueScorer.positions`, `D-156`); y `playerId`, por **el puerto nuevo `matchLeagueScorers`** de `FederationClient`, que la RFFM implementa con la regla nueva `byCodeOnly` (`D-157`), contra los perfiles del club, y luego su fila de la temporada. Las dos fechas del ranking, a la lista de huecos sabidos del censo, como las de las demás respuestas. **1436 tests** (1433 + 3 omitidos), censo en `0` |
 | **R10.8** | ✅ 2026-12-04 | `getTeamPerformance` y `getTeamGoalBreakdown` servidos (**56 de las 94**). Las cuentas, en el dominio (`TeamPerformance.of`, `GoalBreakdown.of`): el rendimiento cuenta los partidos con marcador de las competiciones de la inscripción, con 3, 1 y 0 puntos y la racha de los 5 últimos sin descansos; el desglose cuenta cada cifra con su dato y sus goles en propia puerta, el penalti aparte del área grande, y el dibujo por lado del ataque (un gol sin lado no se pinta). Los goles se leen enteros, sin página. **1448 tests** (1445 + 3 omitidos), censo en `0` |
+| **R10.8b** | ✅ 2026-12-04 | Pedido por el desarrollador al revisar `R10.8`: la racha del rendimiento, **la misma de la clasificación y la portada** (`FormEntry`, con el número de cada jornada; `Form.of`), para que la web use la misma pieza; en la total, el descanso cuenta (`D-114`); en casa y fuera, solo sus partidos |
 | **R10.9** | 🚧 | |
 
 ---

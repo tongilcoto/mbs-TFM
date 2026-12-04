@@ -10,15 +10,17 @@ public struct TeamStatisticsRepositories: Sendable {
     let seasons: any SeasonRepository
     let registrations: any TeamRegistrationRepository
     let matches: any MatchRepository
+    let rounds: any RoundRepository
     let goals: any GoalRepository
 
     public init(teams: any TeamRepository, seasons: any SeasonRepository,
                 registrations: any TeamRegistrationRepository, matches: any MatchRepository,
-                goals: any GoalRepository) {
+                rounds: any RoundRepository, goals: any GoalRepository) {
         self.teams = teams
         self.seasons = seasons
         self.registrations = registrations
         self.matches = matches
+        self.rounds = rounds
         self.goals = goals
     }
 
@@ -54,7 +56,11 @@ public struct GetTeamPerformance: Sendable {
     public func execute(teamID: TeamID, seasonID: SeasonID) async throws -> TeamPerformance {
         let competitions = try await r.competitions(of: teamID, in: seasonID)
         let matches = try await r.matches.list(teamID: teamID).filter { competitions.contains($0.competitionID) }
-        return TeamPerformance.of(teamID, matches: matches)
+        var numbers: [RoundID: Int] = [:]
+        for competition in competitions {
+            for round in try await r.rounds.list(competitionID: competition) { numbers[round.id] = round.number }
+        }
+        return TeamPerformance.of(teamID, matches: matches, roundNumbers: numbers)
     }
 }
 

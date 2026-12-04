@@ -1752,8 +1752,9 @@ paths:
       description: |
         **La tabla «Rendimiento» de la pestaña Estadísticas** (plan R10, decisión 3; §3.4). Desde `Match`,
         solo los partidos de su competición en esa temporada **con marcador**: jugados, ganados, empatados,
-        perdidos, goles a favor y en contra, y puntos (3, 1, 0), en tres líneas. **La racha**, los 5 últimos
-        partidos con marcador de cada línea, **el más reciente primero** (D-34, desde `Match`).
+        perdidos, goles a favor y en contra, y puntos (3, 1, 0), en tres líneas. **La racha, la misma de la
+        clasificación y la portada** (`FormEntry`, D-34, D-114): las 5 últimas jornadas de cada línea, **la más
+        reciente primero**, con su número; el descanso, solo en la total.
 
         **Sin partidos con marcador, las tres líneas a cero y la racha vacía**, y no es un error: la web dice
         que el equipo aún no ha jugado.
@@ -8157,10 +8158,12 @@ components:
           maxItems: 5
           readOnly: true
           description: |
-            Los 5 últimos partidos con marcador de la línea, **el más reciente primero** (D-34). Sin las
-            jornadas de descanso: la racha de la pestaña es del equipo en casa y fuera, no de la clasificación.
+            **La racha, la misma de la clasificación y la portada** (`FormEntry`, D-34, D-114): las 5 últimas
+            jornadas, **la más reciente primero**, cada una con su número, para que la web use la misma pieza.
+            En la línea total, el descanso cuenta como una jornada más; en la de casa y la de fuera, solo sus
+            partidos.
           items:
-            $ref: '#/components/schemas/MatchOutcome'
+            $ref: '#/components/schemas/FormEntry'
 
     TeamPerformanceResponse:
       type: object

@@ -69,7 +69,8 @@ struct TeamStatisticsEndpointTests {
                 #expect(body.total.goalsFor == 3)
                 #expect(body.total.goalsAgainst == 1)
                 #expect(body.total.points == 3)
-                #expect(body.total.form == [.victoria])
+                #expect(body.total.form.map(\.outcome.value1) == [.victoria])
+                #expect(body.total.form.first?.roundNumber == 1)
                 #expect(body.home == body.total)
                 #expect(body.away.played == 0)
             }

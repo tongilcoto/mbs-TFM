@@ -16,11 +16,12 @@ public struct PerformanceLine: Equatable, Sendable {
     public let goalsFor: Int
     public let goalsAgainst: Int
     public let points: Int
-    /// Los 5 últimos, **el más reciente primero** (`D-34`).
-    public let form: [TeamOutcome]
+    /// La racha, **la misma de la clasificación y la portada** (`D-34`, `D-114`): las 5
+    /// últimas jornadas, la más reciente primero, cada una con su número.
+    public let form: [FormEntry]
 
     public init(played: Int, won: Int, drawn: Int, lost: Int, goalsFor: Int, goalsAgainst: Int, points: Int,
-                form: [TeamOutcome]) {
+                form: [FormEntry]) {
         self.played = played
         self.won = won
         self.drawn = drawn
@@ -38,10 +39,11 @@ public struct TeamPerformance: Equatable, Sendable {
     public let home: PerformanceLine
     public let away: PerformanceLine
 
-    /// **Solo los partidos con marcador** del equipo; los descansos y los que no se han
-    /// jugado no cuentan. La racha de la pestaña es de partidos, no de jornadas: sin el
-    /// descanso, que sí cuenta en la de la clasificación (`D-114`).
-    public static func of(_ team: TeamID, matches: [Match]) -> TeamPerformance {
+    /// **Solo los partidos con marcador** del equipo cuentan en las cifras. **La racha es
+    /// `Form`, la de la clasificación y la portada**, con el número de cada jornada: la
+    /// total cuenta el descanso como una más (`D-114`); la de casa y la de fuera, solo
+    /// sus partidos.
+    public static func of(_ team: TeamID, matches: [Match], roundNumbers: [RoundID: Int]) -> TeamPerformance {
         let played: [(home: Bool, scored: Int, conceded: Int, date: Date)] = matches.compactMap { match in
             guard !match.isRestDay, let result = match.result else { return nil }
             switch team {
@@ -50,7 +52,7 @@ public struct TeamPerformance: Equatable, Sendable {
             default: return nil
             }
         }
-        func line(_ rows: [(home: Bool, scored: Int, conceded: Int, date: Date)]) -> PerformanceLine {
+        func line(_ rows: [(home: Bool, scored: Int, conceded: Int, date: Date)], form: [Match]) -> PerformanceLine {
             func outcome(_ row: (home: Bool, scored: Int, conceded: Int, date: Date)) -> TeamOutcome {
                 row.scored > row.conceded ? .win : row.scored == row.conceded ? .draw : .loss
             }
@@ -60,10 +62,13 @@ public struct TeamPerformance: Equatable, Sendable {
                 played: rows.count, won: won, drawn: drawn, lost: rows.count - won - drawn,
                 goalsFor: rows.reduce(0) { $0 + $1.scored }, goalsAgainst: rows.reduce(0) { $0 + $1.conceded },
                 points: won * 3 + drawn,
-                form: rows.sorted { $0.date > $1.date }.prefix(5).map(outcome))
+                form: Form.of(team, upTo: Int.max, matches: form, roundNumbers: roundNumbers))
         }
-        return TeamPerformance(total: line(played), home: line(played.filter(\.home)),
-                               away: line(played.filter { !$0.home }))
+        let notRest = matches.filter { !$0.isRestDay }
+        return TeamPerformance(
+            total: line(played, form: matches),
+            home: line(played.filter(\.home), form: notRest.filter { $0.homeTeamID == team }),
+            away: line(played.filter { !$0.home }, form: notRest.filter { $0.awayTeamID == team }))
     }
 }
 

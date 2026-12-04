@@ -10,14 +10,25 @@ struct TeamStatisticsTests {
     static let them = TeamID(raw: UUID())
     static let epoch = Date(timeIntervalSince1970: 1_760_000_000)
 
+    /// La jornada de cada partido es su día: así la racha dice su número.
     static func match(day: Int, home: Bool, _ ours: Int?, _ theirs: Int?, rest: Bool = false) throws -> Match {
         let result = try ours.flatMap { o in try theirs.map { t in
             try MatchResult(homeScore: home ? o : t, awayScore: home ? t : o) } }
         return try Match(
-            id: MatchID(raw: UUID()), competitionID: CompetitionID(raw: UUID()), roundID: RoundID(raw: UUID()),
+            id: MatchID(raw: UUID()), competitionID: CompetitionID(raw: UUID()), roundID: round(day),
             kickoff: Kickoff(date: epoch.addingTimeInterval(Double(day) * 86_400)),
             homeTeamID: home ? us : them, awayTeamID: home ? them : us, result: result,
             status: result == nil ? .programado : .finalizado, isRestDay: rest, createdAt: epoch, updatedAt: epoch)
+    }
+
+    static let rounds = (1...10).map { _ in RoundID(raw: UUID()) }
+    static func round(_ day: Int) -> RoundID { rounds[day - 1] }
+    static let numbers = Dictionary(uniqueKeysWithValues: rounds.enumerated().map { ($1, $0 + 1) })
+    static func of(_ matches: [Match]) -> TeamPerformance {
+        TeamPerformance.of(us, matches: matches, roundNumbers: numbers)
+    }
+    static func form(_ entries: (Int, TeamOutcome)...) -> [FormEntry] {
+        entries.map { FormEntry(roundNumber: $0.0, outcome: $0.1) }
     }
 
     // ── El rendimiento ──────────────────────────────────────────────────────
@@ -26,25 +37,27 @@ struct TeamStatisticsTests {
     func performanceCountsPlayedMatches() throws {
         let matches = [try Self.match(day: 1, home: true, 3, 1), try Self.match(day: 2, home: false, 0, 2),
                        try Self.match(day: 3, home: true, 1, 1), try Self.match(day: 4, home: false, nil, nil)]
-        let p = TeamPerformance.of(Self.us, matches: matches)
+        let p = Self.of(matches)
         #expect(p.total == PerformanceLine(played: 3, won: 1, drawn: 1, lost: 1, goalsFor: 4, goalsAgainst: 4,
-                                           points: 4, form: [.draw, .loss, .win]))
+                                           points: 4, form: Self.form((3, .draw), (2, .loss), (1, .win))))
         #expect(p.home == PerformanceLine(played: 2, won: 1, drawn: 1, lost: 0, goalsFor: 4, goalsAgainst: 2,
-                                          points: 4, form: [.draw, .win]))
+                                          points: 4, form: Self.form((3, .draw), (1, .win))))
         #expect(p.away == PerformanceLine(played: 1, won: 0, drawn: 0, lost: 1, goalsFor: 0, goalsAgainst: 2,
-                                          points: 0, form: [.loss]))
+                                          points: 0, form: Self.form((2, .loss))))
     }
 
-    @Test("la racha son los 5 últimos con marcador, el más reciente primero, sin los descansos")
-    func formIsTheLastFive() throws {
+    @Test("la racha es la de la clasificación: las 5 últimas jornadas con su número; el descanso, solo en la total")
+    func formIsTheSharedOne() throws {
         let matches = try (1...7).map { try Self.match(day: $0, home: true, $0 % 2 == 0 ? 1 : 0, 0) }
             + [try Self.match(day: 8, home: true, nil, nil, rest: true)]
-        #expect(TeamPerformance.of(Self.us, matches: matches).total.form == [.draw, .win, .draw, .win, .draw])
+        let p = Self.of(matches)
+        #expect(p.total.form == Self.form((8, .rest), (7, .draw), (6, .win), (5, .draw), (4, .win)))
+        #expect(p.home.form == Self.form((7, .draw), (6, .win), (5, .draw), (4, .win), (3, .draw)))
     }
 
     @Test("sin partidos con marcador, todo a cero y la racha vacía")
     func noPlayedMatches() throws {
-        let p = TeamPerformance.of(Self.us, matches: [try Self.match(day: 1, home: true, nil, nil)])
+        let p = Self.of([try Self.match(day: 1, home: true, nil, nil)])
         #expect(p.total == PerformanceLine(played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0,
                                            points: 0, form: []))
     }
