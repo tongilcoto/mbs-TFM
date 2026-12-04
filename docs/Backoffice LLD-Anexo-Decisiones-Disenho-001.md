@@ -963,6 +963,105 @@ está sincronizado, así que de la competición solo se puede cambiar sin romper
 **Lo que se asume a cambio.** Los tramos no se notan en ninguna otra pantalla hasta la R10 (las amarillas
 pendientes). Borrar una competición y corregir sus códigos pasan a la R13.
 
+### DW-39 · La pestaña Estadísticas: goleadores, rendimiento y el desglose de goles en dibujo
+
+**Qué hay que decidir** (2026-12-04, rebanada 10, decisiones 1 a 3 del plan R10). Qué enseña la pestaña Estadísticas
+de la ficha del equipo (boceto 4), sabiendo que casi ningún gol tiene aún su desglose: en el equipo de la maqueta, 3 de
+13 marcados y 3 de 37 encajados.
+
+**Decisión** (el desarrollador; vista sobre maquetas en HTML con un equipo de la base de trabajo):
+
+1. **Entran las seis piezas**, también el desglose: «la joya de la corona», lo único que la federación no da.
+2. **El orden**: goleadores del equipo y de la liga, en dos columnas; el rendimiento; y el desglose, a lo ancho.
+3. **Goleadores del equipo**: los 3 primeros, con su media entre partidos jugados. **De la liga**: los 3 primeros, y
+   debajo, en ámbar, el mejor del equipo con su puesto. Sin goleadores de la federación, el recuadro no sale (`D-48`).
+4. **Rendimiento**: Total, En casa y Fuera, con J, G, E, P, GF, GC, Pts y la racha de los 5 últimos en círculos.
+5. **El desglose, un bloque para los marcados y otro para los encajados**, cada uno en dos filas: el área (zona, punto
+   de penalti, portería en tres, banderines de córner e iconos de jugada por lado) y la figura del jugador (parte del
+   cuerpo), con sus cifras en texto a la derecha. Más goles, color más intenso; izquierda y derecha, desde el equipo
+   que ataca.
+6. **«Completados: 3 de 13»** en la cabecera de cada bloque: las cifras cuentan solo los goles con el dato.
+7. **Los goles en propia puerta, dentro y entre paréntesis**: «(3 en propia puerta)» en la cabecera, «12 (2 pp)» en
+   cada cifra que los tenga.
+
+**Lo que se asume a cambio.** Una pestaña casi vacía hasta que el club complete los goles en el acta; la cabecera lo
+dice.
+
+### DW-40 · Los dibujos, en ficheros SVG que se cambian sin tocar el código
+
+**Qué hay que decidir** (2026-12-04, rebanada 10, decisión 6 del plan R10). Cómo se dibujan el área, la figura y los
+iconos, que son provisionales, para cambiarlos luego fácilmente.
+
+**Decisión** (el desarrollador): **ficheros SVG aparte**, en una carpeta propia de la web con un README (qué ficheros
+hay, qué nombres llevan y cómo probar el cambio). Un fichero por icono, en un solo color, dibujado del lado izquierdo:
+la web lo voltea para el derecho y lo gira para el centro. El campo y la figura llevan un nombre en cada zona que se
+colorea y en cada hueco donde va una cifra o un icono; la web solo busca esos nombres. Cambiar un dibujo es sustituir
+su fichero; si viene de internet, con su licencia al lado.
+
+**Lo que se asume a cambio.** Los nombres de las zonas son un contrato entre el dibujo y el código: un fichero nuevo
+sin ellos no pinta las cifras.
+
+### DW-41 · La ventana del gol: «En propia puerta» no esconde la jugada, y «Nuestro portero» en los del rival
+
+**Qué hay que decidir** (2026-12-04, rebanada 10, decisiones 5 y 8 del plan R10). Lo que cambia en la ventana del gol
+del acta (R7) con `D-152` y `D-153`.
+
+**Decisión** (el desarrollador):
+
+1. **«En propia puerta»** sigue siendo una casilla, pero ya no esconde «Tipo de jugada»: en un gol en propia puerta se
+   apunta la jugada del rival.
+2. **«Nuestro portero»**, solo en los goles del rival: un desplegable opcional, **vacío al abrir**, con todos los
+   jugadores del equipo que jugaron el partido, no solo los porteros.
+
+**Lo que se asume a cambio.** Un campo más que rellenar a mano en cada gol encajado.
+
+### DW-42 · Las cifras de cada jugador en la Plantilla, con «Sanción a» y el ⚠ del suplente que marca
+
+**Qué hay que decidir** (2026-12-04, rebanada 10, decisiones 4 y 5 del plan R10). Qué columnas suma la Plantilla.
+
+**Decisión** (el desarrollador): **nueve columnas** detrás de las de hoy, solo con los partidos de este equipo:
+«Jugados», «Sin min.», «Goles», «En propia», «Encajados», «Asist.», amarillas, rojas y «Sanción a».
+
+1. **Sin minutos**: casi nadie los tiene (10 de 570 partidos). Van en la ficha.
+2. **«Sanción a»**, solo cuando faltan 1 o 2 amarillas para el final del tramo («1 amarilla», en ámbar). Si no, vacía.
+3. **El ⚠ junto a los goles** de quien marcó figurando «Convocado sin minutos»; al pasar el ratón, en qué partido (fecha
+   y rival), y que se corrija en el acta.
+
+**Lo que se asume a cambio.** Una tabla de 15 columnas, que en pantallas estrechas se desplaza de lado.
+
+### DW-43 · Las cifras y los goles del jugador, en su ficha
+
+**Qué hay que decidir** (2026-12-04, rebanada 10, decisión 7 del plan R10). Qué añade la ficha del jugador.
+
+**Decisión** (el desarrollador), entre los datos y las ausencias:
+
+1. **Las cifras en recuadros**: jugados, sin minutos, minutos («apuntados en 1 de 10 partidos»), goles con su media, en
+   propia, encajados («—» si nunca fue portero), asistencias, amarillas, rojas y «Sanción a», con su explicación si no
+   dice nada.
+2. **Si jugó con más de un equipo, primero el total** y después una sección por equipo.
+3. **Sus goles en tres secciones**: marcados, encajados y en propia puerta, cada una con el área y la figura de
+   `DW-39`. Una sin goles dice solo «Ninguno».
+
+**Lo que se asume a cambio.** Una ficha más larga; el total solo sale cuando hace falta.
+
+### DW-44 · El aviso de sanción y el botón «Apuntar sanción»
+
+**Qué hay que decidir** (2026-12-04, rebanada 10, decisiones 9 a 12 del plan R10). Cómo enseña la web los avisos de
+`D-154` y `D-155`.
+
+**Decisión** (el desarrollador):
+
+1. **El aviso**, en el acta del partido (junto a las tarjetas) y en la ficha del jugador: «Le toca sanción: 1 partido
+   (5.ª amarilla)», «… por doble amarilla», «… por roja directa».
+2. **Al lado, «Apuntar sanción»**: abre el formulario de ausencia de `DW-30` rellenado con «Sanción», desde el día
+   siguiente al partido, **1 partido** y la vuelta del calendario (`DW-28`). El club lo cambia si hace falta y guarda;
+   la ausencia queda ligada a la tarjeta y el aviso desaparece.
+3. **En las ausencias de la ficha**, junto a una sanción que ya no cuadra: «⚠ La tarjeta que la provocó ya no está» o
+   «⚠ Con los tramos de ahora serían N partidos». El club decide.
+
+**Lo que se asume a cambio.** Un clic por sanción, como la convocatoria con las ausencias (`DW-29`): la web propone y el
+club confirma.
+
 ---
 
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -984,3 +1083,9 @@ pendientes). Borrar una competición y corregir sus códigos pasan a la R13.
 [DW-36]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-37]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-38]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-39]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-40]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-41]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-42]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-43]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-44]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

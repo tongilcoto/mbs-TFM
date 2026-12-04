@@ -19,8 +19,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: decisiones cerradas** (`R10.1`, 2026-12-04); siguen los documentos (`R10.2`), en
-> `feature/r10-estadisticas-backend-1`.
+> **Estado del documento: decisiones y documentos cerrados** (`R10.1` y `R10.2`, 2026-12-04); siguen los escenarios
+> (`R10.3`), en `feature/r10-estadisticas-backend-1`.
 
 ---
 
@@ -466,7 +466,8 @@ mutación.)*
 | Paso | Hecho | Lo que se comprobó |
 |---|---|---|
 | **R10.1** | ✅ 2026-12-04 | Las doce decisiones, una a una, sobre maquetas en HTML (fuera del repositorio) con el Cadete B de la base de trabajo (nombres cambiados) y datos inventados donde la base no llega. Entraron las seis piezas (la D, «la joya de la corona»). Salieron al verlas, pedidas por el desarrollador: «Nuestro portero» en el gol del rival (decisión 5), los totales y las tres secciones de goles en la ficha (decisión 7) y «en propia puerta» aparte del tipo de jugada, que enmienda `D-52` (decisión 8). La sanción, con aviso y un clic, ligada a su tarjeta (decisiones 9 a 12); la doble amarilla ya la resolvía `D-45` |
-| **R10.2** | 🚧 | |
+| **R10.2** | ✅ 2026-12-04 | En la bitácora del backend, `D-152` (en propia puerta, aparte; enmienda a `D-52` y `D-135`), `D-153` (nuestro portero), `D-154` (aviso y un clic, la ausencia con su tarjeta), `D-155` (cuándo hay aviso y cuántos partidos) y `D-156` (qué cuenta cada cifra), con sus notas en `D-10`, `D-52` y `D-135`; el LLD del backend al día (el gol, la ausencia, los tipos de jugada y los modelos de lectura). En el anexo de la web, `DW-39` a `DW-44`. Encontrado al escribirlas: `D-39` no deja dos ausencias vivas del mismo tipo, y un jugador puede tener dos sanciones a la vez (se plantea en `R10.3`) |
+| **R10.3** | 🚧 | |
 
 ---
 
