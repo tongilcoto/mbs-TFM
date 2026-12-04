@@ -106,8 +106,8 @@ Nueve columnas detrás de las de hoy, solo con los partidos de este equipo (los 
 | Rojas (icono) | Rojas directas y dobles amarillas | «0» |
 | Sanción a | Las amarillas que le faltan para el final del tramo, solo si son 1 o 2 | «1 amarilla», en ámbar |
 
-- **El ⚠, al pasar el ratón**: en qué partido (fecha y rival) marcó figurando «Convocado sin minutos», y que se corrija
-  en el acta.
+- **El ⚠, al pasar el ratón**: en qué partidos (fecha y rival de cada uno; puede ser más de uno) marcó figurando
+  «Convocado sin minutos», y que se corrijan en el acta.
 - La tabla se desplaza de lado en pantallas estrechas.
 
 ### Ficha del jugador: sus cifras
@@ -124,7 +124,7 @@ Entre los datos y las ausencias:
   dice solo «Ninguno».
 - **El aviso de sanción**, arriba de las cifras, si le toca (ver más abajo).
 - **En sus ausencias**, junto a una sanción ligada a una tarjeta: «⚠ La tarjeta que la provocó ya no está» o «⚠ Con
-  los tramos de ahora serían N partidos», si es el caso.
+  los tramos de ahora, esta tarjeta ya no lleva sanción», si es el caso.
 
 ### Acta del partido: el gol y el aviso de sanción
 
@@ -179,7 +179,7 @@ están completados (decisión 2), y lo que la llena es apuntarlos en el acta (R7
 
 **Qué había que decidir.** De cada gol, el acta guarda seis cosas (R7): la zona (`D-11`), la parte del cuerpo, el
 tipo de jugada, el lado del ataque, el lado del disparo y si hubo asistencia. El boceto enseña siete cifras sueltas
-que mezclan algunas (pie, cabeza, penalti, área chica, fuera del área, con asistencia), y la mayoría de los goles no
+que mezclan algunas (pie, cabeza, penalti, área pequeña, fuera del área, con asistencia), y la mayoría de los goles no
 tienen ninguna: en el equipo de la maqueta, 3 de 13 marcados y 3 de 37 recibidos.
 
 **Opciones vistas** (maquetas en HTML, fuera del repositorio, con ese equipo): **A**, como el boceto, siete cifras;
@@ -192,14 +192,14 @@ flechas debajo del área; el desarrollador pidió el dibujo y el texto lado a la
 
 - **Arriba, cuántos están completados**: «Completados: 3 de 13», con su barra. Todas las cifras del bloque cuentan
   solo los completados.
-- **Fila 1 · el área.** El dibujo: la cifra dentro del área chica, del área de penalti, en el punto de penalti y fuera
-  del área (los penaltis, solo en el punto: la cifra del área de penalti los deja fuera, y así nada se cuenta dos
+- **Fila 1 · el área.** El dibujo: la cifra dentro del área pequeña, del área grande, en el punto de penalti y fuera
+  del área (los penaltis, solo en el punto: la cifra del área grande los deja fuera, y así nada se cuenta dos
   veces; *añadido al ver la maqueta*); la portería, partida en tres (izquierda, centro, derecha), con el lado del remate; en cada esquina de arriba, un
   banderín con los goles tras córner de ese lado; y a cada lado (izquierda, centro y derecha, según el lado del
   ataque), tres iconos con su cifra: **tras falta** (el punto de la falta y un centro curvo al área), **falta
   directa** (el punto y un tiro recto a portería) y **jugada** (un regate y la flecha a portería). Debajo, el total
-  por lado del ataque. Un gol sin lado del ataque no se pinta en el área: sale en las cifras. Las cifras: zona (área chica, área de penalti sin
-  los penaltis, penalti, fuera del área), jugada (las seis: juego abierto, falta directa, tras falta, tras córner, penalti, en propia puerta), lado del ataque, lado
+  por lado del ataque. Un gol sin lado del ataque no se pinta en el área: sale en las cifras. Las cifras: zona («Área pequeña», «Área grande», «Penalti», «Fuera del área»; el
+  área grande, sin los penaltis, aunque no lo diga), jugada (las seis: juego abierto, falta directa, tras falta, tras córner, penalti, en propia puerta), lado del ataque, lado
   del remate, y la barra «Con asistencia: 2 de 3».
 - **Fila 2 · el jugador.** Una figura con la cabeza, cada pie y el tronco («Otra»); sus cifras, la parte del cuerpo.
 - **Más goles, color más intenso**: verde en los marcados y rojo en los encajados; sin goles, gris. El campo, gris
@@ -207,9 +207,12 @@ flechas debajo del área; el desarrollador pidió el dibujo y el texto lado a la
 - **Izquierda y derecha, siempre vistas desde el equipo que ataca**, también en los encajados.
 - **Los goles en propia puerta, dentro, y entre paréntesis si los hay**: los nuestros van en los encajados y los del
   rival en los marcados, contados como los demás; el título lo dice («Completados: 30 de 37 (3 en propia puerta)»), y
-  cada cifra de la derecha que los tenga, también («Área de penalti: 12 (2 pp)»). *(Idea del desarrollador al ver la
+  cada cifra de la derecha que los tenga, también («Área grande: 12 (2 pp)»). *(Idea del desarrollador al ver la
   decisión 7, en vez de una nota aparte o de tres números por cifra.)* Por eso «En propia puerta» deja de ser una de
   las jugadas de la lista (decisión 8).
+- **Las zonas, con los nombres que se usan en España** *(pedido por el desarrollador al revisar los casos de `R10.3`)*:
+  «Área pequeña» y «Área grande», en vez de «Área chica» y «Área de penalti», también en la ventana del gol (R7), en
+  un commit aparte en la fase C. «Área grande», sin «(sin penaltis)». Los valores del catálogo no cambian.
 - **Los iconos de la maqueta son provisionales**: se mejorarán, y por eso se dibujan de forma que se puedan cambiar
   sin tocar el código (decisión 6).
 
@@ -247,8 +250,8 @@ jugador que en ese partido figura como «Convocado sin minutos»**: salió del b
   «2 amarillas»). Si faltan más, o la competición no tiene tramos, vacía. *(Se propuso «Sanción», con «Sin tramos» en
   gris; el desarrollador la acortó a 1 y 2.)*
 - **El suplente que marca sigue como «Convocado sin minutos»**: la carga del acta no lo cambia, y no cuenta en
-  «Jugados». Junto a sus goles, un **⚠**, y al pasar el ratón, **en qué partido** (la fecha y el rival) y que se
-  corrija en el acta. *(Se propuso también que la carga le pusiera «Jugado»; el desarrollador prefirió el aviso.)*
+  «Jugados». Junto a sus goles, un **⚠**, y al pasar el ratón, **en qué partidos** (la fecha y el rival de cada uno; puede ser más
+  de uno) y que se corrijan en el acta. *(Se propuso también que la carga le pusiera «Jugado»; el desarrollador prefirió el aviso.)*
 - La tabla queda ancha (15 columnas): en pantallas estrechas se desplaza de lado.
 
 ### Decisión 5 · Nuestro portero en cada gol encajado
@@ -361,7 +364,9 @@ comentario, pero no de qué partido ni de qué tarjeta viene.
   «Apuntar sanción»; el club no lo escribe.
 - **El aviso desaparece** cuando ya hay una sanción viva ligada a esa tarjeta.
 - **Si la tarjeta se borra o se corrige, o cambian los tramos**, la sanción no se toca: la web la marca («⚠ La tarjeta
-  que la provocó ya no está», «⚠ Con los tramos de ahora serían N partidos») y el club decide si la borra o la cambia.
+  que la provocó ya no está», «⚠ Con los tramos de ahora, esta tarjeta ya no lleva sanción») y el club decide si la borra o la cambia. *(Se
+  escribió «serían N partidos»; corregido en `R10.3`: cada umbral es 1 partido, así que la tarjeta solo puede dejar de
+  llevar sanción.)*
 - **Las sanciones apuntadas a mano**, sin el botón, siguen igual, sin liga.
 - Cambia el catálogo y la base (la ausencia lleva la tarjeta): se apunta en la bitácora del backend.
 
@@ -404,6 +409,20 @@ botón «Apuntar sanción» podría pedir una segunda sanción mientras la prime
 - Al guardar, la web pone a la sanción viva la vuelta real en la fecha del partido de la tarjeta nueva (jugó ese día,
   así que ya había vuelto) y crea la nueva, ligada a su tarjeta.
 - `D-39` no cambia.
+
+### Decisión 14 · Una sanción abierta sin tarjeta: se pregunta si es la de esta tarjeta
+
+**Qué había que decidir.** *(Encontrado al preparar `R10.3`.)* Una sanción apuntada a mano, sin el botón, no queda
+ligada a ninguna tarjeta, así que el aviso seguiría saliendo; y si el club pulsara «Apuntar sanción», la decisión 13
+la cerraría y abriría otra igual.
+
+**Decidido** (el desarrollador, como se propuso): si el jugador tiene una sanción abierta **sin tarjeta**, el
+formulario pregunta **«¿Es esta la sanción de esta tarjeta?»**:
+
+- **Sí**: se liga a la tarjeta, no se cierra, y el aviso desaparece.
+- **No**: se sigue la decisión 13 (se cierra la abierta y se abre la nueva).
+
+Con una sanción abierta **ligada a otra tarjeta**, no se pregunta: decisión 13.
 
 ### Ya decidido antes: la doble amarilla no suma para el ciclo
 

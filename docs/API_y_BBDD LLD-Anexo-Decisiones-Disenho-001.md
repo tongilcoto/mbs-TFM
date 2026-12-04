@@ -6669,10 +6669,12 @@ sanciones que nadie ha apuntado.
   jugador (422 si no). La pone la web al guardar desde el aviso; las sanciones apuntadas a mano no la llevan.
 - **El aviso se da por atendido** cuando hay una ausencia viva ligada a esa tarjeta.
 - **Si la tarjeta se borra o se corrige, o cambian los tramos** ([D-51]), la ausencia no se toca. El aviso de la
-  ausencia lo dice («la tarjeta ya no está», «con los tramos de hoy serían N partidos») y el club decide.
+  ausencia lo dice («la tarjeta ya no está», «con los tramos de hoy, esta tarjeta ya no lleva sanción») y el club decide.
 - **Una tarjeta con una sanción viva** (decisión 13 del plan R10): si está de sanción no juega, así que no debería
   verla; si la ve, la sanción viva se cierra con vuelta real en la fecha de ese partido y se abre otra. [D-39] (no dos
   ausencias vivas del mismo tipo) no cambia.
+- **Una sanción viva sin tarjeta** (apuntada a mano; decisión 14 del plan R10): el formulario pregunta si es la de
+  esta tarjeta. Si lo es, se le pone `card_id` y no se cierra; si no, como el punto anterior.
 
 **Lo que se asume a cambio.** Un clic por sanción. A cambio, nunca hay que deshacer algo que el servidor guardó solo,
 y con una roja directa el club escribe lo que diga el comité.
@@ -6709,7 +6711,7 @@ partidos con «jugado» tienen minutos, y 18 de 88 goles del club los marcó un 
 - **Partidos jugados**: los de `jugado`; los de `convocado_sin_minutos`, aparte ([D-132]). La media de goles,
   entre los jugados.
 - **Goles de un jugador**: sin los de propia puerta ([D-52], [D-152]), que se cuentan aparte; **encajados**, los de
-  [D-153]. El gol en un partido en que figura como «convocado sin minutos» se cuenta y se devuelve el partido, para
+  [D-153]. El gol en un partido en que figura como «convocado sin minutos» se cuenta y se devuelven esos partidos (puede haber varios), para
   avisar.
 - **Por equipo, solo los partidos con ese equipo** ([D-128]); en la ficha, además el total si jugó con más de uno.
 - **El desglose cuenta solo los goles con el dato**, y dice cuántos son de cuántos; los de propia puerta van dentro, y

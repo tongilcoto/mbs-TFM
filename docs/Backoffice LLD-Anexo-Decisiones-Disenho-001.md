@@ -983,6 +983,9 @@ de la ficha del equipo (boceto 4), sabiendo que casi ningún gol tiene aún su d
 6. **«Completados: 3 de 13»** en la cabecera de cada bloque: las cifras cuentan solo los goles con el dato.
 7. **Los goles en propia puerta, dentro y entre paréntesis**: «(3 en propia puerta)» en la cabecera, «12 (2 pp)» en
    cada cifra que los tenga.
+8. **Las zonas se leen como se dicen en España**: «Área pequeña», «Área grande», «Penalti» y «Fuera del área», también
+   en la ventana del gol (R7). «Área grande» no cuenta los penaltis, que van en «Penalti», sin decirlo en el nombre.
+   Los valores del catálogo (`area_chica`, `area_penalti`) no cambian: no se ven.
 
 **Lo que se asume a cambio.** Una pestaña casi vacía hasta que el club complete los goles en el acta; la cabecera lo
 dice.
@@ -1024,8 +1027,8 @@ del acta (R7) con `D-152` y `D-153`.
 
 1. **Sin minutos**: casi nadie los tiene (10 de 570 partidos). Van en la ficha.
 2. **«Sanción a»**, solo cuando faltan 1 o 2 amarillas para el final del tramo («1 amarilla», en ámbar). Si no, vacía.
-3. **El ⚠ junto a los goles** de quien marcó figurando «Convocado sin minutos»; al pasar el ratón, en qué partido (fecha
-   y rival), y que se corrija en el acta.
+3. **El ⚠ junto a los goles** de quien marcó figurando «Convocado sin minutos»; al pasar el ratón, en qué partidos (fecha
+   y rival de cada uno; puede ser más de uno), y que se corrijan en el acta.
 
 **Lo que se asume a cambio.** Una tabla de 15 columnas, que en pantallas estrechas se desplaza de lado.
 
@@ -1057,10 +1060,11 @@ del acta (R7) con `D-152` y `D-153`.
    siguiente al partido, **1 partido** y la vuelta del calendario (`DW-28`). El club lo cambia si hace falta y guarda;
    la ausencia queda ligada a la tarjeta y el aviso desaparece.
 3. **En las ausencias de la ficha**, junto a una sanción que ya no cuadra: «⚠ La tarjeta que la provocó ya no está» o
-   «⚠ Con los tramos de ahora serían N partidos». El club decide.
+   «⚠ Con los tramos de ahora, esta tarjeta ya no lleva sanción». El club decide.
 4. **Si ya tiene una sanción viva** (decisión 13 del plan R10), el formulario lo avisa («Tiene una sanción abierta
    desde el 16/11: se cerrará con vuelta real el día de este partido») y, al guardar, la web la cierra con esa vuelta
-   real y crea la nueva (`D-39`: no dos sanciones vivas).
+   real y crea la nueva (`D-39`: no dos sanciones vivas). Si la viva **no tiene tarjeta** (apuntada a mano; decisión 14
+   del plan R10), antes pregunta «¿Es esta la sanción de esta tarjeta?»: si lo es, la liga y no la cierra.
 
 **Lo que se asume a cambio.** Un clic por sanción, como la convocatoria con las ausencias (`DW-29`): la web propone y el
 club confirma.
