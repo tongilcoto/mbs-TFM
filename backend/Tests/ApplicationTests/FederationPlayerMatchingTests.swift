@@ -86,4 +86,15 @@ struct FederationPlayerMatchingTests {
             against: [juan, pedro])
         #expect(matches == [.none, .byCode(pedro.profileID), .byName(juan.profileID)])
     }
+
+    @Test("solo por el código: el mismo nombre sin código no casa (D-157)")
+    func byCodeOnly() throws {
+        let juan = try Self.ours("Juan García", code: "111")
+        let ana = try Self.ours("Ana Ruiz")
+
+        let matches = FederationPlayerMatching.byCodeOnly(
+            [try Self.theirs("JUAN GARCIA", code: "111"), try Self.theirs("ANA RUIZ", code: "222"),
+             try Self.theirs("ANA RUIZ")], against: [juan, ana])
+        #expect(matches == [.byCode(juan.profileID), .none, .none])
+    }
 }

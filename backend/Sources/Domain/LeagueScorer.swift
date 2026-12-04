@@ -172,3 +172,23 @@ public struct LeagueScorer: Identifiable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 }
+
+extension LeagueScorer {
+    /// **El puesto de cada fila, en el orden del ranking** (`D-156`): el de la
+    /// federación si lo trae (`D-49`); si no, sacado de los goles, con los empatados
+    /// en el mismo puesto y el siguiente saltando los compartidos (12, 11, 11, 10 →
+    /// 1, 2, 2, 4). Las filas llegan ya ordenadas por el repositorio.
+    public static func positions(of ranking: [LeagueScorer]) -> [Int] {
+        var result: [Int] = []
+        for (index, row) in ranking.enumerated() {
+            if let rank = row.rank {
+                result.append(rank)
+            } else if index > 0, ranking[index - 1].goals == row.goals, ranking[index - 1].rank == nil {
+                result.append(result[index - 1])
+            } else {
+                result.append(index + 1)
+            }
+        }
+        return result
+    }
+}

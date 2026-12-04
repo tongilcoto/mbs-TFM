@@ -280,6 +280,16 @@ public protocol FederationClient: Sendable {
     func matchPlayers(
         _ published: [FederationMatchQuery], against ours: [FederationMatchCandidate]
     ) -> [FederationPlayerMatch]
+
+    /// **Quién es de los nuestros en el ranking de goleadores de la liga** (`D-157`). Como
+    /// `matchPlayers`, casar es del conector y **no lee la base**; aparte, porque la regla
+    /// puede ser otra: el ranking está lleno de rivales, y casar por el nombre podría dar
+    /// a un rival el de uno de los nuestros. Elige una regla de `FederationPlayerMatching`.
+    ///
+    /// **Sin implementación por defecto**, como las de arriba.
+    func matchLeagueScorers(
+        _ published: [FederationMatchQuery], against ours: [FederationMatchCandidate]
+    ) -> [FederationPlayerMatch]
 }
 
 /// La plantilla de un equipo, como la publica su federación ([D-120]).

@@ -22,6 +22,13 @@ extension FederationClient {
         FederationPlayerMatching.byCodeThenName(published, against: ours)
     }
 
+    /// Los goleadores de la liga, como la RFFM (`D-157`): solo por el código.
+    public func matchLeagueScorers(
+        _ published: [FederationMatchQuery], against ours: [FederationMatchCandidate]
+    ) -> [FederationPlayerMatch] {
+        FederationPlayerMatching.byCodeOnly(published, against: ours)
+    }
+
     /// Lo mismo con el acta del partido (`D-125`, R7.11).
     func fetchMatchReport(federationMatchID: String) async throws -> FederationMatchReport {
         Issue.record("este doble no prepara el acta: \(federationMatchID)")

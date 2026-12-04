@@ -134,4 +134,18 @@ struct LeagueScorerTests {
         #expect(try Self.scorer(syncedAt: nil).syncedAt == nil)
         #expect(try Self.scorer(syncedAt: Self.now).syncedAt == Self.now)
     }
+
+    // ── El puesto, cuando la federación no lo trae (D-156) ──────────────────
+
+    @Test("sin puesto de la federación, sale de los goles: los empatados lo comparten y el siguiente salta")
+    func positionsFromGoals() throws {
+        let rows = try [12, 11, 11, 10, 10, 9].map { try Self.scorer(goals: $0) }
+        #expect(LeagueScorer.positions(of: rows) == [1, 2, 2, 4, 4, 6])
+    }
+
+    @Test("con el puesto de la federación, se respeta el suyo (D-49)")
+    func keepsTheProviderRank() throws {
+        let rows = [try Self.scorer(goals: 12, rank: 1), try Self.scorer(goals: 11, rank: 3)]
+        #expect(LeagueScorer.positions(of: rows) == [1, 3])
+    }
 }

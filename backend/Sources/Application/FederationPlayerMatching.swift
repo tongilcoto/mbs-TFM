@@ -68,6 +68,19 @@ public enum FederationPlayerMatching {
         }
     }
 
+    /// **Solo por el código** (`D-157`): para lo que está lleno de jugadores ajenos, como
+    /// el ranking de goleadores de la liga, donde casar por el nombre podría dar a un
+    /// rival el de uno de los nuestros. Sin código publicado, nadie.
+    public static func byCodeOnly(
+        _ published: [FederationMatchQuery], against ours: [FederationMatchCandidate]
+    ) -> [FederationPlayerMatch] {
+        published.map { query in
+            guard let code = query.federationPlayerID,
+                  let found = ours.first(where: { $0.federationPlayerID == code }) else { return .none }
+            return .byCode(found.profileID)
+        }
+    }
+
     /// **Solo por el mismo nombre**: para la federación que no publica el código del jugador.
     public static func byNameOnly(
         _ published: [FederationMatchQuery], against ours: [FederationMatchCandidate]
