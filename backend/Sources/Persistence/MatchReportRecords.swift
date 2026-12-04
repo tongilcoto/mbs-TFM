@@ -555,6 +555,7 @@ public struct FluentGoalRepository: GoalRepository {
         if let id = filter.assist { conditions.append("g.assist_player_id = \(bind: id.raw)") }
         if let id = filter.seasonID { conditions.append("c.season_id = \(bind: id.raw)") }
         if let type = filter.playType { conditions.append("g.play_type = \(bind: type.rawValue)") }
+        if let id = filter.goalkeeper { conditions.append("g.goalkeeper_player_id = \(bind: id.raw)") }
         let whereClause = conditions.joined(separator: " AND ")
         let from: SQLQueryString = """
             FROM \(ident: GoalRecord.schema) g
