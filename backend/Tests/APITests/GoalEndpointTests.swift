@@ -114,6 +114,34 @@ struct GoalEndpointTests {
         }
     }
 
+    @Test("un gol del rival en propia puerta guarda la marca, la jugada del rival y «nuestro portero» (D-152, D-153)")
+    func ownGoalAndGoalkeeper() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let extra = #""scorerPlayerId": "\#(s.juan)", "ownGoal": true, "playType": "tras_corner", "#
+                + #""goalkeeperPlayerId": "\#(s.pedro)""#
+            try await Self.send(app, .POST, "/v1/goals", json: Self.goalJSON(s, team: s.rival, extra: extra)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .created)
+                let goal = try A.decode(Components.Schemas.GoalResponse.self, response)
+                #expect(goal.ownGoal)
+                #expect(goal.playType == .tras_corner)
+                #expect(goal.scorerPlayerId == "\(s.juan)")
+                #expect(goal.goalkeeperPlayerId == "\(s.pedro)")
+            }
+        }
+    }
+
+    @Test("«nuestro portero» en un gol que marca el club es 422 INVALID_VALUE (D-153)")
+    func goalkeeperOnAClubGoalIsRejected() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let json = Self.goalJSON(s, extra: #""goalkeeperPlayerId": "\#(s.pedro)""#)
+            try await Self.send(app, .POST, "/v1/goals", json: json) { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try A.code(response) == "INVALID_VALUE")
+            }
+        }
+    }
+
     // ── Leer ────────────────────────────────────────────────────────────────
 
     @Test("listGoals trae una página de los goles del partido, por minuto")
@@ -170,7 +198,7 @@ struct GoalEndpointTests {
         try await A.withSeededClub(slug: Self.slug) { app, s in
             let id = try await Self.create(app, Self.goalJSON(
                 s, extra: #""scorerPlayerId": "\#(s.juan)", "minute": 10, "zone": "area_chica", "comment": "rebote""#))
-            let body = #"{"scorerPlayerId": "\#(s.juan)", "assistPlayerId": null, "assisted": false, "minute": 10, "zone": null, "attackSide": null, "shotSide": null, "bodyPart": null, "playType": "falta_directa", "comment": null}"#
+            let body = #"{"scorerPlayerId": "\#(s.juan)", "assistPlayerId": null, "assisted": false, "minute": 10, "zone": null, "attackSide": null, "shotSide": null, "bodyPart": null, "playType": "falta_directa", "ownGoal": false, "goalkeeperPlayerId": null, "comment": null}"#
             try await Self.send(app, .PUT, "/v1/goals/\(id)", json: body) {
                 (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .ok)
@@ -189,7 +217,7 @@ struct GoalEndpointTests {
         try await A.withSeededClub(slug: Self.slug) { app, s in
             let id = try await Self.create(app, Self.goalJSON(s, extra: #""scorerPlayerId": "\#(s.juan)""#))
             try await Self.markFromReport(app, id)
-            try await Self.send(app, .PUT, "/v1/goals/\(id)", json: #"{"scorerPlayerId": "\#(s.pedro)", "assisted": false}"#) {
+            try await Self.send(app, .PUT, "/v1/goals/\(id)", json: #"{"scorerPlayerId": "\#(s.pedro)", "assisted": false, "ownGoal": false}"#) {
                 (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .unprocessableEntity)
                 #expect(try A.code(response) == "LOCKED_BY_MATCH_REPORT")

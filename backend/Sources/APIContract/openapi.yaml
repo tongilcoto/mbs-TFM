@@ -3587,8 +3587,8 @@ paths:
           required: false
           description: |
             Jugador que marca. **Incluye sus goles en propia puerta**, que están registrados a su nombre
-            aunque no le sumen (D-52): el filtro devuelve las filas, y quien cuenta goles excluye
-            `playType = en_propia_puerta`.
+            aunque no le sumen (D-52): el filtro devuelve las filas, y quien cuenta goles excluye los de
+            `ownGoal` (D-152).
           schema:
             type: string
             format: uuid
@@ -3696,8 +3696,10 @@ paths:
               cargada** (`MATCH_REPORT_LOADED`, D-137);
             - el **goleador o el asistente no son del club en esa temporada** (`PLAYER_NOT_IN_SEASON`,
               D-128); o hay goleador **del lado que no es del club** (`INVALID_VALUE` en `scorerPlayerId`, o
-              en `assistPlayerId`): en un gol normal, el que marca tiene que ser propio; en un
-              `en_propia_puerta`, el que encaja (D-52);
+              en `assistPlayerId`): en un gol normal, el que marca tiene que ser propio; en uno en propia
+              puerta (`ownGoal`), el que encaja (D-52, D-152);
+            - «nuestro portero» en un gol que **no encaja un equipo del club** (`INVALID_VALUE` en
+              `goalkeeperPlayerId`), o que **no es del club en esa temporada** (`PLAYER_NOT_IN_SEASON`, D-153);
             - el asistente coincide con el goleador, hay asistencia en un **gol en propia puerta** (D-52), o
               `assistPlayerId` con `assisted = false` — invariante entre campos, hermana de D-42 y D-45;
             - en un **penalti**, la zona `fuera_area` o un `shotSide` (D-135, punto 5);
@@ -3742,20 +3744,20 @@ paths:
         luego a rellenar zona, lados y parte del cuerpo viendo el vídeo.
 
         **En un gol del acta** (`fromReport`, D-137) lo que trajo la federación **llega igual que estaba**
-        (D-135, punto 6): el goleador, el minuto, y si fue penalti o en propia puerta; si no → 422
-        `LOCKED_BY_MATCH_REPORT`. Un
-        gol normal de la federación llega sin tipo (D-131) y el club lo elige, entre los que no son
-        `penalti` ni `en_propia_puerta`.
+        (D-135, punto 6): el goleador, el minuto, y si fue penalti o en propia puerta (`ownGoal`); si no →
+        422 `LOCKED_BY_MATCH_REPORT`. Un gol normal de la federación llega sin tipo (D-131) y el club lo
+        elige, entre los que no son `penalti`; en uno en propia puerta, la jugada del rival (D-152). **«Nuestro
+        portero» se apunta también en los goles del acta** (D-153): la carga lo deja vacío.
 
         **No incluye `matchId` ni `scoringTeamId`**, y por tanto tampoco el `concedingTeamId` derivado de
         él: son la identidad del gol (D-37). Un gol apuntado en el partido equivocado, o atribuido al
         equipo que no era, se borra y se vuelve a crear — cambiar el equipo que marca invertiría el
         resultado de dos estadísticas a la vez.
 
-        **`playType` y `scorerPlayerId` viajan juntos cuando el cambio cruza `en_propia_puerta`** (D-52):
-        pasar un gol normal a propia puerta, o al revés, cambia a qué equipo debe pertenecer el goleador,
-        así que o llegan los dos campos coherentes o la operación devuelve **422**. Igual que `status` y
-        `minutes` en D-42, o `type` e `isSecondYellow` en D-45.
+        **`ownGoal` y `scorerPlayerId` viajan juntos** (D-52, D-152): pasar un gol normal a propia puerta,
+        o al revés, cambia a qué equipo debe pertenecer el goleador, así que o llegan los dos campos
+        coherentes o la operación devuelve **422**. Igual que `status` y `minutes` en D-42, o `type` e
+        `isSecondYellow` en D-45.
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -3778,7 +3780,8 @@ paths:
         '422':
           description: |
             Las mismas reglas del alta que siguen aplicando tras el cambio: el goleador y el asistente, del
-            club y del lado que toca según `playType` (D-52, D-128); asistencia en gol en propia;
+            club y del lado que toca según `ownGoal` (D-52, D-128, D-152); asistencia en gol en propia;
+            «nuestro portero» fuera de un gol que encaja el club, o que no es del club (D-153);
             `assistPlayerId` con `assisted = false`; el penalti sin `fuera_area` ni `shotSide` (D-135). Y
             en un gol del acta, cambiar lo que trajo la federación (`LOCKED_BY_MATCH_REPORT`, D-137).
           content:
@@ -5360,24 +5363,21 @@ components:
     GoalPlayType:
       type: string
       description: |
-        Tipo de jugada. **`en_propia_puerta` es el valor que altera las invariantes del gol** (D-52): en él
-        el `scorerPlayerId` pertenece al equipo que **encaja**, no al que marca, no se admite asistencia, y
-        el gol **no suma** en el conteo del goleador aunque quede registrado a su nombre.
+        Tipo de jugada. **`penalti` altera las invariantes del gol**: la zona no puede ser `fuera_area` y no
+        hay `shotSide` (D-135, punto 5). Cambiar el tipo cambia qué es válido en el resto de la fila.
 
-        **`penalti`** también: la zona no puede ser `fuera_area` y no hay `shotSide` (D-135, punto 5).
-        Cambiar el tipo cambia qué es válido en el resto de la fila.
-
-        **Seis tipos** (D-135, punto 3): la **falta directa** va a gol sin tocar nadie más; **tras una
-        falta** y **tras un córner** son jugadas que nacen de ellos. **Nulo es «sin clasificar»**: así
-        llega el gol normal de la federación, que no distingue jugada de falta (D-131).
-      enum: [juego_abierto, falta_directa, tras_falta, tras_corner, penalti, en_propia_puerta]
+        **Cinco tipos** (D-135, punto 3; D-152): la **falta directa** va a gol sin tocar nadie más; **tras
+        una falta** y **tras un córner** son jugadas que nacen de ellos. **«En propia puerta» ya no es un
+        tipo** sino la marca `ownGoal` (D-152, enmienda a D-52): en un gol en propia puerta, el tipo es **la
+        jugada del rival que lo provocó**. **Nulo es «sin clasificar»**: así llega el gol normal de la
+        federación, que no distingue jugada de falta (D-131).
+      enum: [juego_abierto, falta_directa, tras_falta, tras_corner, penalti]
       x-enum-names:
         juego_abierto: De jugada
         falta_directa: Falta directa
         tras_falta: Tras una falta
         tras_corner: Tras un córner
         penalti: Penalti
-        en_propia_puerta: En propia puerta
 
     FederationCode:
       type: string
@@ -7921,8 +7921,8 @@ components:
             rivales y no la va a haber (D-09).
 
             **Es del club en la temporada del partido** (D-128), en la plantilla de cualquier equipo: un
-            refuerzo marca igual. **De qué lado depende de `playType`** (D-52): el equipo que marca tiene
-            que ser propio en un gol normal; el que **encaja**, en un `en_propia_puerta`.
+            refuerzo marca igual. **De qué lado depende de `ownGoal`** (D-52, D-152): el equipo que marca
+            tiene que ser propio en un gol normal; el que **encaja**, en uno en propia puerta.
         assistPlayerId:
           type: [string, 'null']
           format: uuid
@@ -7959,6 +7959,19 @@ components:
           $ref: '#/components/schemas/GoalBodyPart'
         playType:
           $ref: '#/components/schemas/GoalPlayType'
+        ownGoal:
+          type: boolean
+          default: false
+          description: |
+            **En propia puerta** (D-52, D-152): el goleador es del equipo que **encaja** y el gol no le suma;
+            no admite asistencia. El `playType` es entonces la jugada del rival que lo provocó.
+        goalkeeperPlayerId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            **«Nuestro portero»** (D-153): quién estaba en nuestra portería. **Solo en los goles que encaja un
+            equipo del club** (en los que marca, 422 `INVALID_VALUE`), y **cualquier jugador del club en la
+            temporada** (D-128), no solo los porteros.
         comment:
           $ref: '#/components/schemas/EntryComment'
 
@@ -7972,11 +7985,10 @@ components:
         **No incluye `matchId` ni `scoringTeamId`** —identidad (D-37)— ni `concedingTeamId`, que además es
         derivado (D-54).
 
-        **`playType` y `scorerPlayerId` viajan juntos cuando el cambio cruza `en_propia_puerta`** (D-52):
-        el enumerado decide a qué equipo debe pertenecer el goleador, así que cambiarlo solo dejaría la
-        fila inválida → 422.
+        **`ownGoal` y `scorerPlayerId` viajan juntos** (D-52, D-152): la marca decide a qué equipo debe
+        pertenecer el goleador, así que cambiarla sola dejaría la fila inválida → 422.
       additionalProperties: false
-      required: [scorerPlayerId, assistPlayerId, assisted, minute, zone, attackSide, shotSide, bodyPart, playType, comment]
+      required: [scorerPlayerId, assistPlayerId, assisted, minute, zone, attackSide, shotSide, bodyPart, playType, ownGoal, goalkeeperPlayerId, comment]
       properties:
         scorerPlayerId:
           type: [string, 'null']
@@ -8000,6 +8012,11 @@ components:
           $ref: '#/components/schemas/NullableGoalBodyPart'
         playType:
           $ref: '#/components/schemas/NullableGoalPlayType'
+        ownGoal:
+          type: boolean
+        goalkeeperPlayerId:
+          type: [string, 'null']
+          format: uuid
         comment:
           $ref: '#/components/schemas/EntryComment'
 
@@ -8014,7 +8031,7 @@ components:
 
         **La suma de goles de un partido no tiene por qué ser su marcador** (D-53). El resultado es de la
         federación; esto es el detalle manual y parcial de cómo se llegó a él.
-      required: [id, matchId, scoringTeamId, concedingTeamId, assisted, comment, fromReport, createdAt, updatedAt]
+      required: [id, matchId, scoringTeamId, concedingTeamId, assisted, ownGoal, comment, fromReport, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -8043,7 +8060,7 @@ components:
           format: uuid
           readOnly: true
           description: |
-            **Nulo en los goles del rival** (D-09). En un `playType = en_propia_puerta` apunta al autor,
+            **Nulo en los goles del rival** (D-09). En un gol en propia puerta (`ownGoal`) apunta al autor,
             que es del equipo que **encaja** — y ese gol **no le suma** en el conteo de goleador (D-52).
         assistPlayerId:
           type: [string, 'null']
@@ -8069,6 +8086,15 @@ components:
           $ref: '#/components/schemas/GoalBodyPart'
         playType:
           $ref: '#/components/schemas/GoalPlayType'
+        ownGoal:
+          type: boolean
+          readOnly: true
+          description: 'En propia puerta (D-52, D-152); `playType` es entonces la jugada del rival.'
+        goalkeeperPlayerId:
+          type: [string, 'null']
+          format: uuid
+          readOnly: true
+          description: '«Nuestro portero» (D-153): solo en los goles que encaja un equipo del club; nulo si no se apuntó.'
         comment:
           type: [string, 'null']
           readOnly: true
@@ -8085,8 +8111,7 @@ components:
           readOnly: true
 
     # Sin desgloses agregados: son agregación y van a modelo de lectura (§3.4, `GoalBreakdown`). Y sin
-    # marca de "cuenta como gol": el conteo excluye `en_propia_puerta` en la consulta (D-52), no con una
-    # bandera que pudiera contradecir a `playType`.
+    # marca de "cuenta como gol": el conteo excluye los de `ownGoal` en la consulta (D-52, D-152).
 
     # ─────────────────────── Statistics (plan R10) ───────────────────────
     PerformanceLine:

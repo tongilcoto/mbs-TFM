@@ -81,8 +81,12 @@ public final class GoalRecord: Model, @unchecked Sendable {
     @OptionalField(key: "attack_side") public var attackSide: String?
     @OptionalField(key: "shot_side") public var shotSide: String?
     @OptionalField(key: "body_part") public var bodyPart: String?
-    /// Nulo es «sin clasificar» ([D-131]).
+    /// Nulo es «sin clasificar» ([D-131]). En propia puerta, la jugada del rival ([D-152]).
     @OptionalField(key: "play_type") public var playType: String?
+    /// En propia puerta ([D-52], [D-152]). La pone `MarkOwnGoalsAndGoalkeeper`.
+    @Field(key: "own_goal") public var ownGoal: Bool
+    /// «Nuestro portero» ([D-153]).
+    @OptionalParent(key: "goalkeeper_player_id") public var goalkeeper: PlayerRecord?
     @OptionalField(key: "comment") public var comment: String?
     /// Lo trajo el acta ([D-137]).
     @Field(key: "from_report") public var fromReport: Bool
@@ -503,6 +507,7 @@ extension GoalRecord {
             shotSide: try stored(shotSide, GoalSide.self, table: table, column: "shot_side"),
             bodyPart: try stored(bodyPart, GoalBodyPart.self, table: table, column: "body_part"),
             playType: try stored(playType, GoalPlayType.self, table: table, column: "play_type"),
+            ownGoal: ownGoal, goalkeeper: $goalkeeper.id.map(PlayerID.init(raw:)),
             comment: try EntryComment.make(comment), fromReport: fromReport,
             createdAt: createdAt, updatedAt: updatedAt)
     }
@@ -520,6 +525,8 @@ extension GoalRecord {
         shotSide = goal.shotSide?.rawValue
         bodyPart = goal.bodyPart?.rawValue
         playType = goal.playType?.rawValue
+        ownGoal = goal.ownGoal
+        $goalkeeper.id = goal.goalkeeper?.raw
         comment = goal.comment?.value
         fromReport = goal.fromReport
     }

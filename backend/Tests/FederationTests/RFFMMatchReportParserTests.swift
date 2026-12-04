@@ -239,10 +239,11 @@ struct RFFMMatchReportParserTests {
     func readsTheOwnGoal() throws {
         let goals = try Self.withOwnGoal().goals
 
-        let ownGoal = try #require(goals.first { $0.playType == .enPropiaPuerta })
+        let ownGoal = try #require(goals.first { $0.ownGoal })
+        // La marca, sin tipo de jugada: la del rival la elige el club (D-152).
         #expect(ownGoal == FederationReportGoal(
             side: .home, federationPlayerID: "90000032", publishedName: "CORTÉS PAREDES, LUIS MIGUEL", minute: 31,
-            playType: .enPropiaPuerta))
+            playType: nil, ownGoal: true))
         #expect(try Self.withOwnGoal().players.first { $0.federationPlayerID == "90000032" }?.side == .away)
     }
 

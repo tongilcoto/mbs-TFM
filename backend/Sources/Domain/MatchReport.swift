@@ -48,19 +48,16 @@ public enum GoalBodyPart: String, CaseIterable, Sendable {
     case otro
 }
 
-/// Seis tipos (`D-135`, punto 3). **Nulo es «sin clasificar»**: así llega el gol
-/// normal del acta, que no distingue jugada de falta (`D-131`).
+/// Cinco tipos (`D-135`, punto 3; `D-152`: «en propia puerta» es una marca aparte,
+/// `Goal.ownGoal`). **Nulo es «sin clasificar»**: así llega el gol normal del acta,
+/// que no distingue jugada de falta (`D-131`). En un gol en propia puerta, la jugada
+/// del rival que lo provocó.
 public enum GoalPlayType: String, CaseIterable, Sendable {
     case juegoAbierto = "juego_abierto"
     case faltaDirecta = "falta_directa"
     case trasFalta = "tras_falta"
     case trasCorner = "tras_corner"
     case penalti
-    case enPropiaPuerta = "en_propia_puerta"
-
-    /// Lo que la federación dice de un gol, y por eso no se cambia en uno del
-    /// acta (`D-135`, punto 6): si fue penalti o en propia puerta.
-    var isSetByTheReport: Bool { self == .penalti || self == .enPropiaPuerta }
 }
 
 // ── Los valores ─────────────────────────────────────────────────────────────
@@ -232,8 +229,12 @@ public struct Goal: Identifiable, Equatable, Sendable {
     public let attackSide: GoalSide?
     public let shotSide: GoalSide?
     public let bodyPart: GoalBodyPart?
-    /// Nulo es «sin clasificar» (`D-131`).
+    /// Nulo es «sin clasificar» (`D-131`). En propia puerta, la jugada del rival (`D-152`).
     public let playType: GoalPlayType?
+    /// En propia puerta (`D-52`, `D-152`): el goleador es del equipo que encaja, y no le suma.
+    public let ownGoal: Bool
+    /// «Nuestro portero» (`D-153`): solo en los goles que encaja el equipo del club.
+    public let goalkeeper: PlayerID?
     public let comment: EntryComment?
     /// Lo trajo el acta (`D-137`).
     public let fromReport: Bool
@@ -244,6 +245,7 @@ public struct Goal: Identifiable, Equatable, Sendable {
                 scorer: PlayerID? = nil, assist: PlayerID? = nil, assisted: Bool = false,
                 minute: MatchMinute? = nil, zone: GoalZone? = nil, attackSide: GoalSide? = nil,
                 shotSide: GoalSide? = nil, bodyPart: GoalBodyPart? = nil, playType: GoalPlayType? = nil,
+                ownGoal: Bool = false, goalkeeper: PlayerID? = nil,
                 comment: EntryComment? = nil, fromReport: Bool = false, createdAt: Date, updatedAt: Date) {
         self.id = id
         self.matchID = matchID
@@ -258,6 +260,8 @@ public struct Goal: Identifiable, Equatable, Sendable {
         self.shotSide = shotSide
         self.bodyPart = bodyPart
         self.playType = playType
+        self.ownGoal = ownGoal
+        self.goalkeeper = goalkeeper
         self.comment = comment
         self.fromReport = fromReport
         self.createdAt = createdAt
@@ -267,12 +271,12 @@ public struct Goal: Identifiable, Equatable, Sendable {
     /// Lo que deciden las reglas de la forma del gol.
     public var shape: GoalShape {
         GoalShape(scorer: scorer, assist: assist, assisted: assisted, minute: minute, zone: zone,
-                  shotSide: shotSide, playType: playType)
+                  shotSide: shotSide, playType: playType, ownGoal: ownGoal)
     }
 
-    /// **El equipo del club del que tiene que ser el goleador** (`D-52`): el que marca
-    /// en un gol normal, el que encaja en uno en propia puerta.
-    public var scorerTeamID: TeamID { playType == .enPropiaPuerta ? concedingTeamID : scoringTeamID }
+    /// **El equipo del club del que tiene que ser el goleador** (`D-52`, `D-152`): el
+    /// que marca en un gol normal, el que encaja en uno en propia puerta.
+    public var scorerTeamID: TeamID { ownGoal ? concedingTeamID : scoringTeamID }
 }
 
 // ── La tarjeta (R7.8) ───────────────────────────────────────────────────────
@@ -325,9 +329,10 @@ public struct GoalShape: Equatable, Sendable {
     public let zone: GoalZone?
     public let shotSide: GoalSide?
     public let playType: GoalPlayType?
+    public let ownGoal: Bool
 
     public init(scorer: PlayerID?, assist: PlayerID?, assisted: Bool, minute: MatchMinute?,
-                zone: GoalZone?, shotSide: GoalSide?, playType: GoalPlayType?) {
+                zone: GoalZone?, shotSide: GoalSide?, playType: GoalPlayType?, ownGoal: Bool = false) {
         self.scorer = scorer
         self.assist = assist
         self.assisted = assisted
@@ -335,6 +340,7 @@ public struct GoalShape: Equatable, Sendable {
         self.zone = zone
         self.shotSide = shotSide
         self.playType = playType
+        self.ownGoal = ownGoal
     }
 }
 
@@ -448,7 +454,7 @@ public enum MatchReportRules {
                 throw DomainError.invalidValue(field: "shotSide", reason: "un penalti no tiene lado del remate")
             }
         }
-        if goal.playType == .enPropiaPuerta, goal.assisted || goal.assist != nil {
+        if goal.ownGoal, goal.assisted || goal.assist != nil {
             throw DomainError.invalidValue(field: "assisted", reason: "un gol en propia puerta no tiene asistencia")
         }
         if goal.assist != nil, !goal.assisted {
@@ -460,14 +466,14 @@ public enum MatchReportRules {
     }
 
     /// Corregir un gol del acta: **el goleador, el minuto, y si fue penalti o en
-    /// propia puerta, no cambian** (`D-135`, punto 6). El tipo del gol normal, que
-    /// llega sin él (`D-131`), se elige entre los demás.
+    /// propia puerta, no cambian** (`D-135`, punto 6; `D-152`). El tipo del gol normal,
+    /// que llega sin él (`D-131`), se elige entre los demás; en uno en propia puerta,
+    /// es la jugada del rival.
     public static func requireReportGoalChange(from old: GoalShape, to new: GoalShape) throws {
         guard new.scorer == old.scorer else { throw DomainError.lockedByMatchReport(field: "scorerPlayerId") }
         guard new.minute == old.minute else { throw DomainError.lockedByMatchReport(field: "minute") }
-        let wasSet = old.playType?.isSetByTheReport ?? false
-        let isSet = new.playType?.isSetByTheReport ?? false
-        guard wasSet == isSet, !wasSet || new.playType == old.playType else {
+        guard new.ownGoal == old.ownGoal else { throw DomainError.lockedByMatchReport(field: "ownGoal") }
+        guard (old.playType == .penalti) == (new.playType == .penalti) else {
             throw DomainError.lockedByMatchReport(field: "playType")
         }
     }

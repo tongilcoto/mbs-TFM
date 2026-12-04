@@ -71,7 +71,7 @@ struct MatchReportIngestionTests {
             FederationReportGoal(side: .away, federationPlayerID: "91", publishedName: "PÉREZ, ANA", minute: 30,
                                  playType: nil),
             FederationReportGoal(side: .home, federationPlayerID: "91", publishedName: "PÉREZ, ANA", minute: 80,
-                                 playType: .enPropiaPuerta),
+                                 playType: nil, ownGoal: true),
         ],
         cards: [
             FederationReportCard(side: .home, federationPlayerID: "12", publishedName: "LÓPEZ, PEDRO", minute: 20,
@@ -157,7 +157,7 @@ struct MatchReportIngestionTests {
                 #expect(goals.count == 3)
                 #expect(goals.filter { $0.scoringTeamID == own.id }.count == 2)
                 #expect(goals.first { $0.playType == .penalti }?.scorer == juanRow.id)
-                #expect(goals.first { $0.playType == .enPropiaPuerta }?.scorer == nil)
+                #expect(goals.first { $0.ownGoal }?.scorer == nil)
                 #expect(goals.allSatisfy { $0.fromReport })
                 // Las tarjetas: las dos del club; la del rival, no.
                 let cards = try await r.cards.list(matchID: match.id, teamID: nil, playerID: nil)

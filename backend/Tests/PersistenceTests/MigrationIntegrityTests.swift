@@ -258,6 +258,80 @@ struct MigrationIntegrityTests {
         }
     }
 
+    /// **R10.5, `D-152`**: un club vivo tiene goles con `play_type = 'en_propia_puerta'`,
+    /// que en un alta limpia ya no se pueden escribir (la 25ª deriva su `CHECK` del
+    /// enumerado de hoy). Se fabrica como el de `kind`: migrar hasta la 29ª, poner a
+    /// mano el `CHECK` viejo y el gol, y migrar el resto.
+    @Test("un club vivo pasa sus goles en propia puerta a la marca, con el tipo vacío (D-152, D-90)")
+    func ownGoalsMoveToTheMark() async throws {
+        try await Self.withApp { app in
+            let schema = "\(Self.prefix)propiapuerta"
+            let sql = app.db(.control) as! any SQLDatabase
+            try await sql.raw("DROP SCHEMA IF EXISTS \(ident: schema) CASCADE").run()
+            try await sql.raw("CREATE SCHEMA \(ident: schema)").run()
+
+            let all = TenantMigrations.all()
+            let before = try #require(
+                all.lastIndex { $0.name.hasSuffix("CreateSanctionBrackets") },
+                "CreateSanctionBrackets ya no está en la lista: el corte no significa nada")
+            try await MigrateTenantsCommand.migrate(
+                schema: schema, migrations: Array(all.prefix(before + 1)), on: app)
+            try await sql.raw("ALTER TABLE \(ident: schema).goals DROP CONSTRAINT chk_goals_play_type").run()
+            try await sql.raw("""
+                ALTER TABLE \(ident: schema).goals ADD CONSTRAINT chk_goals_play_type CHECK (play_type IN
+                ('juego_abierto', 'falta_directa', 'tras_falta', 'tras_corner', 'penalti', 'en_propia_puerta'))
+                """).run()
+
+            let (season, competition, round, club) = (UUID(), UUID(), UUID(), UUID())
+            let (own, rival, match, goal) = (UUID(), UUID(), UUID(), UUID())
+            try await sql.raw("""
+                INSERT INTO \(ident: schema).seasons (id, label, start_date, end_date)
+                VALUES (\(bind: season), '2025/26', '2025-07-01', '2026-06-30')
+                """).run()
+            try await sql.raw("""
+                INSERT INTO \(ident: schema).competitions (id, season_id, modality, gender, age_category,
+                    federation_competition_id, federation_group_id, division_label, group_label)
+                VALUES (\(bind: competition), \(bind: season), 'futbol_11', 'masculino', 'cadete',
+                    '1', '2', 'Primera', 'Grupo 1')
+                """).run()
+            try await sql.raw("""
+                INSERT INTO \(ident: schema).rounds (id, competition_id, number, start_date, end_date)
+                VALUES (\(bind: round), \(bind: competition), 1, '2025-09-13', '2025-09-14')
+                """).run()
+            try await sql.raw("""
+                INSERT INTO \(ident: schema).opponent_clubs (id, name, short_name, slug)
+                VALUES (\(bind: club), 'C.D. RIVAL', 'Rival', 'cd-rival')
+                """).run()
+            try await sql.raw("""
+                INSERT INTO \(ident: schema).teams (id, opponent_club_id, season_id, category, letter, gender, modality)
+                VALUES (\(bind: own), NULL, NULL, 'cadete', 'A', 'masculino', 'futbol_11'),
+                       (\(bind: rival), \(bind: club), \(bind: season), 'cadete', 'B', 'masculino', 'futbol_11')
+                """).run()
+            try await sql.raw("""
+                INSERT INTO \(ident: schema).matches (id, competition_id, round_id, match_date, home_team_id,
+                    away_team_id, status)
+                VALUES (\(bind: match), \(bind: competition), \(bind: round), '2025-09-13', \(bind: own),
+                    \(bind: rival), 'finalizado')
+                """).run()
+            try await sql.raw("""
+                INSERT INTO \(ident: schema).goals (id, match_id, scoring_team_id, conceding_team_id, play_type)
+                VALUES (\(bind: goal), \(bind: match), \(bind: rival), \(bind: own), 'en_propia_puerta')
+                """).run()
+
+            try await MigrateTenantsCommand.migrate(schema: schema, on: app)
+
+            let row = try #require(try await sql.raw("""
+                SELECT own_goal, play_type FROM \(ident: schema).goals WHERE id = \(bind: goal)
+                """).first())
+            #expect(try row.decode(column: "own_goal", as: Bool.self))
+            #expect(try row.decode(column: "play_type", as: String?.self) == nil)
+            let check = try #require(try await Self.check("chk_goals_play_type", of: schema, on: app))
+            #expect(!check.contains("en_propia_puerta"), "el CHECK del tipo sigue admitiendo la propia puerta: \(check)")
+
+            try await sql.raw("DROP SCHEMA IF EXISTS \(ident: schema) CASCADE").run()
+        }
+    }
+
     /// La definición de un `CHECK` tal y como está **en la base**, que es el
     /// único sitio donde este defecto se puede ver.
     ///
@@ -398,10 +472,10 @@ struct MigrationIntegrityTests {
     /// **nombre** ([D-90]), así que dos migraciones homónimas serían una sola
     /// aplicada y la otra saltada **en silencio** — sin error y sin nada que lo
     /// diga, que es la misma forma de fallar de H-31.
-    @Test("las migraciones por tenant son 29, y ningún nombre se repite (C-D.7, D-90)")
+    @Test("las migraciones por tenant son 30, y ningún nombre se repite (C-D.7, D-90)")
     func theTenantMigrationListIsAnchored() throws {
         let nombres = TenantMigrations.all().map(\.name)
-        #expect(nombres.count == 29,
+        #expect(nombres.count == 30,
                 "cambió el número de migraciones: \(nombres.joined(separator: " · "))")
         #expect(Set(nombres).count == nombres.count,
                 "hay nombres repetidos: Fluent aplicaría una y saltaría la otra en silencio")

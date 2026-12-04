@@ -70,16 +70,45 @@ struct GoalUseCaseTests {
         #expect(goal.comment?.value == "de cabeza no, de pie")
     }
 
-    @Test("en propia puerta, el goleador es del que encaja (D-52)")
+    @Test("en propia puerta, el goleador es del que encaja, y lleva la jugada del rival (D-52, D-152)")
     func ownGoalScorerIsFromTheConcedingTeam() async throws {
         let s = try await A.seed()
         let goal = try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.rival.id, GoalFields(
-            scorer: s.juan.id, playType: .enPropiaPuerta))
+            scorer: s.juan.id, playType: .trasCorner, ownGoal: true))
         #expect(goal.scorer == s.juan.id)
+        #expect(goal.ownGoal)
+        #expect(goal.playType == .trasCorner)
         await #expect(throws: DomainError.invalidValue(
             field: "scorerPlayerId", reason: "el goleador de ese lado es del rival: va sin goleador")) {
             try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields(
-                scorer: s.juan.id, playType: .enPropiaPuerta))
+                scorer: s.juan.id, ownGoal: true))
+        }
+    }
+
+    @Test("«nuestro portero» se guarda en un gol del rival, y vale cualquier jugador del club (D-153)")
+    func goalkeeperOnARivalGoal() async throws {
+        let s = try await A.seed()
+        let goal = try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.rival.id,
+                                                    GoalFields(goalkeeper: s.juan.id))
+        #expect(goal.goalkeeper == s.juan.id)
+    }
+
+    @Test("«nuestro portero» no va en un gol que marca el club (D-153)")
+    func noGoalkeeperOnAClubGoal() async throws {
+        let s = try await A.seed()
+        await #expect(throws: DomainError.invalidValue(
+            field: "goalkeeperPlayerId", reason: "solo en un gol que encaja un equipo del club")) {
+            try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.cadeteA.id,
+                                             GoalFields(goalkeeper: s.juan.id))
+        }
+    }
+
+    @Test("«nuestro portero», del club en la temporada del partido (D-128, D-153)")
+    func goalkeeperMustBeOfTheSeason() async throws {
+        let s = try await A.seed()
+        await #expect(throws: DomainError.playerNotInSeason(player: s.deOtraTemporada.id.description)) {
+            try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.rival.id,
+                                             GoalFields(goalkeeper: s.deOtraTemporada.id))
         }
     }
 
@@ -170,6 +199,17 @@ struct GoalUseCaseTests {
         await #expect(throws: DomainError.lockedByMatchReport(field: "minute")) {
             try await Self.update(s).execute(goal.id, GoalFields(scorer: s.juan.id, playType: .faltaDirecta))
         }
+    }
+
+    @Test("en un gol del rival del acta se apunta «nuestro portero», que la carga deja vacío (D-153)")
+    func goalkeeperOnAReportRivalGoal() async throws {
+        let s = try await A.seed()
+        let goal = Goal(id: GoalID(raw: UUID()), matchID: s.match.id, scoringTeamID: s.rival.id,
+                        concedingTeamID: s.cadeteA.id, minute: try MatchMinute(40), fromReport: true,
+                        createdAt: A.epoch, updatedAt: A.epoch)
+        await s.store.save(goal)
+        let updated = try await Self.update(s).execute(goal.id, GoalFields(minute: 40, goalkeeper: s.pedro.id))
+        #expect(updated.goalkeeper == s.pedro.id)
     }
 
     @Test("un gol del acta no se borra; uno del club, sí (D-137)")
