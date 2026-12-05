@@ -134,7 +134,8 @@ adivinar lo que necesitará una pantalla sin decidir.
 | Qué | Dónde | Paso |
 |---|---|---|
 | Cada línea con cinco datos; la de cuatro, mal escrita (`D-158`) | `MatchDurations` (`Domain`) | `DP.1` |
-| Las ocho líneas de la RFFM (`D-159`) | `duraciones-partido.txt` | `DP.1` |
+| La quinta columna en las dos líneas de hoy (`D-158`) | `duraciones-partido.txt` | `DP.1` |
+| Las ocho líneas de la RFFM (`D-159`), a la vez que la carga mira el `sí`: antes, el cadete calcularía | `duraciones-partido.txt` | `DP.2` |
 | La carga del acta calcula minutos solo con `sí` (`D-158`) | `IngestMatchReports` | `DP.2` |
 | `matchDurationMinutes` siempre y `minutesFromReport` (`D-160`) | `openapi.yaml`, `GetMatch`, censo, README del backend | `DP.3` |
 
@@ -150,8 +151,8 @@ Todo en esta rama.
 | Paso | Qué |
 |---|---|
 | `DP.0` | Las cuatro decisiones, una a una; este plan y las bitácoras (`D-158` a `D-161`, enmiendas a `D-145`, `D-146` y `DW-35`) |
-| `DP.1` | El dominio y el fichero: la duración y la bandera, leídas del texto; todas las líneas en `duraciones-partido.txt`. Pruebas primero |
-| `DP.2` | La aplicación: la carga del acta calcula minutos con la bandera, no con la duración. Pruebas primero |
+| `DP.1` | El dominio y el fichero: la duración y la bandera, leídas del texto; la quinta columna en las dos líneas de hoy. Pruebas primero |
+| `DP.2` | La aplicación: la carga del acta calcula minutos con la bandera, no con la duración; y las ocho líneas de `D-159` en el fichero. Pruebas primero |
 | `DP.3` | El catálogo y la API: el detalle del partido con sus campos; censo en `0` y README del backend |
 | `DP.4` | El cierre: la batería entera (recuento del XML), mutación con su catálogo, `AGENTS.md`, este plan al día y avisar de relanzar el servidor y reinstalar la ingesta |
 
@@ -175,7 +176,8 @@ Tras la fase D de la R10, con esta rama fusionada:
 
 | Paso | Qué | Commit |
 |------|-----|--------|
-| `DP.0` | Las cuatro decisiones, este plan y las bitácoras (`D-158` a `D-161`; enmiendas a `D-145`, `D-146` y `DW-35`) | — |
+| `DP.0` | Las cuatro decisiones, este plan y las bitácoras (`D-158` a `D-161`; enmiendas a `D-145`, `D-146` y `DW-35`) | `f6100b6` |
+| `DP.1` | `MatchDurations` lee cinco datos: la quinta columna, `sí` (o `si`) o `no`, da `minutesFromReport`; la línea de cuatro, mala (`notFiveFields`), y una quinta que no es `sí` ni `no`, también (`invalidMinutesFromReport`). El fichero, con la quinta columna en juvenil y senior. Pruebas: el dominio (cinco), el fichero del repositorio, y los textos de las pruebas de la aplicación y del log con cinco datos. La batería entera en verde: **1474** en el XML (1471 + 3 omitidos) | — |
 
 ---
 

@@ -450,7 +450,7 @@ struct AppearanceUseCaseTests {
     @Test("con línea en el fichero, la cabecera lleva la duración de su competición (DW-35)")
     func headerWithDuration() async throws {
         let s = try await Self.seed()
-        let durations = MatchDurations(text: "RFFM futbol_11 cadete 80\nRFFM futbol_11 senior 90")
+        let durations = MatchDurations(text: "RFFM futbol_11 cadete 80 sí\nRFFM futbol_11 senior 90 sí")
         let detail = try await Self.getMatch(s, durations: durations).execute(actor: Self.actor, id: s.match.id)
         #expect(detail.matchDurationMinutes == 80)
     }
@@ -458,7 +458,7 @@ struct AppearanceUseCaseTests {
     @Test("sin línea para su competición, o sin fichero, la duración es nula: los minutos no se calculan (DW-35)")
     func headerWithoutDuration() async throws {
         let s = try await Self.seed()
-        let other = MatchDurations(text: "RFFM futbol_11 senior 90\nRFFM futbol_7 cadete 60\nFCF futbol_11 cadete 80")
+        let other = MatchDurations(text: "RFFM futbol_11 senior 90 sí\nRFFM futbol_7 cadete 60 sí\nFCF futbol_11 cadete 80 sí")
         #expect(try await Self.getMatch(s, durations: other).execute(actor: Self.actor, id: s.match.id)
             .matchDurationMinutes == nil)
         #expect(try await Self.getMatch(s).execute(actor: Self.actor, id: s.match.id).matchDurationMinutes == nil)

@@ -40,7 +40,7 @@ struct LoggedMatchDurationsTests {
 
     @Test("una línea mala, un aviso con su número y su texto; las buenas se usan igual")
     func badLineIsLogged() {
-        let (durations, logged) = Self.read("RFFM futbol_11 senior 90\nRFFM futbol_11 juvenil noventa")
+        let (durations, logged) = Self.read("RFFM futbol_11 senior 90 sí\nRFFM futbol_11 juvenil noventa sí")
         #expect(durations?.minutes(federation: .rffm, modality: .futbol11, category: .senior) == 90)
         #expect(logged.count == 1)
         #expect(logged.first?.0 == .warning)
@@ -50,6 +50,6 @@ struct LoggedMatchDurationsTests {
 
     @Test("sin líneas malas, nada al log")
     func goodFileLogsNothing() {
-        #expect(Self.read("RFFM futbol_11 senior 90").1.isEmpty)
+        #expect(Self.read("RFFM futbol_11 senior 90 sí").1.isEmpty)
     }
 }

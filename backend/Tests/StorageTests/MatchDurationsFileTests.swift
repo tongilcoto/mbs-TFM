@@ -5,7 +5,7 @@ import Testing
 
 @testable import Storage
 
-/// Las duraciones del partido en su fichero (`D-145`), **sin Docker**: el del repositorio, que es el que usa el
+/// Las duraciones del partido en su fichero (`D-145`, `D-158`), **sin Docker**: el del repositorio, que es el que usa el
 /// servidor, y ficheros temporales para lo que pasa cuando se cambia o falta.
 @Suite("Storage · D-145 · las duraciones del partido en un fichero")
 struct MatchDurationsFileTests {
@@ -22,24 +22,22 @@ struct MatchDurationsFileTests {
         try body(file)
     }
 
-    @Test("el del repositorio: juvenil y senior de la RFFM, 90 minutos, y ninguna línea mala (D-146)")
+    @Test("el del repositorio: juvenil y senior de la RFFM, 90 minutos y «sí», y ninguna línea mala (D-158)")
     func repositoryFile() throws {
         let durations = try #require(MatchDurationsFile(file: Self.repositoryFile).read())
         #expect(durations.problems.isEmpty, "\(durations.problems)")
-        #expect(durations.minutes(federation: .rffm, modality: .futbol11, category: .juvenil) == 90)
-        #expect(durations.minutes(federation: .rffm, modality: .futbol11, category: .senior) == 90)
-        for category in TeamCategory.allCases where category != .juvenil && category != .senior {
-            #expect(durations.minutes(federation: .rffm, modality: .futbol11, category: category) == nil,
-                    "\(category): el fútbol base no apunta los cambios")
+        for category in [TeamCategory.juvenil, .senior] {
+            #expect(durations.minutes(federation: .rffm, modality: .futbol11, category: category) == 90)
+            #expect(durations.minutesFromReport(federation: .rffm, modality: .futbol11, category: category))
         }
     }
 
     @Test("se lee cada vez: lo cambiado vale en la siguiente lectura, sin relanzar")
     func readEachTime() throws {
-        try Self.withFile("RFFM futbol_11 senior 90") { file in
+        try Self.withFile("RFFM futbol_11 senior 90 sí") { file in
             let source = MatchDurationsFile(file: file)
             #expect(source.read()?.minutes(federation: .rffm, modality: .futbol11, category: .senior) == 90)
-            try "RFFM futbol_11 senior 80".write(to: file, atomically: true, encoding: .utf8)
+            try "RFFM futbol_11 senior 80 sí".write(to: file, atomically: true, encoding: .utf8)
             #expect(source.read()?.minutes(federation: .rffm, modality: .futbol11, category: .senior) == 80)
         }
     }

@@ -1,16 +1,16 @@
-# Las duraciones del partido, en minutos (D-145).
+# Las duraciones del partido, en minutos (D-145), y si el acta calcula los minutos de cada jugador (D-158).
 #
-# La carga del acta calcula los minutos de cada jugador con los cambios que trae el acta, y para eso necesita la
-# duración del partido, que el acta no dice. Una línea por competición: federación, modalidad, categoría y minutos,
-# separados por espacios. La división (Primera, Preferente…) no cambia la duración.
+# Una línea por competición: federación, modalidad, categoría, minutos y minutos-del-acta («sí» o «no»), separados
+# por espacios. La división (Primera, Preferente…) no cambia la duración. Hoy, solo juvenil y senior.
 #
-# Solo llevan línea las categorías cuya federación apunta TODOS los cambios en el acta (D-146): en las demás los
-# minutos saldrían falsos, y no se calculan. En la RFFM, juvenil y senior los apuntan en todas sus divisiones; el
-# fútbol base, no.
+# minutos-del-acta: «sí» si la federación apunta TODOS los cambios en el acta, y entonces la carga del acta calcula
+# los minutos de cada jugador con esos cambios; «no» si no, y los minutos se apuntan a mano (D-146). En la RFFM,
+# juvenil y senior los apuntan en todas sus divisiones; el fútbol base, no.
 #
 # Se lee en cada pasada: lo que se cambie aquí vale desde la siguiente, sin relanzar el servidor. Una línea mala no
-# se usa. Las actas ya cargadas no se vuelven a calcular (D-148).
+# se usa, y la de cuatro datos (sin minutos-del-acta) también es mala. Las actas ya cargadas no se vuelven a calcular
+# (D-148).
 #
-# federación   modalidad   categoría   minutos
-RFFM           futbol_11   juvenil     90
-RFFM           futbol_11   senior      90
+# federación   modalidad   categoría     minutos   minutos-del-acta
+RFFM           futbol_11   juvenil       90        sí
+RFFM           futbol_11   senior        90        sí
