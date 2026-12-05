@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import type { components } from '../../api/schema'
-import { draftOf, emptyDraft, formShape, goalBody, goalRows, playerOptions, readMatchMinute, tidy } from './goals'
+import { draftOf, emptyDraft, formShape, goalBody, goalkeeperOptions, goalRows, playerOptions, readMatchMinute, tidy } from './goals'
 import type { LineupRow } from './lineup'
 
-// Los goles del acta (plan R7, decisiones 5d y 7; R7.3, P5 y P6; D-52, D-131, D-135, D-137; decisión 1 de R7.17).
+// Los goles del acta (plan R7, decisiones 5d y 7; R7.3, P5 y P6; D-52, D-131, D-135, D-137; decisión 1 de R7.17;
+// plan R10, decisiones 5 y 8: D-152, D-153).
 
 type Match = components['schemas']['MatchResponse']
 type Player = components['schemas']['PlayerResponse']
@@ -24,7 +25,7 @@ function player(id: string, fullName: string): Player {
 }
 
 function goal(fields: Partial<Goal> = {}): Goal {
-  return { id: 'g', matchId: 'm', scoringTeamId: OWN, concedingTeamId: RIVAL, assisted: false, comment: null, fromReport: false, createdAt: 'x', updatedAt: 'x', ...fields } as Goal
+  return { id: 'g', matchId: 'm', scoringTeamId: OWN, concedingTeamId: RIVAL, assisted: false, ownGoal: false, comment: null, fromReport: false, createdAt: 'x', updatedAt: 'x', ...fields } as Goal
 }
 
 const players = new Map([
@@ -40,11 +41,20 @@ describe('la tabla de goles', () => {
 
   test('el del rival, «Jugador rival»; y en propia puerta de un rival, también', () => {
     expect(goalRows([goal({ scoringTeamId: RIVAL, concedingTeamId: OWN })], match, players)[0]?.scorer).toBe('Jugador rival')
-    expect(goalRows([goal({ playType: 'en_propia_puerta' })], match, players)[0]).toMatchObject({ scorer: 'Jugador rival', playType: 'En propia puerta' })
+    expect(goalRows([goal({ ownGoal: true })], match, players)[0]).toMatchObject({ scorer: 'Jugador rival', playType: 'En propia puerta' })
+  })
+
+  test('en propia puerta, con la jugada del rival detrás, si se apuntó (D-152)', () => {
+    expect(goalRows([goal({ ownGoal: true, playType: 'tras_corner' })], match, players)[0]?.playType).toBe('En propia puerta · Tras un córner')
+  })
+
+  test('nuestro portero, al final del desglose (D-153)', () => {
+    const conceded = goal({ scoringTeamId: RIVAL, concedingTeamId: OWN, zone: 'area_chica', goalkeeperPlayerId: 'p2' })
+    expect(goalRows([conceded], match, players)[0]?.breakdown).toBe('Área pequeña · Nuestro portero: Ana Ruiz')
   })
 
   test('en propia puerta de uno del club, gol del rival a su nombre (D-52)', () => {
-    const own = goal({ scoringTeamId: RIVAL, concedingTeamId: OWN, scorerPlayerId: 'p1', playType: 'en_propia_puerta' })
+    const own = goal({ scoringTeamId: RIVAL, concedingTeamId: OWN, scorerPlayerId: 'p1', ownGoal: true })
     expect(goalRows([own], match, players)[0]).toMatchObject({ team: 'Equipo rival-team', scorer: 'Luis Pérez' })
     expect(goalRows([{ ...own, scorerPlayerId: null }], match, players)[0]?.scorer).toBe('—')
   })
@@ -70,9 +80,18 @@ describe('qué pregunta el formulario (5d)', () => {
     expect(shape.asksAssistPlayer).toBe(false)
   })
 
-  test('en propia puerta, el goleador cambia de lado, y no hay tipo ni asistencia (D-52)', () => {
-    expect(formShape({ ...emptyDraft(OWN), ownGoal: true }, isOwn)).toMatchObject({ rivalScorer: true, asksPlayType: false, asksAssist: false })
+  test('en propia puerta, el goleador cambia de lado, y no hay asistencia (D-52); el tipo sigue (D-152)', () => {
+    const shape = formShape({ ...emptyDraft(OWN), ownGoal: true }, isOwn)
+    expect(shape).toMatchObject({ rivalScorer: true, asksAssist: false })
+    expect(shape.playTypeOptions).toHaveLength(5)
     expect(formShape({ ...emptyDraft(RIVAL), ownGoal: true }, isOwn).rivalScorer).toBe(false)
+  })
+
+  test('«Nuestro portero», solo si marca el rival, también en propia puerta de uno del club (D-153)', () => {
+    expect(formShape(emptyDraft(RIVAL), isOwn).asksGoalkeeper).toBe(true)
+    expect(formShape({ ...emptyDraft(RIVAL), ownGoal: true }, isOwn).asksGoalkeeper).toBe(true)
+    expect(formShape(emptyDraft(OWN), isOwn).asksGoalkeeper).toBe(false)
+    expect(formShape({ ...emptyDraft(OWN), ownGoal: true }, isOwn).asksGoalkeeper).toBe(false)
   })
 
   test('en un penalti, sin «Fuera del área» y sin lado del remate; de jugada, con los dos', () => {
@@ -84,7 +103,7 @@ describe('qué pregunta el formulario (5d)', () => {
     expect(open.asksShotSide).toBe(true)
   })
 
-  test('el tipo ofrece los cinco, sin «En propia puerta», que es la casilla', () => {
+  test('el tipo ofrece los cinco: «En propia puerta» es la casilla', () => {
     expect(formShape(emptyDraft(OWN), isOwn).playTypeOptions.map((option) => option.label)).toEqual([
       'De jugada',
       'Falta directa',
@@ -99,10 +118,11 @@ describe('qué pregunta el formulario (5d)', () => {
     expect(tidy(draft, isOwn)).toMatchObject({ scorerPlayerId: 'p1', zone: null, shotSide: null })
     expect(tidy({ ...draft, ownGoal: true, assisted: true, assistPlayerId: 'p2' }, isOwn)).toMatchObject({
       scorerPlayerId: null,
-      playType: null,
+      playType: 'penalti',
       assisted: false,
       assistPlayerId: null,
     })
+    expect(tidy({ ...emptyDraft(RIVAL), goalkeeperPlayerId: 'p1', scoringTeamId: OWN }, isOwn).goalkeeperPlayerId).toBeNull()
   })
 })
 
@@ -128,7 +148,7 @@ describe('un gol de la Federación (D-135, punto 6)', () => {
 })
 
 describe('lo que se guarda: el gol entero (decisión 1 de R7.17)', () => {
-  test('lo vacío va como `null`; la propia puerta, como tipo', () => {
+  test('lo vacío va como `null`; la propia puerta, en su marca', () => {
     expect(goalBody({ ...emptyDraft(OWN), ownGoal: true, comment: '  ' }, null)).toEqual({
       scorerPlayerId: null,
       assistPlayerId: null,
@@ -138,7 +158,9 @@ describe('lo que se guarda: el gol entero (decisión 1 de R7.17)', () => {
       attackSide: null,
       shotSide: null,
       bodyPart: null,
-      playType: 'en_propia_puerta',
+      playType: null,
+      ownGoal: true,
+      goalkeeperPlayerId: null,
       comment: null,
     })
   })
@@ -146,6 +168,8 @@ describe('lo que se guarda: el gol entero (decisión 1 de R7.17)', () => {
   test('un gol guardado vuelve al formulario como estaba', () => {
     const saved = goal({ scorerPlayerId: 'p1', minute: 7, playType: 'tras_corner', zone: 'area_chica', comment: 'rebote' })
     expect(goalBody(draftOf(saved), 7)).toMatchObject({ scorerPlayerId: 'p1', minute: 7, playType: 'tras_corner', zone: 'area_chica', comment: 'rebote' })
+    const conceded = goal({ scoringTeamId: RIVAL, concedingTeamId: OWN, scorerPlayerId: 'p1', ownGoal: true, playType: 'tras_falta', goalkeeperPlayerId: 'p2' })
+    expect(goalBody(draftOf(conceded), null)).toMatchObject({ ownGoal: true, playType: 'tras_falta', goalkeeperPlayerId: 'p2' })
   })
 
   test('el minuto, vacío o de 0 a 120', () => {
@@ -165,6 +189,21 @@ describe('la lista del goleador (R7.3, P6)', () => {
     expect(playerOptions(rows)).toEqual([
       { value: 'p3', label: '1 · Bea Soto' },
       { value: 'p1', label: 'Luis Pérez' },
+    ])
+  })
+})
+
+describe('la lista de «Nuestro portero» (D-153)', () => {
+  test('los que jugaron, porteros o no, también el refuerzo; sin los convocados sin minutos ni los no convocados', () => {
+    const rows = [
+      { playerId: 'p3', name: 'Bea Soto', shirtNumber: '1', state: 'jugado' },
+      { playerId: 'p1', name: 'Luis Pérez', shirtNumber: '9', state: 'convocado' },
+      { playerId: 'p2', name: 'Ana Ruiz', shirtNumber: '—', state: 'jugado', reinforcement: 'Cadete A' },
+      { playerId: 'p4', name: 'Eva Gil', shirtNumber: '—', state: 'none' },
+    ] as LineupRow[]
+    expect(goalkeeperOptions(rows)).toEqual([
+      { value: 'p3', label: '1 · Bea Soto' },
+      { value: 'p2', label: 'Ana Ruiz' },
     ])
   })
 })

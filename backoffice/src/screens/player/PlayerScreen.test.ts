@@ -401,7 +401,7 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
       {
         method: 'POST',
         path: '/absences',
-        body: { playerId: PLAYER, type: 'lesion', startDate: '2026-12-05', expectedReturnDate: null, actualReturnDate: null, comment: 'Esguince' },
+        body: { playerId: PLAYER, type: 'lesion', startDate: '2026-12-05', expectedReturnDate: null, actualReturnDate: null, comment: 'Esguince', cardId: null },
       },
     ])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -486,7 +486,7 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
     await fireEvent.update(within(dialog).getByLabelText('Comentario'), '')
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(sent).toEqual([{ type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: null, comment: null }]))
+    await waitFor(() => expect(sent).toEqual([{ type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: null, comment: null, cardId: null }]))
   })
 
   test('en una temporada pasada sin archivar, sí se apunta y se corrige (D-140)', async () => {
@@ -662,7 +662,7 @@ describe('dar de alta y borrar (plan R8, decisiones 4c a 4e)', () => {
       {
         method: 'PUT',
         path: '/absences/lesion',
-        body: { type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: '2026-12-10', comment: 'Tobillo' },
+        body: { type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: '2026-12-10', comment: 'Tobillo', cardId: null },
       },
     ])
   })

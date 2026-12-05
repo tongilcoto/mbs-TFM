@@ -1038,7 +1038,7 @@ describe('la pestaña Plantilla (plan R6, §3)', () => {
 
       await waitFor(() => expect(server.asked).toContain('DELETE /players/a'))
       expect(server.sentAbsences).toEqual([
-        { path: '/absences/lesion', body: { type: 'lesion', startDate: '2026-09-01', expectedReturnDate: null, actualReturnDate: madridToday(), comment: 'Rodilla' } },
+        { path: '/absences/lesion', body: { type: 'lesion', startDate: '2026-09-01', expectedReturnDate: null, actualReturnDate: madridToday(), comment: 'Rodilla', cardId: null } },
       ])
       expect(server.asked.indexOf('PUT /absences/lesion')).toBeLessThan(server.asked.indexOf('DELETE /players/a'))
     })

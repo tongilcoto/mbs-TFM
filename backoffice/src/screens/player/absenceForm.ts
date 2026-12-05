@@ -17,6 +17,9 @@ export interface AbsenceDraft {
   expectedReturnDate?: string
   actualReturnDate?: string
   comment: string
+  // La tarjeta que provocó la sanción (D-154): la pone «Apuntar sanción», el club no la escribe. Corregir la
+  // ausencia la conserva; si deja de ser una sanción, se va.
+  cardId?: string
 }
 
 export type AbsenceField = 'group' | 'reason' | 'startDate' | 'expectedReturnDate' | 'actualReturnDate'
@@ -38,6 +41,7 @@ export function absenceDraftOf(absence: Absence): AbsenceDraft {
     expectedReturnDate: absence.expectedReturnDate ?? undefined,
     actualReturnDate: absence.actualReturnDate ?? undefined,
     comment: absence.comment ?? '',
+    cardId: absence.cardId ?? undefined,
   }
 }
 
@@ -64,7 +68,7 @@ export function absenceProblems(draft: AbsenceDraft, season: Pick<Season, 'start
   return problems
 }
 
-// La ausencia entera (D-139): lo que está vacío se manda vacío. El comentario, sin espacios por los lados.
+// La ausencia entera (D-139): lo que está vacío se manda vacío; también la tarjeta, que sin mandarla se pierde. El comentario, sin espacios por los lados.
 export function absenceBody(draft: AbsenceDraft): AbsenceBody | undefined {
   const type = typeOf(draft)
   if (!type || !draft.startDate) return undefined
@@ -75,6 +79,7 @@ export function absenceBody(draft: AbsenceDraft): AbsenceBody | undefined {
     expectedReturnDate: draft.expectedReturnDate ?? null,
     actualReturnDate: draft.actualReturnDate ?? null,
     comment: comment === '' ? null : comment,
+    cardId: type === 'sancion' ? (draft.cardId ?? null) : null,
   }
 }
 

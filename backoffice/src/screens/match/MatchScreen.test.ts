@@ -186,6 +186,7 @@ const goal = (id: string, fields: Record<string, unknown> = {}) => ({
   scoringTeamId: TEAM,
   concedingTeamId: RIVAL,
   assisted: false,
+  ownGoal: false,
   comment: null,
   fromReport: false,
   createdAt: 'x',
@@ -351,8 +352,8 @@ describe('lo apuntado', () => {
   test('los goles y las tarjetas, con sus nombres', async () => {
     fakeServer({
       goals: [
-        { id: 'g1', matchId: MATCH, scoringTeamId: TEAM, concedingTeamId: RIVAL, scorerPlayerId: 'p1', minute: 23, assisted: false, comment: 'De cabeza tras rechace', fromReport: true, createdAt: 'x', updatedAt: 'x' },
-        { id: 'g2', matchId: MATCH, scoringTeamId: RIVAL, concedingTeamId: TEAM, minute: 80, assisted: false, comment: null, fromReport: true, createdAt: 'x', updatedAt: 'x' },
+        { id: 'g1', matchId: MATCH, scoringTeamId: TEAM, concedingTeamId: RIVAL, scorerPlayerId: 'p1', minute: 23, assisted: false, ownGoal: false, comment: 'De cabeza tras rechace', fromReport: true, createdAt: 'x', updatedAt: 'x' },
+        { id: 'g2', matchId: MATCH, scoringTeamId: RIVAL, concedingTeamId: TEAM, minute: 80, assisted: false, ownGoal: false, comment: null, fromReport: true, createdAt: 'x', updatedAt: 'x' },
       ],
       cards: [{ id: 'c1', playerId: 'p2', matchId: MATCH, teamId: TEAM, type: 'roja', isSecondYellow: true, minute: 60, comment: null, fromReport: true, createdAt: 'x', updatedAt: 'x' }],
     })
@@ -797,7 +798,7 @@ describe('los goles (R7.17)', () => {
     expect(form().getByRole('radio', { name: 'Celtic A' })).toBeChecked()
     await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(goalWrites()).toEqual([{ method: 'POST', path: '/goals', body: { matchId: MATCH, scoringTeamId: TEAM, assisted: false } }]))
+    await waitFor(() => expect(goalWrites()).toEqual([{ method: 'POST', path: '/goals', body: { matchId: MATCH, scoringTeamId: TEAM, assisted: false, ownGoal: false } }]))
     const row = within(await screen.findByRole('table', { name: 'Goles' })).getAllByRole('row')[1]!
     expect(row).toHaveTextContent('Sin elegir')
   })
@@ -814,18 +815,36 @@ describe('los goles (R7.17)', () => {
     expect(scorer).toBeDisabled()
   })
 
-  test('en propia puerta, no pregunta el tipo ni la asistencia; y se guarda como tipo', async () => {
+  test('en propia puerta, sigue preguntando el tipo y no la asistencia; y se guarda en su marca (D-152)', async () => {
     fakeServer()
     await openReport()
     await title()
 
     await fireEvent.click(screen.getByRole('button', { name: '+ Añadir gol' }))
-    expect(form().getByText('Tipo de jugada')).toBeInTheDocument()
     await fireEvent.click(form().getByRole('checkbox', { name: 'En propia puerta' }))
-    expect(form().queryByText('Tipo de jugada')).not.toBeInTheDocument()
+    expect(form().getByText('Tipo de jugada')).toBeInTheDocument()
     expect(form().queryByRole('checkbox', { name: 'Con asistencia' })).not.toBeInTheDocument()
+    await fireEvent.click(form().getByRole('combobox', { name: 'Tipo de jugada' }))
+    await fireEvent.mouseDown(await screen.findByRole('option', { name: 'Tras un córner' }))
     await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
-    await waitFor(() => expect(goalWrites()[0]?.body).toMatchObject({ playType: 'en_propia_puerta' }))
+    await waitFor(() => expect(goalWrites()[0]?.body).toMatchObject({ ownGoal: true, playType: 'tras_corner' }))
+  })
+
+  test('«Nuestro portero», solo en un gol del rival, vacío y con los que jugaron; se guarda (D-153)', async () => {
+    fakeServer({ appearances: [appearance('p1'), appearance('p2', { status: 'convocado_sin_minutos' })] })
+    await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('button', { name: '+ Añadir gol' }))
+    expect(form().queryByRole('combobox', { name: 'Nuestro portero' })).not.toBeInTheDocument()
+    await fireEvent.click(form().getByRole('radio', { name: 'C.D. Los Almendros B' }))
+    const goalkeeper = form().getByRole('combobox', { name: 'Nuestro portero' })
+    expect(goalkeeper).toHaveTextContent('Sin elegir')
+    await fireEvent.click(goalkeeper)
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['9 · Luis Pérez'])
+    await fireEvent.mouseDown(screen.getByRole('option', { name: '9 · Luis Pérez' }))
+    await fireEvent.click(form().getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(goalWrites()[0]?.body).toMatchObject({ ownGoal: false, goalkeeperPlayerId: 'p1' }))
   })
 
   test('un minuto de más de 120 no se guarda, y el campo dice por qué', async () => {
@@ -866,6 +885,8 @@ describe('los goles (R7.17)', () => {
             shotSide: null,
             bodyPart: null,
             playType: 'tras_corner',
+            ownGoal: false,
+            goalkeeperPlayerId: null,
             comment: 'rebote',
           },
         },

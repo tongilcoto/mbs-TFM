@@ -476,13 +476,16 @@ Then(
   async function (this: ScenarioWorld, which: string) {
     const teamId = which === 'del club' ? ownTeamId(this) : await rivalTeamIdOf(this)
     const scorer = which === 'del club' ? null : filled(this).scorer!.id
-    await storedIs(this, await newGoal(this), { scoringTeamId: teamId, playType: 'en_propia_puerta', scorerPlayerId: scorer })
+    await storedIs(this, await newGoal(this), { scoringTeamId: teamId, ownGoal: true, scorerPlayerId: scorer })
   },
 )
 
 Then('la fila del gol dice que fue en propia puerta', async function (this: ScenarioWorld) {
   const goal = await newGoal(this)
-  await this.check('el tipo', () => becomes(this.page, async () => (await cellsOf(this, goal.id)).type, 'En propia puerta', 'el tipo'))
+  // «En propia puerta», y detrás la jugada del rival si se eligió (D-152): «En propia puerta · Tras un córner».
+  await this.check('el tipo', () =>
+    becomes(this.page, async () => (await cellsOf(this, goal.id)).type.startsWith('En propia puerta'), true, 'el tipo empieza por «En propia puerta»'),
+  )
 })
 
 /** El gol del que habla el escenario. */
