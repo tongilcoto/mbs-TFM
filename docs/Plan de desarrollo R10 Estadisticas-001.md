@@ -431,6 +431,30 @@ formulario pregunta **«¿Es esta la sanción de esta tarjeta?»**:
 
 Con una sanción abierta **ligada a otra tarjeta**, no se pregunta: decisión 13.
 
+### Subfase `R10.13b`–`R10.13d` · Los enlaces de la portada llevan al acta
+
+*(Pedida por el desarrollador el 2026-12-05, al ver la `R10.13`: con la R10 la web llega a lo que hace falta para ir
+a producción, y el entrenador trabaja en el acta: los convocados del próximo partido, lo que pasó en los anteriores. El
+acta ya enlaza a su jornada y al calendario del equipo.)* Hoy cada cuadro de la racha y el próximo partido llevan a su
+jornada (decisión 6 de la R5), y el último partido no lleva a ningún sitio. El último y el próximo traen su partido;
+**la racha no**: cada cuadro solo sabe su jornada y su resultado, así que el servidor tiene que mandar también el
+partido.
+
+**Decisión 15 · El descanso sigue llevando a su jornada.** El cuadro del descanso de la racha, y el próximo cuando dice
+«Descansa · jornada N», llevan a la jornada, como hoy: el acta del partido contra el equipo ficticio (`D-105`) está
+vacía, y en la jornada se ve cómo quedó la clasificación. *(Se vieron también: sin enlace, o al acta vacía.)*
+
+**Decisión 16 · La racha de la pestaña Estadísticas también lleva al acta.** Las tres rachas de «Rendimiento» (Total,
+En casa, Fuera), como en la portada, y el descanso a su jornada: es el mismo equipo y el mismo entrenador. La racha de
+la clasificación sigue sin enlaces (decisión 6 de la R5): cada fila es de un equipo, casi todos rivales. *(Se vio
+también dejarla sin enlace.)*
+
+**Decisión 17 · Cada cuadro dice adónde lleva.** «Victoria en la jornada 7 · ver el acta», al pasar el ratón y para el
+lector de pantalla; el descanso, «Descansó en la jornada 6», como estaba. El último y el próximo, enteros como enlace,
+con su propio texto por nombre. *(Se vio también dejar el texto de hoy.)*
+
+Las tres, en `DW-45`.
+
 ### Ya decidido antes: la doble amarilla no suma para el ciclo
 
 La pregunta de si la primera amarilla de una doble amarilla suma para el ciclo la respondió `D-45`: la doble amarilla
@@ -522,6 +546,9 @@ fase D.
 | `R10.12` | **Quitar el bloqueo**: los tipos de datos sacados otra vez del catálogo (el gol y la ausencia cambiaron en `R10.5` y `R10.6`); en la ventana del gol, «En propia puerta» como casilla aparte, «Tipo de jugada» siempre a la vista, y «Nuestro portero» en los goles del rival (decisiones 5 y 8). Con eso, juntos: `migrate-tenants` (migraciones 30 y 31), reinstalar la ingesta (`install.sh main`) y relanzar el servidor |
 | `R10.12b` | **«Área pequeña» y «Área grande»** en la ventana del gol, en un commit aparte (decisión 2) |
 | `R10.13` | **La pestaña Estadísticas, sin el desglose**: la pestaña entre «Resultados» y «Plantilla», con su ruta; los recuadros «Equipo» y «Liga» (el mejor del equipo, en ámbar); «Rendimiento», con la pieza de la racha de la clasificación; y el texto sin partidos jugados |
+| `R10.13b` | **Las decisiones de los enlaces de la portada** (15 a 17, en §4), pedidas al ver la `R10.13`: `DW-45` |
+| `R10.13c` | **El servidor**: cada cuadro de la racha lleva su partido (`FormEntry.matchId`), en la portada, la clasificación y el rendimiento; en el catálogo y en la bitácora del backend. Hay que relanzar el servidor |
+| `R10.13d` | **La web**: en la portada, cada cuadro de la racha, el último y el próximo llevan al acta, y el descanso a su jornada; la racha de «Rendimiento», igual; el texto «· ver el acta». Las pruebas y los pasos de los escenarios de la portada que esperaban la jornada, al día |
 | `R10.14` | **Los dibujos y el desglose**: la carpeta de los SVG con su README (decisión 6), con los iconos del desarrollador; y el bloque de goles marcados y encajados (decisión 2): el área, la figura, los iconos, los colores y las cifras en texto |
 | `R10.15` | **La Plantilla**: las nueve columnas, el ⚠ con sus partidos al pasar el ratón, y la tabla que se desplaza de lado (decisión 4) |
 | `R10.16` | **La ficha del jugador**: sus cifras, el «Total de la temporada» y una sección por equipo, y sus tres secciones de goles con la pieza del desglose (decisión 7) |
@@ -553,6 +580,7 @@ fase D.
 | **R10.12b** | ✅ 2026-12-05 | «Área pequeña» y «Área grande» (`9719460`): los nombres llegan del catálogo; cambian las pruebas de piezas y los pasos de los escenarios que los nombraban |
 | **R10.12** | ✅ 2026-12-05 | Los tipos de la web, otra vez del catálogo. En la ventana del gol, «En propia puerta» ya no esconde «Tipo de jugada» (la jugada del rival, `D-152`) y se manda en `ownGoal`; «Nuestro portero», solo si marca el rival (también en propia puerta de uno del club), vacío y con los de «Jugado» en la convocatoria, refuerzo incluido (`D-153`). En la tabla, «En propia puerta · Tras un córner» y «Nuestro portero: …» al final del desglose. **Encontrado al hacerlo**: corregir una sanción o darla de alta sin mandar `cardId` la desligaba de su tarjeta; ahora la web la devuelve, y la quita si deja de ser sanción. **893 pruebas de piezas**. El desarrollador migró (30 y 31), reinstaló la ingesta (`install.sh main`), relanzó el servidor y lo vio en el navegador |
 | **R10.13** | ✅ 2026-12-05 | La pestaña Estadísticas, entre Resultados y Plantilla (`…/estadisticas`), sin el desglose: «Equipo», los 3 goleadores de las actas con enlace a su ficha y su media («Prom.: — » sin jugados); «Liga», los 3 primeros con el puesto compartido y, en ámbar, el mejor del equipo (en su fila si ya está arriba; si no, debajo, buscándolo en las páginas siguientes del ranking); «Rendimiento», con `StreakBoxes`; y el texto sin partidos jugados. Al verlo, el desarrollador pidió títulos de sección más grandes que los nombres. Los nombres de la liga, como los publica la federación («Apellidos, Nombre»). **911 pruebas de piezas** |
+| **R10.13b** | ✅ 2026-12-05 | Pedida por el desarrollador al ver la `R10.13`: la portada lleva al acta, que es donde trabaja el entrenador y lo que hace falta para ir a producción. Tres decisiones, una a una (15 a 17 en §4): el descanso, a su jornada; la racha de Estadísticas, también al acta; y «· ver el acta» en el texto de cada cuadro. En `DW-45`. Encontrado al mirarlo: el último y el próximo ya traen su partido, la racha no; de ahí la `R10.13c` en el servidor |
 
 ---
 
