@@ -1,0 +1,302 @@
+{
+  "title": "R10.11 · el cierre de la fase B: el gol, la sanción con su tarjeta, los goleadores, las cifras y los avisos",
+  "filter": "AbsenceEndpointTests|AbsenceTests|FederationPlayerMatching|GoalEndpointTests|GoalUseCaseTests|IngestMatchReports|LeagueScorerEndpointTests|LeagueScorerTests|MatchReportIngestion|MatchReportTests|MigrationIntegrity|PlayerStatisticsEndpointTests|PlayerStatisticsTests|RFFMMatchReportParser|RFFMTeamSheet|SanctionNoticeEndpointTests|SanctionNoticeTests|TeamStatisticsEndpointTests|TeamStatisticsTests",
+  "mutations": [
+    {
+      "id": "D1-propia-con-asistencia",
+      "description": "un gol en propia puerta admite asistencia (D-52)",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "if goal.ownGoal, goal.assisted || goal.assist != nil {",
+      "replace": "if false, goal.assisted || goal.assist != nil {",
+      "filter": "MatchReportTests|GoalUseCaseTests"
+    },
+    {
+      "id": "D2-marca-del-acta-libre",
+      "description": "en un gol del acta se pone o se quita la propia puerta (D-152)",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "guard new.ownGoal == old.ownGoal else { throw DomainError.lockedByMatchReport(field: \"ownGoal\") }",
+      "replace": "_ = new.ownGoal",
+      "filter": "MatchReportTests"
+    },
+    {
+      "id": "D3-penalti-del-acta-libre",
+      "description": "en un gol del acta se pone o se quita el penalti (D-135)",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "guard (old.playType == .penalti) == (new.playType == .penalti) else {",
+      "replace": "guard true else {",
+      "filter": "MatchReportTests|GoalUseCaseTests"
+    },
+    {
+      "id": "D4-goleador-del-lado-que-marca",
+      "description": "el goleador de la propia puerta, del equipo que marca (D-52)",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "public var scorerTeamID: TeamID { ownGoal ? concedingTeamID : scoringTeamID }",
+      "replace": "public var scorerTeamID: TeamID { scoringTeamID }",
+      "filter": "GoalUseCaseTests|IngestMatchReports|PlayerStatisticsTests"
+    },
+    {
+      "id": "A1-portero-en-gol-propio",
+      "description": "«nuestro portero» en un gol que marca el club (D-153)",
+      "file": "Sources/Application/Goals.swift",
+      "find": "guard context.ownTeams.contains(goal.concedingTeamID) else {",
+      "replace": "guard true else {",
+      "filter": "GoalUseCaseTests|GoalEndpointTests"
+    },
+    {
+      "id": "A2-portero-de-otra-temporada",
+      "description": "«nuestro portero» de otra temporada (D-128)",
+      "file": "Sources/Application/Goals.swift",
+      "find": "try await requirePlayer(goalkeeper, field: \"goalkeeperPlayerId\", in: context)",
+      "replace": "_ = goalkeeper",
+      "filter": "GoalUseCaseTests"
+    },
+    {
+      "id": "A3-marca-perdida",
+      "description": "la marca de propia puerta del cuerpo no llega al gol",
+      "file": "Sources/Application/Goals.swift",
+      "find": "ownGoal: ownGoal ?? false, goalkeeper: goalkeeper,",
+      "replace": "ownGoal: false, goalkeeper: goalkeeper,",
+      "filter": "GoalUseCaseTests|GoalEndpointTests"
+    },
+    {
+      "id": "F1-102-sin-marca",
+      "description": "el gol 102 de la RFFM llega sin la marca",
+      "file": "Sources/Federation/RFFMMatchReportParser.swift",
+      "find": "                ownGoal = true",
+      "replace": "                ownGoal = false",
+      "filter": "RFFMMatchReportParser"
+    },
+    {
+      "id": "I1-goleador-del-lado-que-marca",
+      "description": "la carga busca al de propia puerta en el equipo que marca",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "let scorerSide = published.ownGoal ? other(published.side) : published.side",
+      "replace": "let scorerSide = published.side",
+      "filter": "IngestMatchReports|MatchReportIngestion"
+    },
+    {
+      "id": "I2-carga-sin-marca",
+      "description": "la carga escribe el gol en propia puerta sin la marca",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "scorer: scorer, minute: minute, playType: published.playType, ownGoal: published.ownGoal,",
+      "replace": "scorer: scorer, minute: minute, playType: published.playType, ownGoal: false,",
+      "filter": "IngestMatchReports|MatchReportIngestion"
+    },
+    {
+      "id": "P1-migracion-sin-mover",
+      "description": "la 30ª no vacía el tipo de los goles en propia puerta",
+      "file": "Sources/Persistence/GoalOwnGoalMigration.swift",
+      "find": "SET own_goal = true, play_type = NULL",
+      "replace": "SET own_goal = true",
+      "filter": "MigrationIntegrity"
+    },
+    {
+      "id": "P2-marca-sin-guardar",
+      "description": "la marca no se guarda",
+      "file": "Sources/Persistence/MatchReportRecords.swift",
+      "find": "        ownGoal = goal.ownGoal\n",
+      "replace": "        ownGoal = false\n",
+      "filter": "GoalEndpointTests"
+    },
+    {
+      "id": "P3-portero-sin-guardar",
+      "description": "«nuestro portero» no se guarda",
+      "file": "Sources/Persistence/MatchReportRecords.swift",
+      "find": "$goalkeeper.id = goal.goalkeeper?.raw",
+      "replace": "$goalkeeper.id = nil",
+      "filter": "GoalEndpointTests"
+    },
+    {
+      "id": "P4-filtro-del-portero",
+      "description": "el filtro de «nuestro portero» no filtra",
+      "file": "Sources/Persistence/MatchReportRecords.swift",
+      "find": "if let id = filter.goalkeeper { conditions.append(\"g.goalkeeper_player_id = \\(bind: id.raw)\") }",
+      "replace": "if let id = filter.goalkeeper { _ = id }",
+      "filter": "PlayerStatisticsEndpointTests"
+    },
+    {
+      "id": "AB1-tarjeta-en-una-lesion",
+      "description": "la tarjeta va en cualquier ausencia (D-154)",
+      "file": "Sources/Domain/Absence.swift",
+      "find": "guard card == nil || type == .sancion else {",
+      "replace": "guard true else {",
+      "filter": "AbsenceTests|AbsenceEndpointTests"
+    },
+    {
+      "id": "AB2-tarjeta-de-otro",
+      "description": "la tarjeta de otro jugador vale (D-154)",
+      "file": "Sources/Application/Absences.swift",
+      "find": "guard found.playerID == absence.playerID else {",
+      "replace": "guard true else {",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "AB3-tarjeta-borrada-se-vuelve-a-mirar",
+      "description": "al corregir, la tarjeta que ya tenía se vuelve a comprobar",
+      "file": "Sources/Application/Absences.swift",
+      "find": "guard let card, card != previous else { return }",
+      "replace": "guard let card else { return }",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "AB4-tarjeta-sin-guardar",
+      "description": "la tarjeta de la sanción no se guarda",
+      "file": "Sources/Persistence/AbsenceRecord.swift",
+      "find": "$card.id = absence.card?.raw",
+      "replace": "$card.id = nil",
+      "filter": "AbsenceEndpointTests"
+    },
+    {
+      "id": "L1-empates-sin-compartir",
+      "description": "los empatados no comparten puesto (D-156)",
+      "file": "Sources/Domain/LeagueScorer.swift",
+      "find": "} else if index > 0, ranking[index - 1].goals == row.goals, ranking[index - 1].rank == nil {",
+      "replace": "} else if false {",
+      "filter": "LeagueScorerTests|LeagueScorerEndpointTests"
+    },
+    {
+      "id": "L2-rffm-casa-por-nombre",
+      "description": "el ranking de la RFFM casa también por el nombre (D-157)",
+      "file": "Sources/Federation/RFFMFederationClient.swift",
+      "find": "FederationPlayerMatching.byCodeOnly(published, against: ours)",
+      "replace": "FederationPlayerMatching.byCodeThenName(published, against: ours)",
+      "filter": "RFFMTeamSheet"
+    },
+    {
+      "id": "L3-solo-por-codigo-por-nombre",
+      "description": "la regla solo por el código casa por el nombre (D-157)",
+      "file": "Sources/Application/FederationPlayerMatching.swift",
+      "find": "                  let found = ours.first(where: { $0.federationPlayerID == code }) else { return .none }",
+      "replace": "                  let found = ours.first(where: { $0.federationPlayerID == code }) else { return byName(query, against: ours) }",
+      "filter": "FederationPlayerMatching"
+    },
+    {
+      "id": "L4-puesto-de-la-pagina",
+      "description": "el puesto se cuenta en la página, no en el ranking",
+      "file": "Sources/Application/ListLeagueScorers.swift",
+      "find": "position: positions[$0], player:",
+      "replace": "position: $0 - start + 1, player:",
+      "filter": "LeagueScorerEndpointTests"
+    },
+    {
+      "id": "T1-penalti-en-el-area",
+      "description": "el penalti cuenta en su zona (plan R10, decisión 2)",
+      "file": "Sources/Domain/TeamStatistics.swift",
+      "find": "        if goal.playType == .penalti {\n            zone.penalti.add(goal)",
+      "replace": "        if false {\n            zone.penalti.add(goal)",
+      "filter": "TeamStatisticsTests"
+    },
+    {
+      "id": "T2-empate-sin-punto",
+      "description": "el empate no da punto",
+      "file": "Sources/Domain/TeamStatistics.swift",
+      "find": "points: won * 3 + drawn,",
+      "replace": "points: won * 3,",
+      "filter": "TeamStatisticsTests|TeamStatisticsEndpointTests"
+    },
+    {
+      "id": "T3-todos-completados",
+      "description": "todos los goles cuentan como completados",
+      "file": "Sources/Domain/TeamStatistics.swift",
+      "find": "if hasData { completed += 1 }",
+      "replace": "completed += 1",
+      "filter": "TeamStatisticsTests|TeamStatisticsEndpointTests"
+    },
+    {
+      "id": "T4-cifra-sin-propia-puerta",
+      "description": "las cifras no cuentan la propia puerta (D-152)",
+      "file": "Sources/Domain/TeamStatistics.swift",
+      "find": "        goals += 1\n        if goal.ownGoal { ownGoals += 1 }",
+      "replace": "        goals += 1",
+      "filter": "TeamStatisticsTests|TeamStatisticsEndpointTests"
+    },
+    {
+      "id": "T5-racha-de-casa-con-todo",
+      "description": "la racha de casa lleva también los de fuera",
+      "file": "Sources/Domain/TeamStatistics.swift",
+      "find": "home: line(played.filter(\\.home), form: notRest.filter { $0.homeTeamID == team }),",
+      "replace": "home: line(played.filter(\\.home), form: notRest),",
+      "filter": "TeamStatisticsTests"
+    },
+    {
+      "id": "PS1-ultimo-tramo-sin-anchura",
+      "description": "pasado el último tramo, la anchura es el umbral (D-155)",
+      "file": "Sources/Domain/PlayerStatistics.swift",
+      "find": "return thresholds.count > 1 ? last - thresholds[thresholds.count - 2] : last",
+      "replace": "return last",
+      "filter": "PlayerStatisticsTests|SanctionNoticeTests"
+    },
+    {
+      "id": "PS2-aviso-sin-banquillo",
+      "description": "el ⚠ sale con cualquier gol",
+      "file": "Sources/Domain/PlayerStatistics.swift",
+      "find": "!$0.ownGoal && bench.contains($0.matchID)",
+      "replace": "!$0.ownGoal",
+      "filter": "PlayerStatisticsTests"
+    },
+    {
+      "id": "PS3-equipo-sin-filtrar",
+      "description": "las cifras con un equipo cuentan los de todos (D-128)",
+      "file": "Sources/Domain/PlayerStatistics.swift",
+      "find": "func mine(_ id: TeamID) -> Bool { team == nil || team == id }",
+      "replace": "func mine(_ id: TeamID) -> Bool { true }",
+      "filter": "PlayerStatisticsTests"
+    },
+    {
+      "id": "PS4-goles-con-propia",
+      "description": "los goles cuentan los de propia puerta (D-52)",
+      "file": "Sources/Domain/PlayerStatistics.swift",
+      "find": "goals: scored.filter { !$0.ownGoal }.count,",
+      "replace": "goals: scored.count,",
+      "filter": "PlayerStatisticsTests"
+    },
+    {
+      "id": "SN1-toda-amarilla-sanciona",
+      "description": "cada amarilla provoca sanción (D-155)",
+      "file": "Sources/Domain/SanctionNotice.swift",
+      "find": "if cycle.isThreshold(yellows) {",
+      "replace": "if true {",
+      "filter": "SanctionNoticeTests|SanctionNoticeEndpointTests"
+    },
+    {
+      "id": "SN2-doble-como-directa",
+      "description": "la doble amarilla se avisa como roja directa (D-45)",
+      "file": "Sources/Domain/SanctionNotice.swift",
+      "find": "card: card, reason: card.isSecondYellow ? .dobleAmarilla : .rojaDirecta, yellowNumber: nil))",
+      "replace": "card: card, reason: .rojaDirecta, yellowNumber: nil))",
+      "filter": "SanctionNoticeTests"
+    },
+    {
+      "id": "SN3-siempre-vigente",
+      "description": "la sanción ligada siempre está vigente (D-51)",
+      "file": "Sources/Domain/SanctionNotice.swift",
+      "find": "return triggers(cards, cycle: cycle).contains { $0.card.id == card } ? .vigente : .yaNoSanciona",
+      "replace": "return .vigente",
+      "filter": "SanctionNoticeTests|SanctionNoticeEndpointTests"
+    },
+    {
+      "id": "SN4-aviso-atendido-sigue",
+      "description": "la sanción ligada no apaga su aviso (D-154)",
+      "file": "Sources/Application/SanctionNotices.swift",
+      "find": "where !attended.contains(trigger.card.id) {",
+      "replace": "where true {",
+      "filter": "SanctionNoticeEndpointTests"
+    },
+    {
+      "id": "SN5-ambito-doble",
+      "description": "con partido y jugador a la vez, vale el partido",
+      "file": "Sources/HTTPAdapter/SanctionNoticeHandler.swift",
+      "find": "case (let match?, nil):",
+      "replace": "case (let match?, _):",
+      "filter": "SanctionNoticeEndpointTests"
+    },
+    {
+      "id": "SN6-borrada-como-vigente",
+      "description": "la tarjeta borrada se dice vigente",
+      "file": "Sources/HTTPAdapter/AbsenceHandler.swift",
+      "find": "case .tarjetaBorrada: .tarjeta_borrada",
+      "replace": "case .tarjetaBorrada: .vigente",
+      "filter": "SanctionNoticeEndpointTests"
+    }
+  ]
+}

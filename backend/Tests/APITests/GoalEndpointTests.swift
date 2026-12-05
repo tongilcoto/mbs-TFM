@@ -119,9 +119,10 @@ struct GoalEndpointTests {
         try await A.withSeededClub(slug: Self.slug) { app, s in
             let extra = #""scorerPlayerId": "\#(s.juan)", "ownGoal": true, "playType": "tras_corner", "#
                 + #""goalkeeperPlayerId": "\#(s.pedro)""#
-            try await Self.send(app, .POST, "/v1/goals", json: Self.goalJSON(s, team: s.rival, extra: extra)) {
-                (response: TestingHTTPResponse) async throws in
-                #expect(response.status == .created)
+            let id = try await Self.create(app, Self.goalJSON(s, team: s.rival, extra: extra))
+            // Leído otra vez, de la base: el alta responde con lo que tiene en memoria (R10.11, P2 y P3).
+            try await Self.send(app, .GET, "/v1/goals/\(id)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
                 let goal = try A.decode(Components.Schemas.GoalResponse.self, response)
                 #expect(goal.ownGoal)
                 #expect(goal.playType == .tras_corner)

@@ -19,8 +19,8 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: fase A cerrada** (`R10.1` a `R10.3`, 2026-12-04); sigue el servidor (`R10.4`), en
-> `feature/r10-estadisticas-backend-1`.
+> **Estado del documento: fases A y B cerradas** (`R10.1` a `R10.11`, 2026-12-05), en
+> `feature/r10-estadisticas-backend-1`; sigue la web (fase C).
 
 ---
 
@@ -535,7 +535,7 @@ README del backend en su paso.)*
 | **R10.8b** | ✅ 2026-12-04 | Pedido por el desarrollador al revisar `R10.8`: la racha del rendimiento, **la misma de la clasificación y la portada** (`FormEntry`, con el número de cada jornada; `Form.of`), para que la web use la misma pieza; en la total, el descanso cuenta (`D-114`); en casa y fuera, solo sus partidos |
 | **R10.9** | ✅ 2026-12-05 | `listTeamPlayerStats` y `getPlayerStats` servidos (**58 de las 94**). En el dominio, `YellowCycle` (lo que falta para el final del tramo; pasado el último, su anchura, `D-155`) y `PlayerEvents` (las cifras de un jugador, en total o con un equipo: el gol en propia puerta, del equipo que encaja; los partidos del ⚠, sin repetir). Las amarillas de «Sanción a», en toda la competición de la inscripción. El filtro de goles por «nuestro portero», solo para el servidor. El rival del ⚠, con el nombre del club y la letra (`D-111`). **1460 tests** (1457 + 3 omitidos), censo en `0` |
 | **R10.10** | ✅ 2026-12-05 | `listSanctionNotices` servido (**59 de las 94**). En el dominio, `SanctionNotices`: cada roja directa y cada doble amarilla, y la amarilla que llega al final de un tramo, contando las de la competición en el orden en que las vio (día, minuto, alta), sin las de una doble (`D-45`); y cómo está una sanción ligada (`vigente`, `tarjeta_borrada`, `ya_no_sanciona`), que va en cada ausencia como `cardCheck`, calculado al leer. **Precisado al escribirlo**: el aviso se apaga con una sanción ligada en curso **o ya cumplida** (`D-154` decía «viva»). **1473 tests** (1470 + 3 omitidos), censo en `0`. Una prueba de la R6 falla de vez en cuando por azar (la firma de la foto que ya empieza por «A»), sin relación con la rebanada: anotada para arreglarla aparte |
-| **R10.11** | 🚧 | |
+| **R10.11** | ✅ 2026-12-05 | El cierre de la fase B. **Mutación 37/37** (`Tools/Mutate/Catalogs/R10-11.json`, sobre el código final): en la primera pasada sobrevivieron dos (la marca y el portero sin guardar), porque el alta del gol responde con lo que tiene en memoria; la prueba ahora lo vuelve a leer. **1473 tests** (1470 + 3 omitidos), censo en `0`, **59 de las 94**. Aparte (`84531f8`), la prueba de la firma de la foto que fallaba al azar. `AGENTS.md`, con la R10. **Hasta la fase C, no relanzar el servidor ni pasar `migrate-tenants`**: la web de hoy no manda `ownGoal` al corregir un gol |
 
 ---
 
