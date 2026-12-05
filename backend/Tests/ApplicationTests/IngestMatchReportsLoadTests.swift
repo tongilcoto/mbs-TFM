@@ -783,7 +783,7 @@ struct IngestMatchReportsLoadTests {
 
     // ── Los minutos, con los cambios del acta (D-146, D-147) ──────────────────
 
-    /// El cadete de estas pruebas, con línea: su federación apunta los cambios, 80 minutos.
+    /// El cadete de estas pruebas, con línea y «sí»: su federación apunta los cambios, 80 minutos.
     static let withLine = MatchDurations(text: "RFFM futbol_11 cadete 80 sí")
 
     /// Siembra, corre la pasada con el acta y las duraciones que se le den, y da los minutos de cada código.
@@ -848,9 +848,10 @@ struct IngestMatchReportsLoadTests {
         #expect(minutes["11"] == 80)
     }
 
-    @Test("sin línea para su competición, o sin fichero, no se calculan")
+    @Test("sin línea para su competición, con «no» en la quinta columna, o sin fichero, no se calculan (D-158)")
     func noMinutesWithoutLine() async throws {
-        for durations in [MatchDurations(text: "RFFM futbol_11 senior 90 sí"), nil] {
+        for durations in [MatchDurations(text: "RFFM futbol_11 senior 90 sí"),
+                          MatchDurations(text: "RFFM futbol_11 cadete 80 no"), nil] {
             let f = try await T.seed()
             try await Self.markSynced(f, f.cadeteA)
             let minutes = try await Self.minutes(f, [Self.player(.home, "11", "GARCÍA, JUAN")], durations: durations)

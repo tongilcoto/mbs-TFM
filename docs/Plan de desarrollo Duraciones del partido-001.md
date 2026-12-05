@@ -177,7 +177,8 @@ Tras la fase D de la R10, con esta rama fusionada:
 | Paso | Qué | Commit |
 |------|-----|--------|
 | `DP.0` | Las cuatro decisiones, este plan y las bitácoras (`D-158` a `D-161`; enmiendas a `D-145`, `D-146` y `DW-35`) | `f6100b6` |
-| `DP.1` | `MatchDurations` lee cinco datos: la quinta columna, `sí` (o `si`) o `no`, da `minutesFromReport`; la línea de cuatro, mala (`notFiveFields`), y una quinta que no es `sí` ni `no`, también (`invalidMinutesFromReport`). El fichero, con la quinta columna en juvenil y senior. Pruebas: el dominio (cinco), el fichero del repositorio, y los textos de las pruebas de la aplicación y del log con cinco datos. La batería entera en verde: **1474** en el XML (1471 + 3 omitidos) | — |
+| `DP.1` | `MatchDurations` lee cinco datos: la quinta columna, `sí` (o `si`) o `no`, da `minutesFromReport`; la línea de cuatro, mala (`notFiveFields`), y una quinta que no es `sí` ni `no`, también (`invalidMinutesFromReport`). El fichero, con la quinta columna en juvenil y senior. Pruebas: el dominio (cinco), el fichero del repositorio, y los textos de las pruebas de la aplicación y del log con cinco datos. La batería entera en verde: **1474** en el XML (1471 + 3 omitidos) | `3b94e39` |
+| `DP.2` | **La carga del acta calcula los minutos solo con «sí»** en la línea de su competición (`D-158`), no por tener línea. Y las ocho líneas de `D-159` en `duraciones-partido.txt`, en el mismo paso: antes, el cadete habría calculado. Pruebas: «no» en la quinta columna no calcula (con las de sin línea y sin fichero), el fichero del repositorio con sus ocho líneas, y `getMatch` por HTTP ya da 80 en cadete (`D-160`). La batería entera en verde: **1474** (1471 + 3 omitidos) | — |
 
 ---
 

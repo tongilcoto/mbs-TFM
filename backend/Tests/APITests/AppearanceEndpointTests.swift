@@ -188,12 +188,12 @@ struct AppearanceEndpointTests {
                 #expect(detail.value1.home.value1.value1.teamId == "\(s.cadeteA)")
                 #expect(detail.value1.reportLoadedAt == nil)
                 #expect(detail.value2.removedFromReport.isEmpty)
-                #expect(detail.value2.matchDurationMinutes == nil, "cadete: sin línea en el fichero (DW-35)")
+                #expect(detail.value2.matchDurationMinutes == 80, "cadete: 80 minutos en el fichero del repositorio (D-159, D-160)")
             }
         }
     }
 
-    /// Con el fichero del repositorio, el del servidor (`D-146`): juvenil y senior de la RFFM, 90 minutos.
+    /// Con el fichero del repositorio, el del servidor (`D-159`): senior de la RFFM, 90 minutos.
     @Test("en una competición con línea en el fichero, getMatch da su duración (DW-35)")
     func getMatchWithDuration() async throws {
         try await Self.withSeededClub { app, s in

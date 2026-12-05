@@ -22,14 +22,24 @@ struct MatchDurationsFileTests {
         try body(file)
     }
 
-    @Test("el del repositorio: juvenil y senior de la RFFM, 90 minutos y «sí», y ninguna línea mala (D-158)")
+    @Test("el del repositorio: todas las categorías de la RFFM con su duración, y solo juvenil y senior calculan (D-159)")
     func repositoryFile() throws {
         let durations = try #require(MatchDurationsFile(file: Self.repositoryFile).read())
         #expect(durations.problems.isEmpty, "\(durations.problems)")
-        for category in [TeamCategory.juvenil, .senior] {
-            #expect(durations.minutes(federation: .rffm, modality: .futbol11, category: category) == 90)
-            #expect(durations.minutesFromReport(federation: .rffm, modality: .futbol11, category: category))
+        let expected: [(Modality, TeamCategory, Int, Bool)] = [
+            (.futbol7, .prebenjamin, 40, false), (.futbol7, .benjamin, 50, false), (.futbol7, .alevin, 60, false),
+            (.futbol11, .alevin, 60, false), (.futbol11, .infantil, 70, false), (.futbol11, .cadete, 80, false),
+            (.futbol11, .juvenil, 90, true), (.futbol11, .senior, 90, true),
+        ]
+        for (modality, category, minutes, fromReport) in expected {
+            #expect(durations.minutes(federation: .rffm, modality: modality, category: category) == minutes,
+                    "\(modality) \(category)")
+            #expect(durations.minutesFromReport(federation: .rffm, modality: modality, category: category) == fromReport,
+                    "\(modality) \(category): el fútbol base no apunta los cambios")
         }
+        // Las de abajo, solo fútbol 7; las de arriba, solo fútbol 11.
+        #expect(durations.minutes(federation: .rffm, modality: .futbol11, category: .benjamin) == nil)
+        #expect(durations.minutes(federation: .rffm, modality: .futbol7, category: .infantil) == nil)
     }
 
     @Test("se lee cada vez: lo cambiado vale en la siguiente lectura, sin relanzar")

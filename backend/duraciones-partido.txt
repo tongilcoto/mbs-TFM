@@ -1,7 +1,7 @@
 # Las duraciones del partido, en minutos (D-145), y si el acta calcula los minutos de cada jugador (D-158).
 #
 # Una línea por competición: federación, modalidad, categoría, minutos y minutos-del-acta («sí» o «no»), separados
-# por espacios. La división (Primera, Preferente…) no cambia la duración. Hoy, solo juvenil y senior.
+# por espacios. La división (Primera, Preferente…) no cambia la duración. Todas las categorías llevan la suya (D-159).
 #
 # minutos-del-acta: «sí» si la federación apunta TODOS los cambios en el acta, y entonces la carga del acta calcula
 # los minutos de cada jugador con esos cambios; «no» si no, y los minutos se apuntan a mano (D-146). En la RFFM,
@@ -12,5 +12,11 @@
 # (D-148).
 #
 # federación   modalidad   categoría     minutos   minutos-del-acta
+RFFM           futbol_7    prebenjamin   40        no
+RFFM           futbol_7    benjamin      50        no
+RFFM           futbol_7    alevin        60        no
+RFFM           futbol_11   alevin        60        no
+RFFM           futbol_11   infantil      70        no
+RFFM           futbol_11   cadete        80        no
 RFFM           futbol_11   juvenil       90        sí
 RFFM           futbol_11   senior        90        sí
