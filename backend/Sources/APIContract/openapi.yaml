@@ -191,6 +191,12 @@ tags:
 
       **Sin *fallback*, a diferencia de la clasificación** (D-48): solo existe si el proveedor lo publica.
       La capacidad se declara en `ClubResponse.federationProvidesScorers`; una lista vacía es legítima.
+  - name: Statistics
+    description: |
+      **Las cifras de la pestaña Estadísticas, de la Plantilla y de la ficha del jugador, y los avisos de
+      sanción** (plan R10, D-154 a D-156). Son **modelos de lectura** (§3.4, §4.5): el servidor cuenta y la web
+      pinta. **Solo lectura**: no hay nada que escribir aquí; lo que se cuenta se escribe en el acta (goles,
+      tarjetas, convocatorias) y en Competiciones (tramos).
   - name: SanctionBrackets
     description: |
       Tramos de sanción por acumulación de amarillas, **configurables por competición** (D-10): p. ej.
@@ -1734,6 +1740,116 @@ paths:
                 $ref: '#/components/schemas/Problem'
         default: { $ref: '#/components/responses/DefaultProblem' }
 
+  /teams/{teamId}/registrations/{seasonId}/performance:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/SeasonId'
+
+    get:
+      tags: [Statistics]
+      operationId: getTeamPerformance
+      summary: El rendimiento del equipo en la temporada, en total, en casa y fuera, con la racha
+      description: |
+        **La tabla «Rendimiento» de la pestaña Estadísticas** (plan R10, decisión 3; §3.4). Desde `Match`,
+        solo los partidos de su competición en esa temporada **con marcador**: jugados, ganados, empatados,
+        perdidos, goles a favor y en contra, y puntos (3, 1, 0), en tres líneas. **La racha, la misma de la
+        clasificación y la portada** (`FormEntry`, D-34, D-114): las 5 últimas jornadas de cada línea, **la más
+        reciente primero**, con su número; el descanso, solo en la total.
+
+        **Sin partidos con marcador, las tres líneas a cero y la racha vacía**, y no es un error: la web dice
+        que el equipo aún no ha jugado.
+      responses:
+        '200':
+          description: Rendimiento del equipo en la temporada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamPerformanceResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: |
+            El equipo no existe en este club (`TEAM_NOT_FOUND`), o no está inscrito en esa temporada
+            (`TEAM_NOT_REGISTERED`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+  /teams/{teamId}/registrations/{seasonId}/goal-breakdown:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/SeasonId'
+
+    get:
+      tags: [Statistics]
+      operationId: getTeamGoalBreakdown
+      summary: El desglose de los goles marcados y encajados del equipo en la temporada
+      description: |
+        **Los bloques «Goles marcados» y «Goles encajados» de la pestaña Estadísticas** (plan R10, decisión
+        2; DW-39). Desde `Goal`, por `scoringTeamId` y por `concedingTeamId`, sin *join* (D-04): los goles
+        en propia puerta van dentro, cada uno en el bloque del equipo al que se le suma, y **se cuentan
+        también aparte** (D-152, D-156).
+
+        **Cada cifra cuenta solo los goles con ese dato** (D-156): `total` dice cuántos goles hay y
+        `completed`, cuántos tienen algún dato del desglose.
+      responses:
+        '200':
+          description: Desglose de los goles del equipo en la temporada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamGoalBreakdownResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: |
+            El equipo no existe en este club (`TEAM_NOT_FOUND`), o no está inscrito en esa temporada
+            (`TEAM_NOT_REGISTERED`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+  /teams/{teamId}/registrations/{seasonId}/player-stats:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/SeasonId'
+
+    get:
+      tags: [Statistics]
+      operationId: listTeamPlayerStats
+      summary: Las cifras de cada jugador de la plantilla, con el equipo, en la temporada
+      description: |
+        **Las columnas nuevas de la Plantilla y el recuadro «Equipo» de la pestaña Estadísticas** (plan
+        R10, decisiones 3 y 4; DW-42; D-156). Una fila por jugador de la plantilla del equipo en esa
+        temporada, **solo con lo que hizo con este equipo** (D-128): sus partidos de refuerzo con otro equipo
+        no cuentan aquí, y los refuerzos que jugaron con este siguen en su sección (`listTeamReinforcements`).
+
+        **Sin paginación** (§5.3), en el orden de la plantilla.
+      responses:
+        '200':
+          description: Cifras de los jugadores de la plantilla.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamPlayerStatsResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: |
+            El equipo no existe en este club (`TEAM_NOT_FOUND`), o no está inscrito en esa temporada
+            (`TEAM_NOT_REGISTERED`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
   /rounds:
     get:
       tags: [Rounds]
@@ -2367,6 +2483,38 @@ paths:
           description: |
             La temporada de la fila está **archivada** (`SEASON_ARCHIVED`, §5.1) o **ya terminó**
             (`SEASON_ENDED`, R6.17): se ve, pero no se cambia.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+  /players/{playerId}/stats:
+    parameters:
+      - $ref: '#/components/parameters/PlayerId'
+
+    get:
+      tags: [Statistics]
+      operationId: getPlayerStats
+      summary: Las cifras y los goles del jugador en su temporada
+      description: |
+        **Las cifras y las tres secciones de goles de la ficha del jugador** (plan R10, decisión 7; DW-43;
+        D-156). El jugador es su fila de una temporada (D-05), así que la temporada es la suya.
+
+        **Una línea por equipo con el que ha jugado** —el suyo y los que reforzó— y **el total**, que la web
+        enseña solo si hay más de una. Los tres desgloses (marcados, encajados y en propia puerta) van con
+        los goles de todos sus equipos.
+      responses:
+        '200':
+          description: Cifras del jugador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerStatsResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: El jugador no existe o está dado de baja (`PLAYER_NOT_FOUND`).
           content:
             application/problem+json:
               schema:
@@ -3262,6 +3410,64 @@ paths:
                 $ref: '#/components/schemas/Problem'
         default: { $ref: '#/components/responses/DefaultProblem' }
 
+  /sanction-notices:
+    get:
+      tags: [Statistics]
+      operationId: listSanctionNotices
+      summary: Los avisos de sanción de un partido o de un jugador
+      description: |
+        **El aviso de sanción del acta y de la ficha del jugador** (plan R10, decisiones 9 a 12; D-154,
+        D-155; DW-44). Un aviso por cada tarjeta que provoca sanción **y aún no tiene una ausencia
+        «Sanción» ligada** (`AbsenceResponse.cardId`), en curso o ya cumplida: la amarilla con la que el jugador llega al final
+        de un tramo de su competición, cada roja directa y cada doble amarilla.
+
+        **El servidor no apunta la sanción** (D-10, D-154): la apunta el club con el formulario de ausencia,
+        que la web abre con lo que dice el aviso.
+
+        **Las amarillas se cuentan en vivo** (D-51, D-155): toda la temporada y la competición, con los
+        tramos de hoy, sin las de una doble amarilla (D-45); pasado el último tramo, se repite su anchura.
+        Sin tramos, no hay avisos por amarillas.
+
+        **Ámbito obligatorio: `matchId` o `playerId`**, uno de los dos → **400** si faltan los dos o llegan
+        los dos. **Sin paginación** (§5.3), por la fecha del partido, el más reciente primero.
+      parameters:
+        - name: matchId
+          in: query
+          required: false
+          description: Partido cuyos avisos se piden (el acta).
+          schema:
+            type: string
+            format: uuid
+        - name: playerId
+          in: query
+          required: false
+          description: Jugador cuyos avisos se piden (su ficha).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Avisos de sanción pendientes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SanctionNoticeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+          description: '`BAD_REQUEST`: faltan `matchId` y `playerId`, o llegan los dos. `INVALID_UUID`: no es un UUID.'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: |
+            El partido no existe en este club (`MATCH_NOT_FOUND`), o el jugador no existe o está dado de baja
+            (`PLAYER_NOT_FOUND`). Es el 404 **del ámbito**: sin avisos, 200 con lista vacía.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
   # ─────────────────────────── LeagueScorers (§5.1) ───────────────────────────
   /league-scorers:
     get:
@@ -3382,8 +3588,8 @@ paths:
           required: false
           description: |
             Jugador que marca. **Incluye sus goles en propia puerta**, que están registrados a su nombre
-            aunque no le sumen (D-52): el filtro devuelve las filas, y quien cuenta goles excluye
-            `playType = en_propia_puerta`.
+            aunque no le sumen (D-52): el filtro devuelve las filas, y quien cuenta goles excluye los de
+            `ownGoal` (D-152).
           schema:
             type: string
             format: uuid
@@ -3491,8 +3697,10 @@ paths:
               cargada** (`MATCH_REPORT_LOADED`, D-137);
             - el **goleador o el asistente no son del club en esa temporada** (`PLAYER_NOT_IN_SEASON`,
               D-128); o hay goleador **del lado que no es del club** (`INVALID_VALUE` en `scorerPlayerId`, o
-              en `assistPlayerId`): en un gol normal, el que marca tiene que ser propio; en un
-              `en_propia_puerta`, el que encaja (D-52);
+              en `assistPlayerId`): en un gol normal, el que marca tiene que ser propio; en uno en propia
+              puerta (`ownGoal`), el que encaja (D-52, D-152);
+            - «nuestro portero» en un gol que **no encaja un equipo del club** (`INVALID_VALUE` en
+              `goalkeeperPlayerId`), o que **no es del club en esa temporada** (`PLAYER_NOT_IN_SEASON`, D-153);
             - el asistente coincide con el goleador, hay asistencia en un **gol en propia puerta** (D-52), o
               `assistPlayerId` con `assisted = false` — invariante entre campos, hermana de D-42 y D-45;
             - en un **penalti**, la zona `fuera_area` o un `shotSide` (D-135, punto 5);
@@ -3537,20 +3745,20 @@ paths:
         luego a rellenar zona, lados y parte del cuerpo viendo el vídeo.
 
         **En un gol del acta** (`fromReport`, D-137) lo que trajo la federación **llega igual que estaba**
-        (D-135, punto 6): el goleador, el minuto, y si fue penalti o en propia puerta; si no → 422
-        `LOCKED_BY_MATCH_REPORT`. Un
-        gol normal de la federación llega sin tipo (D-131) y el club lo elige, entre los que no son
-        `penalti` ni `en_propia_puerta`.
+        (D-135, punto 6): el goleador, el minuto, y si fue penalti o en propia puerta (`ownGoal`); si no →
+        422 `LOCKED_BY_MATCH_REPORT`. Un gol normal de la federación llega sin tipo (D-131) y el club lo
+        elige, entre los que no son `penalti`; en uno en propia puerta, la jugada del rival (D-152). **«Nuestro
+        portero» se apunta también en los goles del acta** (D-153): la carga lo deja vacío.
 
         **No incluye `matchId` ni `scoringTeamId`**, y por tanto tampoco el `concedingTeamId` derivado de
         él: son la identidad del gol (D-37). Un gol apuntado en el partido equivocado, o atribuido al
         equipo que no era, se borra y se vuelve a crear — cambiar el equipo que marca invertiría el
         resultado de dos estadísticas a la vez.
 
-        **`playType` y `scorerPlayerId` viajan juntos cuando el cambio cruza `en_propia_puerta`** (D-52):
-        pasar un gol normal a propia puerta, o al revés, cambia a qué equipo debe pertenecer el goleador,
-        así que o llegan los dos campos coherentes o la operación devuelve **422**. Igual que `status` y
-        `minutes` en D-42, o `type` e `isSecondYellow` en D-45.
+        **`ownGoal` y `scorerPlayerId` viajan juntos** (D-52, D-152): pasar un gol normal a propia puerta,
+        o al revés, cambia a qué equipo debe pertenecer el goleador, así que o llegan los dos campos
+        coherentes o la operación devuelve **422**. Igual que `status` y `minutes` en D-42, o `type` e
+        `isSecondYellow` en D-45.
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -3573,7 +3781,8 @@ paths:
         '422':
           description: |
             Las mismas reglas del alta que siguen aplicando tras el cambio: el goleador y el asistente, del
-            club y del lado que toca según `playType` (D-52, D-128); asistencia en gol en propia;
+            club y del lado que toca según `ownGoal` (D-52, D-128, D-152); asistencia en gol en propia;
+            «nuestro portero» fuera de un gol que encaja el club, o que no es del club (D-153);
             `assistPlayerId` con `assisted = false`; el penalti sin `fuera_area` ni `shotSide` (D-135). Y
             en un gol del acta, cambiar lo que trajo la federación (`LOCKED_BY_MATCH_REPORT`, D-137).
           content:
@@ -5120,10 +5329,12 @@ components:
         Tres y no más porque las teclea un entrenador de fútbol base viendo el partido: distinguir más
         finamente añadiría decisiones donde solo hacía falta un rótulo, y el mockup imprime exactamente
         estos tres.
+
+        **Se leen «Área pequeña» y «Área grande»** (DW-39), como se dicen en España; los valores no cambian.
       enum: [area_chica, area_penalti, fuera_area]
       x-enum-names:
-        area_chica: Área chica
-        area_penalti: Área de penalti
+        area_chica: Área pequeña
+        area_penalti: Área grande
         fuera_area: Fuera del área
 
     GoalSide:
@@ -5153,24 +5364,21 @@ components:
     GoalPlayType:
       type: string
       description: |
-        Tipo de jugada. **`en_propia_puerta` es el valor que altera las invariantes del gol** (D-52): en él
-        el `scorerPlayerId` pertenece al equipo que **encaja**, no al que marca, no se admite asistencia, y
-        el gol **no suma** en el conteo del goleador aunque quede registrado a su nombre.
+        Tipo de jugada. **`penalti` altera las invariantes del gol**: la zona no puede ser `fuera_area` y no
+        hay `shotSide` (D-135, punto 5). Cambiar el tipo cambia qué es válido en el resto de la fila.
 
-        **`penalti`** también: la zona no puede ser `fuera_area` y no hay `shotSide` (D-135, punto 5).
-        Cambiar el tipo cambia qué es válido en el resto de la fila.
-
-        **Seis tipos** (D-135, punto 3): la **falta directa** va a gol sin tocar nadie más; **tras una
-        falta** y **tras un córner** son jugadas que nacen de ellos. **Nulo es «sin clasificar»**: así
-        llega el gol normal de la federación, que no distingue jugada de falta (D-131).
-      enum: [juego_abierto, falta_directa, tras_falta, tras_corner, penalti, en_propia_puerta]
+        **Cinco tipos** (D-135, punto 3; D-152): la **falta directa** va a gol sin tocar nadie más; **tras
+        una falta** y **tras un córner** son jugadas que nacen de ellos. **«En propia puerta» ya no es un
+        tipo** sino la marca `ownGoal` (D-152, enmienda a D-52): en un gol en propia puerta, el tipo es **la
+        jugada del rival que lo provocó**. **Nulo es «sin clasificar»**: así llega el gol normal de la
+        federación, que no distingue jugada de falta (D-131).
+      enum: [juego_abierto, falta_directa, tras_falta, tras_corner, penalti]
       x-enum-names:
         juego_abierto: De jugada
         falta_directa: Falta directa
         tras_falta: Tras una falta
         tras_corner: Tras un córner
         penalti: Penalti
-        en_propia_puerta: En propia puerta
 
     FederationCode:
       type: string
@@ -7195,6 +7403,14 @@ components:
             sub-recurso de cierre. **Puede ser futura** (D-142): la ausencia sigue en curso hasta ese día.
         comment:
           $ref: '#/components/schemas/AbsenceComment'
+        cardId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            **La tarjeta que provocó la sanción** (D-154): la pone la web al apuntarla desde el aviso de
+            sanción. **Solo con `type = sancion`**, y una tarjeta **del mismo jugador** → si no, 422
+            `INVALID_VALUE` con `cardId`; una que no existe, 422 `REFERENCE_NOT_FOUND`. Nula en las
+            apuntadas a mano.
 
     UpdateAbsenceRequest:
       type: object
@@ -7220,6 +7436,12 @@ components:
           format: date
         comment:
           $ref: '#/components/schemas/AbsenceComment'
+        cardId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            La tarjeta que provocó la sanción (D-154); como el resto, la que no llega queda vacía. **La que ya
+            tenía no se vuelve a comprobar**: puede haberse borrado después, y la ausencia la guarda igual.
 
     AbsenceResponse:
       type: object
@@ -7262,6 +7484,21 @@ components:
             en curso.
         comment:
           $ref: '#/components/schemas/AbsenceComment'
+        cardId:
+          type: [string, 'null']
+          format: uuid
+          readOnly: true
+          description: |
+            **La tarjeta que provocó la sanción** (D-154), si se apuntó desde su aviso; nula si se apuntó a
+            mano. Una sanción ligada a una tarjeta, en curso o cumplida, apaga su aviso (`listSanctionNotices`).
+        cardCheck:
+          type: string
+          enum: [vigente, tarjeta_borrada, ya_no_sanciona]
+          readOnly: true
+          description: |
+            **Cómo está la sanción ligada a su tarjeta** (D-154), calculado al leer: `vigente`; `tarjeta_borrada`,
+            si la tarjeta se borró del acta; o `ya_no_sanciona`, si con los tramos de hoy esa amarilla ya no llega
+            a un umbral (D-51). La web lo avisa con un ⚠ y el club decide. **No viene sin `cardId`.**
         isActive:
           type: boolean
           readOnly: true
@@ -7608,7 +7845,7 @@ components:
         **Es el único DTO del contrato con un solo DTO y sin ningún hermano de escritura**, ni siquiera de
         corrección: `Round` llegó a tener uno solo teniendo `PATCH` descartado por no haber nada que
         corregir; aquí, además, el dato ni siquiera es del club.
-      required: [id, competitionId, fullName, teamLabel, goals, createdAt, updatedAt]
+      required: [id, competitionId, playerId, fullName, teamLabel, goals, rank, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -7624,6 +7861,15 @@ components:
           readOnly: true
           description: |
             Competición del ranking. La temporada se alcanza por aquí, no por un `seasonId` propio (D-28).
+        playerId:
+          type: [string, 'null']
+          format: uuid
+          readOnly: true
+          description: |
+            **El jugador del club, si lo es** (D-157): su fila de la temporada de la competición, según el
+            conector de la federación, que es quien sabe identificarlo (la RFFM, por su código). **Nulo** si no
+            casa: un rival, o un jugador del club que el conector no reconoce. Es lo que deja a la pestaña Estadísticas poner al
+            mejor goleador del equipo con su puesto en la liga.
         fullName:
           type: string
           readOnly: true
@@ -7658,8 +7904,9 @@ components:
             respuesta es la única señal.
 
             Se respeta el valor del proveedor cuando lo hay, en vez de recalcularlo, porque los **criterios
-            de desempate** son suyos y no los conocemos. Cuando no lo hay, los empates —dos goleadores con
-            45 goles en la muestra— quedan sin desempate declarado.
+            de desempate** son suyos y no los conocemos. **Cuando no lo hay, el servidor lo saca de los
+            goles** (D-156): los empatados comparten puesto y el siguiente salta los compartidos (12, 11,
+            11, 10 → 1.º, 2.º, 2.º, 4.º). Así el campo llega siempre.
         createdAt:
           type: string
           format: date-time
@@ -7704,8 +7951,8 @@ components:
             rivales y no la va a haber (D-09).
 
             **Es del club en la temporada del partido** (D-128), en la plantilla de cualquier equipo: un
-            refuerzo marca igual. **De qué lado depende de `playType`** (D-52): el equipo que marca tiene
-            que ser propio en un gol normal; el que **encaja**, en un `en_propia_puerta`.
+            refuerzo marca igual. **De qué lado depende de `ownGoal`** (D-52, D-152): el equipo que marca
+            tiene que ser propio en un gol normal; el que **encaja**, en uno en propia puerta.
         assistPlayerId:
           type: [string, 'null']
           format: uuid
@@ -7742,6 +7989,19 @@ components:
           $ref: '#/components/schemas/GoalBodyPart'
         playType:
           $ref: '#/components/schemas/GoalPlayType'
+        ownGoal:
+          type: boolean
+          default: false
+          description: |
+            **En propia puerta** (D-52, D-152): el goleador es del equipo que **encaja** y el gol no le suma;
+            no admite asistencia. El `playType` es entonces la jugada del rival que lo provocó.
+        goalkeeperPlayerId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            **«Nuestro portero»** (D-153): quién estaba en nuestra portería. **Solo en los goles que encaja un
+            equipo del club** (en los que marca, 422 `INVALID_VALUE`), y **cualquier jugador del club en la
+            temporada** (D-128), no solo los porteros.
         comment:
           $ref: '#/components/schemas/EntryComment'
 
@@ -7755,11 +8015,10 @@ components:
         **No incluye `matchId` ni `scoringTeamId`** —identidad (D-37)— ni `concedingTeamId`, que además es
         derivado (D-54).
 
-        **`playType` y `scorerPlayerId` viajan juntos cuando el cambio cruza `en_propia_puerta`** (D-52):
-        el enumerado decide a qué equipo debe pertenecer el goleador, así que cambiarlo solo dejaría la
-        fila inválida → 422.
+        **`ownGoal` y `scorerPlayerId` viajan juntos** (D-52, D-152): la marca decide a qué equipo debe
+        pertenecer el goleador, así que cambiarla sola dejaría la fila inválida → 422.
       additionalProperties: false
-      required: [scorerPlayerId, assistPlayerId, assisted, minute, zone, attackSide, shotSide, bodyPart, playType, comment]
+      required: [scorerPlayerId, assistPlayerId, assisted, minute, zone, attackSide, shotSide, bodyPart, playType, ownGoal, goalkeeperPlayerId, comment]
       properties:
         scorerPlayerId:
           type: [string, 'null']
@@ -7783,6 +8042,11 @@ components:
           $ref: '#/components/schemas/NullableGoalBodyPart'
         playType:
           $ref: '#/components/schemas/NullableGoalPlayType'
+        ownGoal:
+          type: boolean
+        goalkeeperPlayerId:
+          type: [string, 'null']
+          format: uuid
         comment:
           $ref: '#/components/schemas/EntryComment'
 
@@ -7797,7 +8061,7 @@ components:
 
         **La suma de goles de un partido no tiene por qué ser su marcador** (D-53). El resultado es de la
         federación; esto es el detalle manual y parcial de cómo se llegó a él.
-      required: [id, matchId, scoringTeamId, concedingTeamId, assisted, comment, fromReport, createdAt, updatedAt]
+      required: [id, matchId, scoringTeamId, concedingTeamId, assisted, ownGoal, comment, fromReport, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -7826,7 +8090,7 @@ components:
           format: uuid
           readOnly: true
           description: |
-            **Nulo en los goles del rival** (D-09). En un `playType = en_propia_puerta` apunta al autor,
+            **Nulo en los goles del rival** (D-09). En un gol en propia puerta (`ownGoal`) apunta al autor,
             que es del equipo que **encaja** — y ese gol **no le suma** en el conteo de goleador (D-52).
         assistPlayerId:
           type: [string, 'null']
@@ -7852,6 +8116,15 @@ components:
           $ref: '#/components/schemas/GoalBodyPart'
         playType:
           $ref: '#/components/schemas/GoalPlayType'
+        ownGoal:
+          type: boolean
+          readOnly: true
+          description: 'En propia puerta (D-52, D-152); `playType` es entonces la jugada del rival.'
+        goalkeeperPlayerId:
+          type: [string, 'null']
+          format: uuid
+          readOnly: true
+          description: '«Nuestro portero» (D-153): solo en los goles que encaja un equipo del club; nulo si no se apuntó.'
         comment:
           type: [string, 'null']
           readOnly: true
@@ -7868,8 +8141,358 @@ components:
           readOnly: true
 
     # Sin desgloses agregados: son agregación y van a modelo de lectura (§3.4, `GoalBreakdown`). Y sin
-    # marca de "cuenta como gol": el conteo excluye `en_propia_puerta` en la consulta (D-52), no con una
-    # bandera que pudiera contradecir a `playType`.
+    # marca de "cuenta como gol": el conteo excluye los de `ownGoal` en la consulta (D-52, D-152).
+
+    # ─────────────────────── Statistics (plan R10) ───────────────────────
+    PerformanceLine:
+      type: object
+      description: |
+        Una línea de la tabla «Rendimiento» (§3.4): los partidos con marcador de esa línea y su racha.
+      required: [played, won, drawn, lost, goalsFor, goalsAgainst, points, form]
+      properties:
+        played: { type: integer, minimum: 0, readOnly: true }
+        won: { type: integer, minimum: 0, readOnly: true }
+        drawn: { type: integer, minimum: 0, readOnly: true }
+        lost: { type: integer, minimum: 0, readOnly: true }
+        goalsFor: { type: integer, minimum: 0, readOnly: true }
+        goalsAgainst: { type: integer, minimum: 0, readOnly: true }
+        points:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: '3 por victoria, 1 por empate.'
+        form:
+          type: array
+          maxItems: 5
+          readOnly: true
+          description: |
+            **La racha, la misma de la clasificación y la portada** (`FormEntry`, D-34, D-114): las 5 últimas
+            jornadas, **la más reciente primero**, cada una con su número, para que la web use la misma pieza.
+            En la línea total, el descanso cuenta como una jornada más; en la de casa y la de fuera, solo sus
+            partidos.
+          items:
+            $ref: '#/components/schemas/FormEntry'
+
+    TeamPerformanceResponse:
+      type: object
+      description: 'Rendimiento del equipo en la temporada: total, en casa y fuera (plan R10, decisión 3).'
+      required: [total, home, away]
+      properties:
+        total: { $ref: '#/components/schemas/PerformanceLine' }
+        home: { $ref: '#/components/schemas/PerformanceLine' }
+        away: { $ref: '#/components/schemas/PerformanceLine' }
+
+    BreakdownCount:
+      type: object
+      description: |
+        Una cifra del desglose, con **cuántos de esos goles fueron en propia puerta** (D-152), para el «(2 pp)»
+        de la pantalla (DW-39).
+      required: [goals, ownGoals]
+      properties:
+        goals: { type: integer, minimum: 0, readOnly: true }
+        ownGoals: { type: integer, minimum: 0, readOnly: true }
+
+    BreakdownSides:
+      type: object
+      description: 'Una cifra por lado (izquierda, centro, derecha).'
+      required: [izquierda, centro, derecha]
+      properties:
+        izquierda: { $ref: '#/components/schemas/BreakdownCount' }
+        centro: { $ref: '#/components/schemas/BreakdownCount' }
+        derecha: { $ref: '#/components/schemas/BreakdownCount' }
+
+    BreakdownPlaysBySide:
+      type: object
+      description: |
+        Los goles de un lado del ataque por tipo de jugada: los iconos y los banderines del dibujo del área
+        (DW-39). Un gol sin lado del ataque no está aquí, aunque cuente en `playType`.
+      required: [juegoAbierto, faltaDirecta, trasFalta, trasCorner]
+      properties:
+        juegoAbierto: { type: integer, minimum: 0, readOnly: true }
+        faltaDirecta: { type: integer, minimum: 0, readOnly: true }
+        trasFalta: { type: integer, minimum: 0, readOnly: true }
+        trasCorner: { type: integer, minimum: 0, readOnly: true }
+
+    GoalBreakdown:
+      type: object
+      description: |
+        El desglose de un conjunto de goles (D-156): los marcados o los encajados de un equipo, o los de un
+        jugador. **Cada cifra cuenta solo los goles que tienen ese dato**; `completed` dice cuántos tienen
+        alguno. Los goles en propia puerta van dentro y se cuentan también aparte (D-152).
+      required: [total, completed, ownGoals, zone, playType, attackSide, shotSide, bodyPart, assisted, playsBySide]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Todos los goles del conjunto, con datos o sin ellos.'
+        completed:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Los que tienen algún dato del desglose: el «Completados: N de M» (DW-39).'
+        ownGoals:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Los goles en propia puerta del conjunto: el «(N en propia puerta)» de la cabecera.'
+        zone:
+          type: object
+          readOnly: true
+          description: |
+            Por zona. **El penalti va aparte**, en `penalti`, y no cuenta en `areaPenalti` (plan R10,
+            decisión 2): así ningún gol se cuenta dos veces. Se leen «Área pequeña», «Área grande», «Penalti» y
+            «Fuera del área».
+          required: [areaChica, areaPenalti, penalti, fueraArea]
+          properties:
+            areaChica: { $ref: '#/components/schemas/BreakdownCount' }
+            areaPenalti: { $ref: '#/components/schemas/BreakdownCount' }
+            penalti: { $ref: '#/components/schemas/BreakdownCount' }
+            fueraArea: { $ref: '#/components/schemas/BreakdownCount' }
+        playType:
+          type: object
+          readOnly: true
+          description: 'Por tipo de jugada (`GoalPlayType`). Un gol en propia puerta cuenta con la jugada del rival (D-152).'
+          required: [juegoAbierto, faltaDirecta, trasFalta, trasCorner, penalti]
+          properties:
+            juegoAbierto: { $ref: '#/components/schemas/BreakdownCount' }
+            faltaDirecta: { $ref: '#/components/schemas/BreakdownCount' }
+            trasFalta: { $ref: '#/components/schemas/BreakdownCount' }
+            trasCorner: { $ref: '#/components/schemas/BreakdownCount' }
+            penalti: { $ref: '#/components/schemas/BreakdownCount' }
+        attackSide:
+          allOf:
+            - $ref: '#/components/schemas/BreakdownSides'
+          readOnly: true
+          description: 'Por lado del ataque, visto desde el equipo que ataca (D-135).'
+        shotSide:
+          allOf:
+            - $ref: '#/components/schemas/BreakdownSides'
+          readOnly: true
+          description: 'Por lado del remate.'
+        bodyPart:
+          type: object
+          readOnly: true
+          description: 'Por parte del cuerpo (`GoalBodyPart`).'
+          required: [pieIzquierdo, pieDerecho, cabeza, otro]
+          properties:
+            pieIzquierdo: { $ref: '#/components/schemas/BreakdownCount' }
+            pieDerecho: { $ref: '#/components/schemas/BreakdownCount' }
+            cabeza: { $ref: '#/components/schemas/BreakdownCount' }
+            otro: { $ref: '#/components/schemas/BreakdownCount' }
+        assisted:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Los que vinieron de una asistencia: el «Con asistencia: N de M».'
+        playsBySide:
+          type: object
+          readOnly: true
+          description: 'Por lado del ataque y tipo de jugada, para el dibujo del área.'
+          required: [izquierda, centro, derecha]
+          properties:
+            izquierda: { $ref: '#/components/schemas/BreakdownPlaysBySide' }
+            centro: { $ref: '#/components/schemas/BreakdownPlaysBySide' }
+            derecha: { $ref: '#/components/schemas/BreakdownPlaysBySide' }
+
+    TeamGoalBreakdownResponse:
+      type: object
+      description: 'Los dos bloques del desglose de la pestaña Estadísticas (DW-39).'
+      required: [scored, conceded]
+      properties:
+        scored:
+          allOf:
+            - $ref: '#/components/schemas/GoalBreakdown'
+          description: 'Los goles a favor (`scoringTeamId`), con los del rival en propia puerta.'
+        conceded:
+          allOf:
+            - $ref: '#/components/schemas/GoalBreakdown'
+          description: 'Los goles en contra (`concedingTeamId`), con los nuestros en propia puerta.'
+
+    BenchGoalMatch:
+      type: object
+      description: |
+        Un partido en el que el jugador marcó figurando «Convocado sin minutos» (D-132, D-156): el ⚠ de la
+        Plantilla, que dice en qué partidos fue para que se corrija el acta (DW-42).
+      required: [matchId, date, opponentName]
+      properties:
+        matchId: { type: string, format: uuid, readOnly: true }
+        date:
+          type: [string, 'null']
+          format: date
+          readOnly: true
+          description: 'Día del partido; nulo si el calendario aún no lo tiene.'
+        opponentName:
+          type: string
+          readOnly: true
+          description: 'El nombre del rival, como lo enseña la web en Resultados.'
+
+    SanctionCountdown:
+      type: object
+      description: |
+        Las amarillas que le faltan al jugador para el final del tramo en que está (D-155): la columna
+        «Sanción a» (DW-42) y su recuadro de la ficha (DW-43).
+      required: [hasBrackets, yellowsLeft]
+      properties:
+        hasBrackets:
+          type: boolean
+          readOnly: true
+          description: 'Si su competición tiene tramos (D-10). Sin ellos, no hay sanción por amarillas.'
+        yellowsLeft:
+          type: [integer, 'null']
+          minimum: 1
+          readOnly: true
+          description: 'Las que le faltan; nulo sin tramos. La web la enseña solo si son 1 o 2.'
+
+    TeamPlayerStatsResponse:
+      type: object
+      description: 'Las cifras de un jugador de la plantilla, con el equipo, en la temporada (D-156).'
+      required: [playerId, played, benchOnly, goals, ownGoals, conceded, assists, yellowCards, redCards, sanction, benchGoalMatches]
+      properties:
+        playerId: { type: string, format: uuid, readOnly: true }
+        played:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Partidos con «Jugado» (D-132).'
+        benchOnly:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Partidos con «Convocado sin minutos», aparte (D-132).'
+        goals:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Sus goles, sin los de propia puerta (D-52, D-152).'
+        ownGoals: { type: integer, minimum: 0, readOnly: true }
+        conceded:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Los goles del rival en los que fue «Nuestro portero» (D-153), también los de propia puerta.'
+        assists: { type: integer, minimum: 0, readOnly: true }
+        yellowCards:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Amarillas sueltas: las de una doble amarilla no se guardan (D-45).'
+        redCards:
+          type: integer
+          minimum: 0
+          readOnly: true
+          description: 'Rojas directas y dobles amarillas.'
+        sanction: { $ref: '#/components/schemas/SanctionCountdown' }
+        benchGoalMatches:
+          type: array
+          readOnly: true
+          description: 'Los partidos en que marcó figurando «Convocado sin minutos»; vacía si ninguno.'
+          items:
+            $ref: '#/components/schemas/BenchGoalMatch'
+
+    PlayerStatsLine:
+      type: object
+      description: |
+        Las cifras de un jugador con un equipo, o en total (D-156). `minutes` suma solo los partidos que los
+        tienen, y `matchesWithMinutes` dice cuántos son (el «apuntados en 1 de 10 partidos», DW-43).
+      required: [played, benchOnly, minutes, matchesWithMinutes, goals, ownGoals, conceded, everGoalkeeper, assists, yellowCards, redCards]
+      properties:
+        played: { type: integer, minimum: 0, readOnly: true }
+        benchOnly: { type: integer, minimum: 0, readOnly: true }
+        minutes: { type: integer, minimum: 0, readOnly: true }
+        matchesWithMinutes: { type: integer, minimum: 0, readOnly: true }
+        goals: { type: integer, minimum: 0, readOnly: true }
+        ownGoals: { type: integer, minimum: 0, readOnly: true }
+        conceded: { type: integer, minimum: 0, readOnly: true }
+        everGoalkeeper:
+          type: boolean
+          readOnly: true
+          description: 'Si ha sido «Nuestro portero» en algún gol: sin ello, la web pone una raya en los encajados.'
+        assists: { type: integer, minimum: 0, readOnly: true }
+        yellowCards: { type: integer, minimum: 0, readOnly: true }
+        redCards: { type: integer, minimum: 0, readOnly: true }
+
+    PlayerTeamStats:
+      type: object
+      description: 'Lo que hizo el jugador con un equipo del club.'
+      required: [team, isOwnTeam, stats]
+      properties:
+        team: { $ref: '#/components/schemas/TeamRef' }
+        isOwnTeam:
+          type: boolean
+          readOnly: true
+          description: 'Si es el equipo de su plantilla; si no, lo reforzó (D-128).'
+        stats: { $ref: '#/components/schemas/PlayerStatsLine' }
+
+    PlayerStatsResponse:
+      type: object
+      description: 'Las cifras y los goles del jugador en su temporada (DW-43).'
+      required: [playerId, total, byTeam, sanction, scored, conceded, ownGoals]
+      properties:
+        playerId: { type: string, format: uuid, readOnly: true }
+        total:
+          allOf:
+            - $ref: '#/components/schemas/PlayerStatsLine'
+          description: 'Lo de todos sus equipos. La web lo enseña solo con más de uno en `byTeam`.'
+        byTeam:
+          type: array
+          readOnly: true
+          description: 'Una entrada por equipo con el que ha jugado, primero el suyo.'
+          items:
+            $ref: '#/components/schemas/PlayerTeamStats'
+        sanction: { $ref: '#/components/schemas/SanctionCountdown' }
+        scored:
+          allOf:
+            - $ref: '#/components/schemas/GoalBreakdown'
+          description: 'Sus goles, sin los de propia puerta.'
+        conceded:
+          allOf:
+            - $ref: '#/components/schemas/GoalBreakdown'
+          description: 'Los goles del rival en los que fue «Nuestro portero» (D-153).'
+        ownGoals:
+          allOf:
+            - $ref: '#/components/schemas/GoalBreakdown'
+          description: 'Sus goles en propia puerta, con la jugada del rival que los provocó (D-152).'
+
+    SanctionReason:
+      type: string
+      description: 'Por qué toca la sanción (D-155).'
+      enum: [acumulacion_amarillas, roja_directa, doble_amarilla]
+      x-enum-names:
+        acumulacion_amarillas: Por acumulación de amarillas
+        roja_directa: Por roja directa
+        doble_amarilla: Por doble amarilla
+
+    SanctionNoticeResponse:
+      type: object
+      description: |
+        Un aviso de sanción pendiente (D-154, D-155): una tarjeta que provoca sanción sin ausencia
+        «Sanción» ligada, en curso o ya cumplida. Lleva lo que la web necesita para pintarlo y para rellenar el formulario de
+        ausencia de «Apuntar sanción» (DW-44).
+      required: [cardId, playerId, matchId, matchDate, opponentName, reason, yellowNumber, proposedMatches]
+      properties:
+        cardId: { type: string, format: uuid, readOnly: true }
+        playerId: { type: string, format: uuid, readOnly: true }
+        matchId: { type: string, format: uuid, readOnly: true }
+        matchDate:
+          type: [string, 'null']
+          format: date
+          readOnly: true
+          description: 'Día del partido de la tarjeta; la sanción empieza el siguiente.'
+        opponentName:
+          type: string
+          readOnly: true
+        reason: { $ref: '#/components/schemas/SanctionReason' }
+        yellowNumber:
+          type: [integer, 'null']
+          minimum: 1
+          readOnly: true
+          description: 'Con qué amarilla llega al umbral (la 5.ª, la 25.ª); nulo con una roja.'
+        proposedMatches:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: 'Los partidos que propone el formulario: siempre 1 (D-155); el club los cambia.'
 
     # ─────────────────────── SanctionBracket (§5.2) ───────────────────────
     ReplaceSanctionBracketsRequest:

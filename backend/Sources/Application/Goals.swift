@@ -28,9 +28,10 @@ public struct GoalRepositories: Sendable {
                                     teams: teams, notFound: notFound)
     }
 
-    /// El goleador y el asistente de un gol (`D-52`, `D-128`): **del club en la
-    /// temporada del partido**, y **del lado propio**: el goleador, del equipo que
-    /// le toca según la jugada; el asistente, del que marca.
+    /// El goleador, el asistente y «nuestro portero» de un gol (`D-52`, `D-128`,
+    /// `D-153`): **del club en la temporada del partido**, y **del lado propio**: el
+    /// goleador, del equipo que le toca según la marca de propia puerta; el
+    /// asistente, del que marca; el portero, del que encaja.
     func requirePeople(of goal: Goal, in context: MatchContext) async throws {
         if let scorer = goal.scorer {
             try await requirePlayer(scorer, field: "scorerPlayerId", in: context)
@@ -45,6 +46,13 @@ public struct GoalRepositories: Sendable {
                 throw DomainError.invalidValue(
                     field: "assistPlayerId", reason: "el asistente de un gol del rival es del rival")
             }
+        }
+        if let goalkeeper = goal.goalkeeper {
+            guard context.ownTeams.contains(goal.concedingTeamID) else {
+                throw DomainError.invalidValue(
+                    field: "goalkeeperPlayerId", reason: "solo en un gol que encaja un equipo del club")
+            }
+            try await requirePlayer(goalkeeper, field: "goalkeeperPlayerId", in: context)
         }
     }
 
@@ -67,11 +75,14 @@ public struct GoalFields: Sendable {
     public var shotSide: GoalSide?
     public var bodyPart: GoalBodyPart?
     public var playType: GoalPlayType?
+    public var ownGoal: Bool?
+    public var goalkeeper: PlayerID?
     public var comment: String?
 
     public init(scorer: PlayerID? = nil, assist: PlayerID? = nil, assisted: Bool? = nil, minute: Int? = nil,
                 zone: GoalZone? = nil, attackSide: GoalSide? = nil, shotSide: GoalSide? = nil,
-                bodyPart: GoalBodyPart? = nil, playType: GoalPlayType? = nil, comment: String? = nil) {
+                bodyPart: GoalBodyPart? = nil, playType: GoalPlayType? = nil, ownGoal: Bool? = nil,
+                goalkeeper: PlayerID? = nil, comment: String? = nil) {
         self.scorer = scorer
         self.assist = assist
         self.assisted = assisted
@@ -81,6 +92,8 @@ public struct GoalFields: Sendable {
         self.shotSide = shotSide
         self.bodyPart = bodyPart
         self.playType = playType
+        self.ownGoal = ownGoal
+        self.goalkeeper = goalkeeper
         self.comment = comment
     }
 
@@ -92,7 +105,8 @@ public struct GoalFields: Sendable {
             id: goal.id, matchID: goal.matchID, scoringTeamID: goal.scoringTeamID,
             concedingTeamID: goal.concedingTeamID, scorer: scorer, assist: assist, assisted: assisted ?? false,
             minute: try minute.map(MatchMinute.init), zone: zone, attackSide: attackSide, shotSide: shotSide,
-            bodyPart: bodyPart, playType: playType, comment: try EntryComment.make(comment),
+            bodyPart: bodyPart, playType: playType, ownGoal: ownGoal ?? false, goalkeeper: goalkeeper,
+            comment: try EntryComment.make(comment),
             fromReport: goal.fromReport, createdAt: goal.createdAt, updatedAt: updatedAt)
     }
 }

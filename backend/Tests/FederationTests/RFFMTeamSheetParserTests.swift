@@ -160,4 +160,20 @@ struct RFFMTeamSheetParserTests {
 
         #expect(matches == [.byCode(juan.profileID), .byName(ana.profileID)])
     }
+
+    @Test("el conector de la RFFM casa a los goleadores de la liga solo por el código (D-157)")
+    func clientMatchesScorersByCodeOnly() throws {
+        let client = RFFMFederationClient(transport: RFFMFederationClientTests.SpyTransport(returning: .success("")))
+        let juan = FederationMatchCandidate(
+            profileID: PlayerProfileID(raw: UUID()), fullName: try PlayerName("Juan Pérez"), federationPlayerID: "1")
+        let ana = FederationMatchCandidate(
+            profileID: PlayerProfileID(raw: UUID()), fullName: try PlayerName("Ana Ruiz"), federationPlayerID: nil)
+
+        let matches = client.matchLeagueScorers([
+            FederationMatchQuery(federationPlayerID: "1", name: try PlayerName("JUAN PÉREZ")),
+            FederationMatchQuery(federationPlayerID: "2", name: try PlayerName("ANA RUIZ")),
+        ], against: [juan, ana])
+
+        #expect(matches == [.byCode(juan.profileID), .none])
+    }
 }

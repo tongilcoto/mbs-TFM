@@ -54,6 +54,64 @@ Feature: La ficha de un jugador, corregirlo y darlo de baja
     Then la página dice "No se ha encontrado el jugador"
     And la página tiene un enlace a la portada
 
+  # ── Sus cifras y sus goles (plan R10, decisión 7; D-156, DW-43) ──
+  # «las cifras de la ficha»: los recuadros entre los datos y las ausencias (jugados, sin minutos, minutos, goles, en
+  # propia, encajados, asistencias, amarillas, rojas y «Sanción a»). «Las secciones de goles»: «Goles marcados», «Goles
+  # encajados» y «Goles en propia puerta». Las convocatorias, los goles y las tarjetas se apuntan por la API.
+
+  @ui
+  Scenario: Las cifras de la ficha cuentan lo que el jugador ha hecho en la temporada
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con partidos jugados y sin minutos, goles, asistencias y amarillas
+    When abro la ficha del jugador, en la temporada en curso
+    Then las cifras de la ficha tienen sus partidos jugados y sin minutos
+    And las cifras de la ficha tienen sus goles, con su media entre los partidos jugados
+    And las cifras de la ficha tienen sus asistencias y sus amarillas
+
+  @ui
+  Scenario: Los minutos dicen en cuántos de sus partidos jugados están apuntados
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con varios partidos jugados, solo uno con minutos
+    When abro la ficha del jugador, en la temporada en curso
+    Then el recuadro de los minutos de la ficha tiene los minutos de ese partido
+    And el recuadro de los minutos de la ficha dice "apuntados en 1 de" y sus partidos jugados
+
+  @ui
+  Scenario: Un jugador que nunca ha sido «Nuestro portero» tiene una raya en los encajados
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con partidos jugados que nunca ha sido «Nuestro portero»
+    When abro la ficha del jugador, en la temporada en curso
+    Then el recuadro de los encajados de la ficha dice "—"
+
+  @ui
+  Scenario Outline: «Sanción a» vacía dice por qué: <por qué>
+    Given <la competición>
+    And un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con amarillas, <cuántas>
+    When abro la ficha del jugador, en la temporada en curso
+    Then el recuadro «Sanción a» de la ficha dice "<qué dice>"
+
+    Examples:
+      | por qué            | la competición                                       | cuántas                                                  | qué dice                         |
+      | sin tramos         | la competición del equipo no tiene tramos de sanción | una o más                                                | su competición no tiene tramos   |
+      | le faltan 3        | la competición del equipo tiene tramos de sanción    | las justas para que le falten 3 para el final del tramo  | le faltan 3                      |
+
+  @ui
+  Scenario: Un jugador que ha jugado con dos equipos tiene primero el total y después una sección por equipo
+    Given un jugador de un equipo de mi club ha jugado en la temporada en curso con su equipo y de refuerzo con otro equipo de mi club
+    When abro la ficha del jugador, en la temporada en curso
+    Then las cifras de la ficha empiezan por el total de la temporada, con lo de los dos equipos
+    And las cifras de la ficha tienen después una sección con su equipo y otra con el otro equipo
+
+  @ui
+  Scenario: Un jugador que solo ha jugado con su equipo tiene una sola sección de cifras
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador que solo ha jugado con su equipo
+    When abro la ficha del jugador, en la temporada en curso
+    Then las cifras de la ficha tienen una sola sección, sin total de la temporada
+
+  @ui
+  Scenario: Una sección de goles sin goles dice «Ninguno», sin el dibujo
+    Given un equipo de mi club tiene en la plantilla de la temporada en curso un jugador con goles marcados y ninguno en propia puerta
+    When abro la ficha del jugador, en la temporada en curso
+    Then la sección «Goles marcados» de la ficha tiene el dibujo del área y sus cifras
+    And la sección «Goles en propia puerta» de la ficha dice "Ninguno" y no tiene el dibujo
+
   # ── Corregir ──
 
   @e2e

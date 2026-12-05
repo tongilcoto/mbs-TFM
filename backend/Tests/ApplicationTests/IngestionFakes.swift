@@ -363,6 +363,7 @@ struct FakeGoalRepository: GoalRepository {
                 && (filter.scorer == nil || goal.scorer == filter.scorer)
                 && (filter.assist == nil || goal.assist == filter.assist)
                 && (filter.playType == nil || goal.playType == filter.playType)
+                && (filter.goalkeeper == nil || goal.goalkeeper == filter.goalkeeper)
         }
         let ordered = filter.matchID == nil ? rows : rows.sorted {
             ($0.minute?.value ?? Int.max) < ($1.minute?.value ?? Int.max)

@@ -108,6 +108,15 @@ public struct RFFMFederationClient: FederationClient {
         FederationPlayerMatching.byCodeThenName(published, against: ours)
     }
 
+    /// **El ranking de la RFFM se casa solo por el código** (`D-157`, `codigo_jugador`):
+    /// lleva el mismo que la ficha y el acta, y está lleno de rivales, así que por el
+    /// nombre no.
+    public func matchLeagueScorers(
+        _ published: [FederationMatchQuery], against ours: [FederationMatchCandidate]
+    ) -> [FederationPlayerMatch] {
+        FederationPlayerMatching.byCodeOnly(published, against: ours)
+    }
+
     /// La **inversa**: la coordenada que hay dentro de la URL pegada (F10, [D-97]).
     ///
     /// Las mismas cuatro líneas que sus tres hermanas —aquí, una— y por el mismo

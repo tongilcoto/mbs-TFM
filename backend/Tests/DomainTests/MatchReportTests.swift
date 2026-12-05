@@ -210,11 +210,11 @@ struct MatchReportTests {
     static func goal(
         scorer: PlayerID? = scorer, assist: PlayerID? = nil, assisted: Bool = false,
         minute: Int? = nil, zone: GoalZone? = nil, shotSide: GoalSide? = nil,
-        playType: GoalPlayType? = nil
+        playType: GoalPlayType? = nil, ownGoal: Bool = false
     ) throws -> GoalShape {
         GoalShape(scorer: scorer, assist: assist, assisted: assisted,
                   minute: try minute.map(MatchMinute.init), zone: zone, shotSide: shotSide,
-                  playType: playType)
+                  playType: playType, ownGoal: ownGoal)
     }
 
     @Test("un gol con solo el equipo que marca vale (D-135, punto 7)")
@@ -257,8 +257,13 @@ struct MatchReportTests {
     @Test("un gol en propia puerta no tiene asistencia (D-52)")
     func ownGoalHasNoAssist() {
         #expect(throws: DomainError.invalidValue(field: "assisted", reason: "un gol en propia puerta no tiene asistencia")) {
-            try MatchReportRules.requireShape(try Self.goal(assisted: true, playType: .enPropiaPuerta))
+            try MatchReportRules.requireShape(try Self.goal(assisted: true, ownGoal: true))
         }
+    }
+
+    @Test("un gol en propia puerta lleva la jugada del rival que lo provocó (D-152)")
+    func ownGoalKeepsTheRivalPlay() throws {
+        try MatchReportRules.requireShape(try Self.goal(playType: .trasCorner, ownGoal: true))
     }
 
     // ── Lo que el acta deja fijo en un gol (D-135, punto 6; D-137) ──────────
@@ -281,16 +286,28 @@ struct MatchReportTests {
         }
     }
 
-    @Test("en un gol del acta, ni se vuelve penalti o propia puerta, ni deja de serlo", arguments: [
+    @Test("en un gol del acta, ni se vuelve penalti, ni deja de serlo", arguments: [
         (GoalPlayType?.none, GoalPlayType?.some(.penalti)),
-        (nil, .enPropiaPuerta),
         (.penalti, .juegoAbierto),
-        (.enPropiaPuerta, nil),
     ])
-    func keepsPenaltyAndOwnGoalOfAReportGoal(_ from: GoalPlayType?, _ to: GoalPlayType?) throws {
+    func keepsPenaltyOfAReportGoal(_ from: GoalPlayType?, _ to: GoalPlayType?) throws {
         #expect(throws: DomainError.lockedByMatchReport(field: "playType")) {
             try MatchReportRules.requireReportGoalChange(from: try Self.goal(playType: from), to: try Self.goal(playType: to))
         }
+    }
+
+    @Test("en un gol del acta, ni se vuelve en propia puerta, ni deja de serlo (D-152)", arguments: [false, true])
+    func keepsOwnGoalOfAReportGoal(_ ownGoal: Bool) throws {
+        #expect(throws: DomainError.lockedByMatchReport(field: "ownGoal")) {
+            try MatchReportRules.requireReportGoalChange(
+                from: try Self.goal(ownGoal: ownGoal), to: try Self.goal(ownGoal: !ownGoal))
+        }
+    }
+
+    @Test("en un gol del acta en propia puerta se elige la jugada del rival (D-152)")
+    func choosesTheRivalPlayOfAReportOwnGoal() throws {
+        try MatchReportRules.requireReportGoalChange(
+            from: try Self.goal(ownGoal: true), to: try Self.goal(playType: .trasCorner, ownGoal: true))
     }
 
     // ── La tarjeta (D-45, D-136, D-137) ─────────────────────────────────────

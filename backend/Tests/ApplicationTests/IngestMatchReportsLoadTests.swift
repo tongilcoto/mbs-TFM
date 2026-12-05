@@ -38,11 +38,11 @@ struct IngestMatchReportsLoadTests {
             players: players, goals: goals, cards: cards, skipped: [])
     }
 
-    static func goal(_ side: FederationReportSide, _ code: String, minute: Int? = 10, _ type: GoalPlayType? = nil)
-        -> FederationReportGoal
+    static func goal(_ side: FederationReportSide, _ code: String, minute: Int? = 10, _ type: GoalPlayType? = nil,
+                     ownGoal: Bool = false) -> FederationReportGoal
     {
         FederationReportGoal(side: side, federationPlayerID: code, publishedName: "X, Y", minute: minute,
-                             playType: type)
+                             playType: type, ownGoal: ownGoal)
     }
 
     static func card(_ side: FederationReportSide, _ code: String, _ type: CardType = .amarilla,
@@ -390,13 +390,14 @@ struct IngestMatchReportsLoadTests {
 
         _ = try await Self.load(f, report: Self.report(
             [Self.player(.home, "11", "GARCÍA, JUAN"), Self.player(.away, "91", "PÉREZ, ANA")],
-            goals: [Self.goal(.home, "91", minute: 5, .enPropiaPuerta), Self.goal(.away, "11", minute: 60, .enPropiaPuerta)]))
+            goals: [Self.goal(.home, "91", minute: 5, ownGoal: true), Self.goal(.away, "11", minute: 60, ownGoal: true)]))
 
         let juan = await Self.rowOf(f, code: "11")
         let goals = await f.store.goals.sorted { ($0.minute?.value ?? 0) < ($1.minute?.value ?? 0) }
         #expect(goals.map(\.scoringTeamID) == [f.cadeteA.id, f.rival.id])
         #expect(goals.map(\.scorer) == [nil, juan])
-        #expect(goals.allSatisfy { $0.playType == .enPropiaPuerta })
+        // La marca, y sin tipo: la jugada del rival la elige el club (D-152).
+        #expect(goals.allSatisfy { $0.ownGoal && $0.playType == nil })
     }
 
     /// `D-138`, punto 6: entre dos equipos del club, el gol en propia puerta va a nombre del que lo mete.
@@ -408,7 +409,7 @@ struct IngestMatchReportsLoadTests {
 
         _ = try await Self.load(f, report: Self.report(
             [Self.player(.home, "11", "GARCÍA, JUAN"), Self.player(.away, "22", "PÉREZ, ANA")],
-            goals: [Self.goal(.home, "22", .enPropiaPuerta), Self.goal(.away, "22", minute: 70)],
+            goals: [Self.goal(.home, "22", ownGoal: true), Self.goal(.away, "22", minute: 70)],
             home: "821", away: "822"), home: f.cadeteA, away: f.cadeteB)
 
         let ana = await Self.rowOf(f, code: "22")

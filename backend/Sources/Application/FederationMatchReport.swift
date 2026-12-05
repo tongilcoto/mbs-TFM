@@ -101,19 +101,22 @@ public struct FederationReportGoal: Equatable, Sendable {
     public let federationPlayerID: String
     public let publishedName: String
     public let minute: Int?
-    /// Nulo en el gol «normal», que no distingue jugada de falta (`D-131`, punto 1); `penalti` o
-    /// `enPropiaPuerta`, en los otros dos.
+    /// Nulo en el gol «normal», que no distingue jugada de falta (`D-131`, punto 1), y en el de propia puerta;
+    /// `penalti`, en el de penalti.
     public let playType: GoalPlayType?
+    /// En propia puerta (`D-52`, `D-152`): una marca aparte del tipo de jugada.
+    public let ownGoal: Bool
 
     public init(
         side: FederationReportSide, federationPlayerID: String, publishedName: String, minute: Int?,
-        playType: GoalPlayType?
+        playType: GoalPlayType?, ownGoal: Bool = false
     ) {
         self.side = side
         self.federationPlayerID = federationPlayerID
         self.publishedName = publishedName
         self.minute = minute
         self.playType = playType
+        self.ownGoal = ownGoal
     }
 }
 

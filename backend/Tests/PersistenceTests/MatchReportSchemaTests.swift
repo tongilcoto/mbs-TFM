@@ -244,12 +244,22 @@ struct MatchReportSchemaTests {
         }
     }
 
-    @Test("un gol en propia puerta no tiene asistencia (D-52)")
+    @Test("un gol en propia puerta no tiene asistencia, y sí la jugada del rival (D-52, D-152)")
     func ownGoalWithoutAssist() async throws {
         try await Self.withFixture("goal_own") { f in
+            try await f.goal("own_goal, play_type", "true, 'tras_corner'")
             await #expect {
-                try await f.goal("play_type, assisted", "'en_propia_puerta', true")
+                try await f.goal("own_goal, assisted", "true, true")
             } throws: { Self.isCheckViolation($0, check: "chk_goals_own_goal_no_assist") }
+        }
+    }
+
+    @Test("«en propia puerta» ya no es un tipo de jugada (D-152)")
+    func ownGoalIsNotAPlayType() async throws {
+        try await Self.withFixture("goal_own_type") { f in
+            await #expect {
+                try await f.goal("play_type", "'en_propia_puerta'")
+            } throws: { Self.isCheckViolation($0, check: "chk_goals_play_type") }
         }
     }
 

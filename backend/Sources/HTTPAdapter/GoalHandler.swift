@@ -74,7 +74,8 @@ extension APIHandler {
             fields = try Self.goalFields(
                 scorer: body.scorerPlayerId, assist: body.assistPlayerId, assisted: body.assisted,
                 minute: body.minute, zone: body.zone, attackSide: body.attackSide, shotSide: body.shotSide,
-                bodyPart: body.bodyPart, playType: body.playType, comment: body.comment)
+                bodyPart: body.bodyPart, playType: body.playType, ownGoal: body.ownGoal,
+                goalkeeper: body.goalkeeperPlayerId, comment: body.comment)
         } catch let error as InvalidUUID {
             return .badRequest(Self.invalidUUID(error))
         }
@@ -99,7 +100,7 @@ extension APIHandler {
                 scorer: body.scorerPlayerId, assist: body.assistPlayerId, assisted: body.assisted,
                 minute: body.minute, zone: body.zone?.value1, attackSide: body.attackSide?.value1,
                 shotSide: body.shotSide?.value1, bodyPart: body.bodyPart?.value1, playType: body.playType?.value1,
-                comment: body.comment)
+                ownGoal: body.ownGoal, goalkeeper: body.goalkeeperPlayerId, comment: body.comment)
         } catch let error as InvalidUUID {
             return .badRequest(Self.invalidUUID(error))
         }
@@ -130,13 +131,16 @@ extension APIHandler {
     static func goalFields(
         scorer: String?, assist: String?, assisted: Bool?, minute: Int?, zone: Components.Schemas.GoalZone?,
         attackSide: Components.Schemas.GoalSide?, shotSide: Components.Schemas.GoalSide?,
-        bodyPart: Components.Schemas.GoalBodyPart?, playType: Components.Schemas.GoalPlayType?, comment: String?
+        bodyPart: Components.Schemas.GoalBodyPart?, playType: Components.Schemas.GoalPlayType?, ownGoal: Bool?,
+        goalkeeper: String?, comment: String?
     ) throws -> GoalFields {
         GoalFields(
             scorer: try scorer.map { PlayerID(raw: try Self.uuid($0, field: "scorerPlayerId")) },
             assist: try assist.map { PlayerID(raw: try Self.uuid($0, field: "assistPlayerId")) },
             assisted: assisted, minute: minute, zone: zone?.toDomain(), attackSide: attackSide?.toDomain(),
             shotSide: shotSide?.toDomain(), bodyPart: bodyPart?.toDomain(), playType: playType?.toDomain(),
+            ownGoal: ownGoal,
+            goalkeeper: try goalkeeper.map { PlayerID(raw: try Self.uuid($0, field: "goalkeeperPlayerId")) },
             comment: comment)
     }
 
@@ -158,7 +162,8 @@ extension Goal {
             concedingTeamId: "\(concedingTeamID)", scorerPlayerId: scorer.map { "\($0)" },
             assistPlayerId: assist.map { "\($0)" }, assisted: assisted, minute: minute?.value,
             zone: zone?.toContract(), attackSide: attackSide?.toContract(), shotSide: shotSide?.toContract(),
-            bodyPart: bodyPart?.toContract(), playType: playType?.toContract(), comment: comment?.value,
+            bodyPart: bodyPart?.toContract(), playType: playType?.toContract(), ownGoal: ownGoal,
+            goalkeeperPlayerId: goalkeeper.map { "\($0)" }, comment: comment?.value,
             fromReport: fromReport, createdAt: createdAt, updatedAt: updatedAt)
     }
 }
@@ -235,7 +240,6 @@ extension Domain.GoalPlayType {
         case .trasFalta: .tras_falta
         case .trasCorner: .tras_corner
         case .penalti: .penalti
-        case .enPropiaPuerta: .en_propia_puerta
         }
     }
 }
@@ -248,7 +252,6 @@ extension Components.Schemas.GoalPlayType {
         case .tras_falta: .trasFalta
         case .tras_corner: .trasCorner
         case .penalti: .penalti
-        case .en_propia_puerta: .enPropiaPuerta
         }
     }
 }

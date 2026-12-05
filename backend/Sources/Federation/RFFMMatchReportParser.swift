@@ -107,13 +107,16 @@ public enum RFFMMatchReportParser {
     ) throws -> [FederationReportGoal] {
         try (list ?? []).compactMap { goal in
             let code = text(goal.tipoGol)
-            let playType: GoalPlayType?
+            var playType: GoalPlayType?
+            var ownGoal = false
             var side = listSide
             switch code {
             case "100": playType = nil
             case "101": playType = .penalti
             case "102":
-                playType = .enPropiaPuerta
+                // En propia puerta es una marca, no un tipo de jugada (`D-152`).
+                playType = nil
+                ownGoal = true
                 side = listSide == .home ? .away : .home
             default:
                 skipped.append(FederationReportSkip(kind: .goal, side: listSide, code: code))
@@ -121,7 +124,7 @@ public enum RFFMMatchReportParser {
             }
             return FederationReportGoal(
                 side: side, federationPlayerID: text(goal.codjugador), publishedName: goal.nombreJugador ?? "",
-                minute: try number(goal.minuto, field: "goles.minuto"), playType: playType)
+                minute: try number(goal.minuto, field: "goles.minuto"), playType: playType, ownGoal: ownGoal)
         }
     }
 

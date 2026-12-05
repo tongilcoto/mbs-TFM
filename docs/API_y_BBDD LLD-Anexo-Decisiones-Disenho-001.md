@@ -570,6 +570,9 @@ y datos que nadie va a introducir a mano.
 **Decisión.** Los provee el propietario de la liga vía API y se almacenan en `LeagueScorer`, **solo lectura**
 y **no ligada a `Player`**. La vista derivada correspondiente lee de esta tabla, **no** de `Goal`.
 
+**Enmendada por [D-157]** (2026-12-04, rebanada 10): las filas del ranking se reconocen como jugadores del club
+por un puerto del conector de cada federación; la RFFM, por su código.
+
 ---
 
 ### D-10 · Sanción por amarillas: tramos configurables por competición
@@ -583,6 +586,10 @@ está mal en algún caso.
 
 **Nota:** al ser una tabla normal ligada a `competition_id`, una competición sin tramos simplemente no tiene
 filas — nada que forzar en el esquema.
+
+**Concretada por [D-154] y [D-155]** (2026-12-04, rebanada 10): la sanción la apunta el club desde un aviso, ligada a
+su tarjeta; cada aviso propone 1 partido, el reinicio del ciclo es pasar al tramo siguiente, y pasado el último se
+repite su anchura.
 
 ---
 
@@ -1224,6 +1231,10 @@ cruza `en_propia_puerta`, o la operación devuelve 422. Igual que `status`/`minu
 `play_type = 'en_propia_puerta'` en el modelo de lectura (§3.4, §4.5). **No** hay una bandera
 `counts_for_scorer` almacenada, por lo mismo que no hay `is_own` ni `active`: una bandera puede contradecir
 al campo del que depende, y la consulta no ([D-03], [D-38]).
+
+**Enmendada por [D-152]** (2026-12-04, rebanada 10): «en propia puerta» deja de ser un valor de `play_type` y pasa
+a ser la marca `own_goal`, para que el gol lleve la jugada del rival. La regla de esta decisión sigue, con la marca
+en el sitio del enumerado.
 
 **Y el gol en propia no admite asistencia** → 422. Atribuirla es ambiguo en cualquier sistema —¿al que
 centró, al que desvió?— y toda respuesta sería una convención inventada. Se prefiere el hueco al dato dudoso.
@@ -6190,6 +6201,9 @@ en la maqueta, el desarrollador echó en falta datos que el club quiere apuntar 
 **Lo que se asume a cambio.** El gol normal de la RFFM llega sin tipo ([D-131]) y ahora con más tipos entre los que
 elegir; la R10 cuenta «sin clasificar» mientras tanto.
 
+**Enmendada por [D-152]** (2026-12-04, rebanada 10): `en_propia_puerta` sale de los tipos de jugada y pasa a la
+marca `own_goal`.
+
 ### D-136 · La tarjeta lleva un comentario; las del rival no se apuntan
 
 **Lo que lo obligó a decidirse** (2026-11-23, rebanada 7, decisión 5 del plan R7).
@@ -6600,6 +6614,142 @@ con lo que traiga la R13 para la competición que nunca llegó a sincronizar, o 
 
 **Enmienda** a [D-58] y a las descripciones de `updateCompetition` y `UpdateCompetitionRequest` del catálogo.
 
+### D-152 · «En propia puerta» es una marca del gol, aparte del tipo de jugada (enmienda a [D-52])
+
+**Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, decisión 8 del plan R10). Desde [D-135], «en propia
+puerta» es uno de los valores de `play_type`: un gol es `tras_corner` **o** `en_propia_puerta`. Para la ficha del
+jugador, el desarrollador pidió que el gol en propia puerta lleve **la jugada del rival que lo provocó**, como un gol
+encajado: el rival saca un córner y nuestro defensa la mete en su portería. Con un solo campo no se puede apuntar.
+
+**Decisión** (el desarrollador):
+
+- **`Goal.own_goal`**, booleano, obligatorio, falso por omisión. Es un hecho del gol, no un derivado: no es la
+  bandera `counts_for_scorer` que [D-52] descartó, porque no repite lo que dice otro campo.
+- **`play_type` pierde `en_propia_puerta`** y queda en `juego_abierto, falta_directa, tras_falta, tras_corner,
+  penalti`, nulo «sin clasificar» ([D-131]). En un gol en propia puerta, `play_type` es la jugada del rival.
+- **Los goles en propia puerta que ya hay** pasan a `own_goal = true` con `play_type` nulo, en una migración nueva
+  ([D-90]). **La carga del acta** (código `102`) pone la marca en vez del tipo.
+- **Lo demás de [D-52] sigue**, con la marca en el sitio del enumerado: con `own_goal`, el goleador es del equipo que
+  encaja y no le suma; y no admite asistencia (`own_goal ⇒ NOT assisted AND assist_player_id IS NULL`). En el
+  `PATCH`, `ownGoal` y `scorerPlayerId` viajan juntos cuando cambia la marca.
+
+**Lo que se asume a cambio.** Un valor menos en el catálogo y un campo más: los clientes que mandaran
+`playType = en_propia_puerta` reciben 422. Hoy el único cliente es la web, que cambia en la misma rebanada.
+
+**Enmienda** a [D-52] y a [D-135] (la lista de `play_type`), y al gol del catálogo (`GoalResponse`,
+`CreateGoalRequest`, `UpdateGoalRequest`, `GoalPlayType`).
+
+### D-153 · El gol del rival lleva «nuestro portero», opcional, y la carga del acta lo deja vacío
+
+**Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, decisión 5 del plan R10). Para dar a cada jugador sus
+goles encajados, el gol tiene que decir quién estaba en nuestra portería. Hoy no lo dice. Los datos del acta de la
+RFFM marcan al portero de la convocatoria (`"portero": "1"`), visto en 3 actas, pero la ingesta no lo guarda.
+
+**Decisión** (el desarrollador):
+
+- **`Goal.goalkeeper_player_id?`**: solo en los goles **que encaja el equipo propio** (también los de propia
+  puerta); en los que marca, 422. Es un jugador del club en esa temporada ([D-128]), y **cualquiera, no solo los
+  porteros**: con los cambios agotados, un jugador de campo se pone de portero si el portero se lesiona o lo
+  expulsan.
+- **La carga del acta lo deja vacío**, aunque el dato esté en la RFFM: lo apunta el club. Se puede escribir también en
+  los goles que trajo el acta (`from_report`, [D-137]), como el desglose.
+- **Los encajados de un jugador** son los goles con su `goalkeeper_player_id`.
+
+**Lo que se asume a cambio.** Hasta que el club lo apunte, nadie tiene goles encajados.
+
+### D-154 · La sanción la apunta el club desde un aviso, y la ausencia guarda la tarjeta que la provocó
+
+**Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, decisiones 9 y 10 del plan R10). La sanción automática
+a partir de las tarjetas, pedida en la R9: si la apunta el servidor solo o la web avisa y el club la confirma, y cómo
+se sabe que ya está apuntada. Las 73 tarjetas del club en la base de trabajo vienen de la carga del acta, y hay
+sanciones que nadie ha apuntado.
+
+**Decisión** (el desarrollador):
+
+- **El servidor no crea sanciones**: sigue [D-10] («de `Card` no nace ninguna `Absence`»). Calcula **avisos** (ver
+  [D-155]); la web los enseña y, con un clic, abre el formulario de ausencia rellenado, que el club revisa y guarda.
+- **`Absence.card_id?`**: la tarjeta que provocó la sanción. Solo con `type = sancion`, y la tarjeta es del mismo
+  jugador (422 si no). La pone la web al guardar desde el aviso; las sanciones apuntadas a mano no la llevan.
+- **El aviso se da por atendido** cuando hay una ausencia ligada a esa tarjeta, en curso o ya cumplida (sin
+  borrar): una sanción cumplida no vuelve a avisar. *(Precisado en `R10.10`: «viva» decía solo «sin borrar».)*
+- **La ausencia dice cómo está su tarjeta** (`AbsenceResponse.cardCheck`, calculado al leer): `vigente`,
+  `tarjeta_borrada` o `ya_no_sanciona` con los tramos de hoy.
+- **Si la tarjeta se borra o se corrige, o cambian los tramos** ([D-51]), la ausencia no se toca. El aviso de la
+  ausencia lo dice («la tarjeta ya no está», «con los tramos de hoy, esta tarjeta ya no lleva sanción») y el club decide.
+- **Una tarjeta con una sanción viva** (decisión 13 del plan R10): si está de sanción no juega, así que no debería
+  verla; si la ve, la sanción viva se cierra con vuelta real en la fecha de ese partido y se abre otra. [D-39] (no dos
+  ausencias vivas del mismo tipo) no cambia.
+- **Una sanción viva sin tarjeta** (apuntada a mano; decisión 14 del plan R10): el formulario pregunta si es la de
+  esta tarjeta. Si lo es, se le pone `card_id` y no se cierra; si no, como el punto anterior.
+
+**Lo que se asume a cambio.** Un clic por sanción. A cambio, nunca hay que deshacer algo que el servidor guardó solo,
+y con una roja directa el club escribe lo que diga el comité.
+
+### D-155 · Cuándo sale un aviso de sanción y cuántos partidos propone
+
+**Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, decisiones 11 y 12 del plan R10). Los tramos guardan
+umbrales, no partidos, y [D-10] solo dice que las rojas «provocan sanción directa» y que el ciclo se reinicia tras
+cumplir.
+
+**Decisión** (el desarrollador):
+
+- **Un aviso por cada tarjeta que provoca sanción**: la amarilla que llega al final de un tramo, cada roja directa y
+  cada doble amarilla.
+- **Las amarillas se cuentan en toda la temporada y la competición**, con los tramos de hoy ([D-51]), sin las de una
+  doble amarilla, que no se guardan ([D-45]). **El reinicio del ciclo sale solo**: tras el final de un tramo, la
+  cuenta sigue hacia el del siguiente; no se guarda nada.
+- **Pasado el último tramo, se repite su anchura**: con el último en 16–20, hay sanción a la 25.ª, a la 30.ª…
+- **Sin tramos, no hay avisos por amarillas**; por rojas, siempre.
+- **Cada aviso propone 1 partido**, también con una roja directa: el club lo cambia si el comité dice otra cosa.
+
+**Lo que se asume a cambio.** Seguir repitiendo el último tramo es una regla que el club no ha escrito; hoy nadie
+pasa de 5 amarillas.
+
+### D-156 · Las cifras de equipo y de jugador, las calcula el servidor
+
+**Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, decisiones 2 a 4 y 7 del plan R10). Qué cuenta cada
+cifra de la pestaña Estadísticas, la Plantilla y la ficha del jugador. Encontrado al prepararlas: solo 10 de 570
+partidos con «jugado» tienen minutos, y 18 de 88 goles del club los marcó un jugador que en ese partido figura como
+«convocado sin minutos».
+
+**Decisión**, en los modelos de lectura de §4.5:
+
+- **Partidos jugados**: los de `jugado`; los de `convocado_sin_minutos`, aparte ([D-132]). La media de goles,
+  entre los jugados.
+- **Goles de un jugador**: sin los de propia puerta ([D-52], [D-152]), que se cuentan aparte; **encajados**, los de
+  [D-153]. El gol en un partido en que figura como «convocado sin minutos» se cuenta y se devuelven esos partidos (puede haber varios), para
+  avisar.
+- **Por equipo, solo los partidos con ese equipo** ([D-128]); en la ficha, además el total si jugó con más de uno.
+- **El desglose cuenta solo los goles con el dato**, y dice cuántos son de cuántos; los de propia puerta van dentro, y
+  se cuentan también aparte.
+- **El puesto en los goleadores de la liga** se saca de los goles, y los empates lo comparten: la RFFM no lo trae.
+
+**Lo que se asume a cambio.** Cinco operaciones nuevas en el catálogo, de solo lectura.
+
+### D-157 · El goleador de la liga se casa con el jugador del club por un puerto del conector
+
+**Lo que lo obligó a decidirse** (2026-12-04, rebanada 10, al preparar `R10.7`). La decisión 3 del plan R10 pone,
+debajo de los 3 primeros de la liga, al mejor goleador del equipo con su puesto. [D-09] dice que las filas del ranking
+no se cruzan con `Player`: son texto del proveedor. Cruzar por el nombre del equipo sería frágil.
+
+**Decisión** (el desarrollador): **casar es del conector, por un puerto**, como en la plantilla y el acta
+([D-126], punto 2): cada federación sabe qué es lo mejor que publica para identificar a un jugador.
+
+- **Un puerto nuevo de `FederationClient`** para el ranking: la aplicación le pasa las filas (con lo que guardan:
+  código y nombre) y nuestros jugadores de la temporada (identificador, nombre y código del perfil); el conector
+  devuelve las parejas. **No lee la base**, como `matchPlayers`.
+- **Aparte de `matchPlayers`**, porque la regla puede ser otra: el ranking está lleno de rivales, y casar por el
+  nombre podría dar a un rival el nombre de uno de los nuestros. **La RFFM casa solo por su código**
+  (`codigo_jugador`, que la fila ya guarda como `federation_player_id`, [D-93]; el perfil, también, [D-126]). En la
+  base de trabajo, 65 filas del ranking casan así con 53 perfiles del club.
+- `LeagueScorerResponse.playerId`: el jugador del club de la pareja; **nulo** si el conector no lo casa.
+- La web toma como «el mejor del equipo» la primera fila cuyo `playerId` es de la plantilla del equipo.
+
+**Lo que se asume a cambio.** Con la RFFM, un jugador del club sin código en su perfil no se reconoce en el ranking.
+Una federación sin código tendrá que decidir en su conector si casa por el nombre.
+
+**Enmienda** a [D-09] (el ranking sigue siendo del proveedor, pero sus filas se reconocen por el código).
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6791,3 +6941,9 @@ con lo que traiga la R13 para la competición que nunca llegó a sincronizar, o 
 [D-149]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-150]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-151]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-152]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-153]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-154]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-155]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-156]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-157]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

@@ -151,6 +151,14 @@ public enum TenantMigrations {
             // describía desde F1, pero ninguna migración la creaba. Su única FK,
             // `Competition`, está ya aplicada: su sitio es el final ([D-90]).
             CreateSanctionBrackets(),
+            // R10.5: «en propia puerta», una marca aparte del tipo de jugada
+            // ([D-152]), y «nuestro portero» ([D-153]). Altera `goals` y mueve los
+            // goles en propia puerta que hay: al final ([D-90]).
+            MarkOwnGoalsAndGoalkeeper(),
+            // R10.6: la ausencia guarda la tarjeta que provocó la sanción
+            // ([D-154]). Altera `absences` con una FK a `cards`, las dos ya
+            // aplicadas: al final ([D-90]).
+            AddCardToAbsences(),
         ]
     }
 }

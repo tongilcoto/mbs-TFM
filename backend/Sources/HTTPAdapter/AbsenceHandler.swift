@@ -36,11 +36,13 @@ extension APIHandler {
             return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
         }
         let (type, active, now) = (query._type?.toDomain(), query.active, clock.now())
-        let absences = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListAbsences(teams: r.teams, seasons: r.seasons, players: r.players, absences: r.absences)
-                .execute(scope, active: active, type: type, on: now)
+        let (absences, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
+            let absences = try await ListAbsences(
+                teams: r.teams, seasons: r.seasons, players: r.players, absences: r.absences
+            ).execute(scope, active: active, type: type, on: now)
+            return (absences, try await Self.cardChecks(absences, in: r))
         }
-        return .ok(.init(body: .json(absences.map { $0.toResponse(on: now) })))
+        return .ok(.init(body: .json(absences.map { $0.toResponse(on: now, check: checks[$0.id]) })))
     }
 
     public func getAbsence(_ input: Operations.getAbsence.Input) async throws -> Operations.getAbsence.Output {
@@ -48,10 +50,11 @@ extension APIHandler {
         guard let id = Self.absenceID(input.path.absenceId) else {
             return .notFound(.init(body: .application_problem_plus_json(Self.absenceNotFound(input.path.absenceId))))
         }
-        let absence = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetAbsence(absences: r.absences).execute(id)
+        let (absence, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
+            let absence = try await GetAbsence(absences: r.absences).execute(id)
+            return (absence, try await Self.cardChecks([absence], in: r))
         }
-        return .ok(.init(body: .json(absence.toResponse(on: clock.now()))))
+        return .ok(.init(body: .json(absence.toResponse(on: clock.now(), check: checks[absence.id]))))
     }
 
     public func createAbsence(_ input: Operations.createAbsence.Input) async throws -> Operations.createAbsence.Output {
@@ -60,9 +63,10 @@ extension APIHandler {
         switch input.body {
         case .json(let json): body = json
         }
-        let playerID: PlayerID
+        let (playerID, card): (PlayerID, CardID?)
         do {
             playerID = PlayerID(raw: try Self.uuid(body.playerId, field: "playerId"))
+            card = try body.cardId.map { CardID(raw: try Self.uuid($0, field: "cardId")) }
         } catch let error as InvalidUUID {
             return .badRequest(Self.invalidUUID(error))
         }
@@ -71,12 +75,14 @@ extension APIHandler {
             startDate: try Self.day(body.startDate, field: "startDate"),
             expectedReturnDate: try body.expectedReturnDate.map { try Self.day($0, field: "expectedReturnDate") },
             actualReturnDate: try body.actualReturnDate.map { try Self.day($0, field: "actualReturnDate") },
-            comment: body.comment)
+            comment: body.comment, card: card)
         let (clock, ids) = (self.clock, self.ids)
-        let absence = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await CreateAbsence(repositories: Self.absenceRepositories(r), clock: clock, ids: ids).execute(command)
+        let (absence, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
+            let absence = try await CreateAbsence(repositories: Self.absenceRepositories(r), clock: clock, ids: ids)
+                .execute(command)
+            return (absence, try await Self.cardChecks([absence], in: r))
         }
-        return .created(.init(body: .json(absence.toResponse(on: clock.now()))))
+        return .created(.init(body: .json(absence.toResponse(on: clock.now(), check: checks[absence.id]))))
     }
 
     public func updateAbsence(_ input: Operations.updateAbsence.Input) async throws
@@ -90,17 +96,25 @@ extension APIHandler {
         switch input.body {
         case .json(let json): body = json
         }
+        let card: CardID?
+        do {
+            card = try body.cardId.map { CardID(raw: try Self.uuid($0, field: "cardId")) }
+        } catch let error as InvalidUUID {
+            return .badRequest(Self.invalidUUID(error))
+        }
         // **La ausencia entera** (`D-139`): lo que no llega queda vacío.
         let command = UpdateAbsence.Command(
             type: body._type.toDomain(), startDate: try Self.day(body.startDate, field: "startDate"),
             expectedReturnDate: try body.expectedReturnDate.map { try Self.day($0, field: "expectedReturnDate") },
             actualReturnDate: try body.actualReturnDate.map { try Self.day($0, field: "actualReturnDate") },
-            comment: body.comment)
+            comment: body.comment, card: card)
         let clock = self.clock
-        let absence = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await UpdateAbsence(repositories: Self.absenceRepositories(r), clock: clock).execute(id, command)
+        let (absence, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
+            let absence = try await UpdateAbsence(repositories: Self.absenceRepositories(r), clock: clock)
+                .execute(id, command)
+            return (absence, try await Self.cardChecks([absence], in: r))
         }
-        return .ok(.init(body: .json(absence.toResponse(on: clock.now()))))
+        return .ok(.init(body: .json(absence.toResponse(on: clock.now(), check: checks[absence.id]))))
     }
 
     public func deleteAbsence(_ input: Operations.deleteAbsence.Input) async throws
@@ -118,8 +132,15 @@ extension APIHandler {
 
     // ── Ayudantes ───────────────────────────────────────────────────────────
 
+    /// Cómo está cada sanción ligada a su tarjeta (`D-154`), para la marca de la ficha.
+    static func cardChecks(_ absences: [Absence], in r: any Repositories) async throws
+        -> [AbsenceID: SanctionCardCheck]
+    {
+        try await CheckSanctionCards(repositories: Self.sanctionNoticeRepositories(r)).execute(absences)
+    }
+
     static func absenceRepositories(_ r: any Repositories) -> AbsenceRepositories {
-        AbsenceRepositories(seasons: r.seasons, players: r.players, absences: r.absences)
+        AbsenceRepositories(seasons: r.seasons, players: r.players, absences: r.absences, cards: r.cards)
     }
 
     /// Un id que no es UUID no es de ninguna ausencia: el 404 de la ruta.
@@ -144,12 +165,18 @@ extension APIHandler {
 }
 
 extension Absence {
-    func toResponse(on instant: Date) -> Components.Schemas.AbsenceResponse {
+    func toResponse(on instant: Date, check: SanctionCardCheck? = nil) -> Components.Schemas.AbsenceResponse {
         .init(id: "\(id)", playerId: "\(playerID)", _type: type.toContract(),
               startDate: dates.start.formatted(.isoDay),
               expectedReturnDate: dates.expectedReturn?.formatted(.isoDay),
               actualReturnDate: dates.actualReturn?.formatted(.isoDay),
-              comment: comment?.value, isActive: dates.state(on: instant).isActive,
+              comment: comment?.value, cardId: card.map { "\($0)" }, cardCheck: check.map {
+                  switch $0 {
+                  case .vigente: .vigente
+                  case .tarjetaBorrada: .tarjeta_borrada
+                  case .yaNoSanciona: .ya_no_sanciona
+                  }
+              }, isActive: dates.state(on: instant).isActive,
               createdAt: createdAt, updatedAt: updatedAt)
     }
 }

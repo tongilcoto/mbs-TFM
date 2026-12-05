@@ -427,7 +427,7 @@ public struct IngestMatchReports: Sendable {
             .filter { !$0.fromReport }
         for published in due.report.goals {
             let scoringTeam = team(published.side, of: match)
-            let scorerSide = published.playType == .enPropiaPuerta ? other(published.side) : published.side
+            let scorerSide = published.ownGoal ? other(published.side) : published.side
             let scorer = rows[Loaded.Key(side: scorerSide, code: published.federationPlayerID)]?.player
             let minute = published.minute.flatMap { try? MatchMinute($0) }
 
@@ -440,15 +440,18 @@ public struct IngestMatchReports: Sendable {
                     concedingTeamID: club.concedingTeamID, scorer: scorer, assist: club.assist,
                     assisted: club.assisted, minute: minute, zone: club.zone, attackSide: club.attackSide,
                     shotSide: club.shotSide, bodyPart: club.bodyPart,
-                    // Lo que dice la federación (penalti o propia puerta) manda; si no dice, el del club (`D-131`).
-                    playType: published.playType ?? club.playType,
+                    // Lo que dice la federación (penalti o propia puerta) manda; si no dice, el del club (`D-131`,
+                    // `D-152`). «Nuestro portero» es del club (`D-153`): se queda.
+                    playType: published.playType ?? club.playType, ownGoal: published.ownGoal,
+                    goalkeeper: club.goalkeeper,
                     comment: club.comment, fromReport: true, createdAt: club.createdAt, updatedAt: now))
                 continue
             }
             try await r.goals.save(Goal(
                 id: GoalID(raw: ids.next()), matchID: match.id, scoringTeamID: scoringTeam,
                 concedingTeamID: scoringTeam == match.homeTeamID ? match.awayTeamID : match.homeTeamID,
-                scorer: scorer, minute: minute, playType: published.playType, fromReport: true,
+                scorer: scorer, minute: minute, playType: published.playType, ownGoal: published.ownGoal,
+                fromReport: true,
                 createdAt: now, updatedAt: now))
         }
     }

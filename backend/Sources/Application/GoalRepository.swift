@@ -26,10 +26,13 @@ public struct GoalFilter: Equatable, Sendable {
     public var assist: PlayerID?
     public var seasonID: SeasonID?
     public var playType: GoalPlayType?
+    /// «Nuestro portero» (`D-153`): los goles que encajó. No es una puerta del ámbito de
+    /// la API; lo usan las cifras del jugador (R10.9).
+    public var goalkeeper: PlayerID?
 
     public init(matchID: MatchID? = nil, scoringTeamID: TeamID? = nil, concedingTeamID: TeamID? = nil,
                 scorer: PlayerID? = nil, assist: PlayerID? = nil, seasonID: SeasonID? = nil,
-                playType: GoalPlayType? = nil) {
+                playType: GoalPlayType? = nil, goalkeeper: PlayerID? = nil) {
         self.matchID = matchID
         self.scoringTeamID = scoringTeamID
         self.concedingTeamID = concedingTeamID
@@ -37,6 +40,7 @@ public struct GoalFilter: Equatable, Sendable {
         self.assist = assist
         self.seasonID = seasonID
         self.playType = playType
+        self.goalkeeper = goalkeeper
     }
 
     /// Si trae alguna de las cuatro puertas: sin ninguna, 400.
