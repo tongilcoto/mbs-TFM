@@ -12,7 +12,7 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: decisiones tomadas el 2026-12-05; servidor por construir** (rama `claude/mini-duraciones-backend-2c62db`, cortada de
+> **Estado del documento: servidor cerrado el 2026-12-05** (`DP.0` a `DP.4`); la web, en la fase E (§7) (rama `claude/mini-duraciones-backend-2c62db`, cortada de
 > `feature/r10-estadisticas-backend-1`).
 
 ---
@@ -179,8 +179,19 @@ Tras la fase D de la R10, con esta rama fusionada:
 | `DP.0` | Las cuatro decisiones, este plan y las bitácoras (`D-158` a `D-161`; enmiendas a `D-145`, `D-146` y `DW-35`) | `f6100b6` |
 | `DP.1` | `MatchDurations` lee cinco datos: la quinta columna, `sí` (o `si`) o `no`, da `minutesFromReport`; la línea de cuatro, mala (`notFiveFields`), y una quinta que no es `sí` ni `no`, también (`invalidMinutesFromReport`). El fichero, con la quinta columna en juvenil y senior. Pruebas: el dominio (cinco), el fichero del repositorio, y los textos de las pruebas de la aplicación y del log con cinco datos. La batería entera en verde: **1474** en el XML (1471 + 3 omitidos) | `3b94e39` |
 | `DP.2` | **La carga del acta calcula los minutos solo con «sí»** en la línea de su competición (`D-158`), no por tener línea. Y las ocho líneas de `D-159` en `duraciones-partido.txt`, en el mismo paso: antes, el cadete habría calculado. Pruebas: «no» en la quinta columna no calcula (con las de sin línea y sin fichero), el fichero del repositorio con sus ocho líneas, y `getMatch` por HTTP ya da 80 en cadete (`D-160`). La batería entera en verde: **1474** (1471 + 3 omitidos) | `991f3df` |
-| `DP.3` | **El detalle del partido con `minutesFromReport`** (`D-160`): en el catálogo, obligatorio, y `matchDurationMinutes` con su sentido nuevo (la duración siempre que haya línea); en `GetMatch` y su respuesta. Pruebas: el caso de uso con «sí», con «no», sin línea y sin fichero; por HTTP, cadete (80, `false`) y senior (90, `true`). El README del backend (`MATCH_DURATIONS_FILE`). Censo en `0`, con los dos campos nombrados por las pruebas. La batería entera en verde: **1474** (1471 + 3 omitidos). **La web no compila sus tipos** hasta la fase E: el campo nuevo es obligatorio | — |
+| `DP.3` | **El detalle del partido con `minutesFromReport`** (`D-160`): en el catálogo, obligatorio, y `matchDurationMinutes` con su sentido nuevo (la duración siempre que haya línea); en `GetMatch` y su respuesta. Pruebas: el caso de uso con «sí», con «no», sin línea y sin fichero; por HTTP, cadete (80, `false`) y senior (90, `true`). El README del backend (`MATCH_DURATIONS_FILE`). Censo en `0`, con los dos campos nombrados por las pruebas. La batería entera en verde: **1474** (1471 + 3 omitidos). **La web no compila sus tipos** hasta la fase E: el campo nuevo es obligatorio | `43cf4cd` |
+| `DP.4` | **El cierre.** **Mutación 11/11** (`Tools/Mutate/Catalogs/DP.json`): la quinta columna en el dominio (seis datos, «si», «no», una que no es ni una cosa ni otra, mayúsculas, sin línea, tener línea como bandera), la carga sin mirar el «sí», la cabecera y la respuesta HTTP. **1474 tests** leídos del XML (1471 + 3 omitidos), censo en `0`. `AGENTS.md` y este plan al día. **Mini-fase del servidor cerrada**; la web, en la fase E (§7) | — |
 
 ---
 
 ## 9. Lo aprendido
+
+- **Una línea que sirve para dos cosas es una bandera escondida.** El fichero de `D-145` daba la duración y, con
+  tener línea, encendía el cálculo; el primer dato nuevo que hizo falta (la duración de fútbol base) no cabía sin
+  encender lo otro. Lo mismo en el catálogo: la web leía el aviso del nulo de `matchDurationMinutes`. Cuando un
+  dato dice además «sí o no», mejor un campo para cada cosa desde el principio.
+- **El orden de los pasos importa cuando el dato y su uso cambian a la vez.** Las ocho líneas no podían entrar en
+  `DP.1`: con la carga de entonces, el cadete habría calculado minutos falsos. Entraron en `DP.2`, con la carga ya
+  mirando el «sí»; cada commit, coherente por sí mismo.
+- **Un formato que endurece deja fuera las copias viejas.** La línea de cuatro datos ya no vale, así que la ingesta
+  instalada sin reinstalar se queda sin minutos: se avisa en el cierre y en `AGENTS.md`.
