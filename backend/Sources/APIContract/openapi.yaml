@@ -6683,8 +6683,9 @@ components:
       description: |
         Una jornada dentro de la racha, **vista desde el equipo de la fila**: su resultado, o `descanso` si
         descansó (D-114). Lleva el número de jornada para que la app pueda rotular cada distintivo, que es lo que
-        hace el mockup.
-      required: [roundNumber, outcome]
+        hace el mockup, y **su partido** (`matchId`), para llevar de cada distintivo a su acta (D-162, DW-45); el
+        descanso también es un partido, contra el equipo ficticio (D-105).
+      required: [roundNumber, outcome, matchId]
       properties:
         roundNumber:
           type: integer
@@ -6694,6 +6695,10 @@ components:
         outcome:
           allOf:
             - $ref: '#/components/schemas/MatchOutcome'
+          readOnly: true
+        matchId:
+          type: string
+          format: uuid
           readOnly: true
 
     StandingResponse:

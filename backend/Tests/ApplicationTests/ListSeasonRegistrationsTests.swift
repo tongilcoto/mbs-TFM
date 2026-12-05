@@ -163,7 +163,7 @@ struct ListSeasonRegistrationsTests {
         let summary = try #require(result.entries.first?.competitions.first).summary
         #expect(summary.position == 1)
         #expect(summary.positionRoundNumber == 1, "la jornada de su clasificación (DW-34)")
-        #expect(summary.form == [FormEntry(roundNumber: 1, outcome: .win)])
+        #expect(summary.form.map(\.streak) == [Streak(roundNumber: 1, outcome: .win)])
         #expect(summary.nextOpponentPosition == 2)
         let last = try #require(summary.lastMatch)
         #expect(last.match == played)

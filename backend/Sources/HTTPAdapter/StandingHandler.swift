@@ -45,9 +45,17 @@ extension GetStanding.Line {
             goalsFor: row.goalsFor,
             goalsAgainst: row.goalsAgainst,
             points: row.points,
-            form: form.map { .init(roundNumber: $0.roundNumber, outcome: .init(value1: $0.outcome.toContract())) },
+            form: form.map { $0.toContract() },
             createdAt: row.createdAt,
             updatedAt: row.updatedAt)
+    }
+}
+
+extension Domain.FormEntry {
+    /// Un cuadro de la racha, con su partido (`D-162`): la misma en la clasificación,
+    /// la portada y el rendimiento.
+    func toContract() -> Components.Schemas.FormEntry {
+        .init(roundNumber: roundNumber, outcome: .init(value1: outcome.toContract()), matchId: "\(matchID)")
     }
 }
 

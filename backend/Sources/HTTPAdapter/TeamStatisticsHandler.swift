@@ -56,7 +56,7 @@ extension PerformanceLine {
     func toContract() -> Components.Schemas.PerformanceLine {
         .init(played: played, won: won, drawn: drawn, lost: lost, goalsFor: goalsFor, goalsAgainst: goalsAgainst,
               points: points,
-              form: form.map { .init(roundNumber: $0.roundNumber, outcome: .init(value1: $0.outcome.toContract())) })
+              form: form.map { $0.toContract() })
     }
 }
 

@@ -214,7 +214,7 @@ extension CompetitionSummary {
         .init(
             position: position,
             positionRoundNumber: positionRoundNumber,
-            form: form.map { .init(roundNumber: $0.roundNumber, outcome: .init(value1: $0.outcome.toContract())) },
+            form: form.map { $0.toContract() },
             // Sin partido, **nada**, y la clave no viaja (`DW-21`), como la fila
             // de cada lado de un partido.
             lastMatch: lastMatch.map { .init(value1: $0.toResponse()) },

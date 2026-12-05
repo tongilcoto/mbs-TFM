@@ -71,6 +71,7 @@ struct TeamStatisticsEndpointTests {
                 #expect(body.total.points == 3)
                 #expect(body.total.form.map(\.outcome.value1) == [.victoria])
                 #expect(body.total.form.first?.roundNumber == 1)
+                #expect(body.total.form.first?.matchId == "\(s.played)", "su partido, para ir al acta (D-162)")
                 #expect(body.home == body.total)
                 #expect(body.away.played == 0)
             }

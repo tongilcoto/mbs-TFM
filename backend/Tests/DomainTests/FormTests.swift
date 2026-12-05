@@ -42,29 +42,29 @@ struct FormTests {
     @Test("los últimos cinco jugados, del más reciente al más antiguo, vistos desde el equipo")
     func theLastFive() throws {
         let form = Form.of(Self.us, upTo: 7, matches: try Self.season(), roundNumbers: Self.numbers)
-        #expect(form == [
-            FormEntry(roundNumber: 6, outcome: .loss),
-            FormEntry(roundNumber: 5, outcome: .win),
-            FormEntry(roundNumber: 4, outcome: .draw),
-            FormEntry(roundNumber: 3, outcome: .draw),
-            FormEntry(roundNumber: 2, outcome: .loss),
+        #expect(form.map(\.streak) == [
+            Streak(roundNumber: 6, outcome: .loss),
+            Streak(roundNumber: 5, outcome: .win),
+            Streak(roundNumber: 4, outcome: .draw),
+            Streak(roundNumber: 3, outcome: .draw),
+            Streak(roundNumber: 2, outcome: .loss),
         ])
     }
 
     @Test("hasta la jornada pedida: lo de después no cuenta")
     func upToTheRound() throws {
         let form = Form.of(Self.us, upTo: 3, matches: try Self.season(), roundNumbers: Self.numbers)
-        #expect(form == [
-            FormEntry(roundNumber: 3, outcome: .draw),
-            FormEntry(roundNumber: 2, outcome: .loss),
-            FormEntry(roundNumber: 1, outcome: .win),
+        #expect(form.map(\.streak) == [
+            Streak(roundNumber: 3, outcome: .draw),
+            Streak(roundNumber: 2, outcome: .loss),
+            Streak(roundNumber: 1, outcome: .win),
         ])
     }
 
     @Test("al principio, menos de cinco; sin partidos jugados, ninguna")
     func fewerThanFive() throws {
-        #expect(Form.of(Self.us, upTo: 1, matches: try Self.season(), roundNumbers: Self.numbers)
-            == [FormEntry(roundNumber: 1, outcome: .win)])
+        #expect(Form.of(Self.us, upTo: 1, matches: try Self.season(), roundNumbers: Self.numbers).map(\.streak)
+            == [Streak(roundNumber: 1, outcome: .win)])
         #expect(Form.of(Self.us, upTo: 7, matches: [try Self.match(7, Self.us, Self.them, nil)],
                         roundNumbers: Self.numbers).isEmpty)
     }
@@ -87,12 +87,12 @@ struct FormTests {
             try Self.match(5, Self.them, Self.us, (0, 1)), try Self.match(6, Self.us, Self.them, (0, 4)),
             try Self.rest(5, Self.them),
         ]
-        #expect(Form.of(Self.us, upTo: 7, matches: matches, roundNumbers: Self.numbers) == [
-            FormEntry(roundNumber: 6, outcome: .loss),
-            FormEntry(roundNumber: 5, outcome: .win),
-            FormEntry(roundNumber: 4, outcome: .rest),
-            FormEntry(roundNumber: 3, outcome: .draw),
-            FormEntry(roundNumber: 2, outcome: .loss),
+        #expect(Form.of(Self.us, upTo: 7, matches: matches, roundNumbers: Self.numbers).map(\.streak) == [
+            Streak(roundNumber: 6, outcome: .loss),
+            Streak(roundNumber: 5, outcome: .win),
+            Streak(roundNumber: 4, outcome: .rest),
+            Streak(roundNumber: 3, outcome: .draw),
+            Streak(roundNumber: 2, outcome: .loss),
         ])
     }
 
@@ -101,13 +101,23 @@ struct FormTests {
     @Test("un descanso posterior a la jornada pedida no cuenta (D-114)")
     func aLaterRestDayDoesNotCount() throws {
         let matches = [try Self.match(1, Self.us, Self.them, (3, 0)), try Self.rest(2, Self.us)]
-        #expect(Form.of(Self.us, upTo: 1, matches: matches, roundNumbers: Self.numbers)
-            == [FormEntry(roundNumber: 1, outcome: .win)])
+        #expect(Form.of(Self.us, upTo: 1, matches: matches, roundNumbers: Self.numbers).map(\.streak)
+            == [Streak(roundNumber: 1, outcome: .win)])
+    }
+
+    /// Cada cuadro lleva su partido, para que la web lleve a su acta (`D-162`,
+    /// `DW-45`); el descanso, el suyo contra el ficticio.
+    @Test("cada cuadro lleva su partido, también el descanso (D-162)")
+    func eachEntryCarriesItsMatch() throws {
+        let (won, rest, lost) = (try Self.match(1, Self.us, Self.them, (3, 0)), try Self.rest(2, Self.us),
+                                 try Self.match(3, Self.them, Self.us, (2, 1)))
+        let form = Form.of(Self.us, upTo: 7, matches: [rest, lost, won], roundNumbers: Self.numbers)
+        #expect(form.map(\.matchID) == [lost.id, rest.id, won.id])
     }
 
     @Test("el rival ve el mismo partido al revés")
     func theOtherSide() throws {
         let form = Form.of(Self.them, upTo: 1, matches: try Self.season(), roundNumbers: Self.numbers)
-        #expect(form == [FormEntry(roundNumber: 1, outcome: .loss)])
+        #expect(form.map(\.streak) == [Streak(roundNumber: 1, outcome: .loss)])
     }
 }

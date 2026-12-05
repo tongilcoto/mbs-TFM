@@ -1459,7 +1459,7 @@ Tres lecturas que no son evidentes en la tabla:
   primera, ni *snapshot* previo si el club dio de alta la competición a mitad de temporada. El cliente pinta
   "–" en la columna PREV, que es justo lo que hace el mockup.
 - **`form` (la racha) viaja embebida en cada fila** ([D-34]): las últimas **5** jornadas del equipo, cada
-  una con su número y su resultado, o `descanso` ([D-114]). Se calcula desde `Match` en el mismo puerto de lectura (§4.5). Sin esto, la
+  una con su número, su resultado, o `descanso` ([D-114]), y su partido, para llevar a su acta ([D-162]). Se calcula desde `Match` en el mismo puerto de lectura (§4.5). Sin esto, la
   pantalla de clasificación tendría que pedir varias jornadas de partidos para pintar tres distintivos por
   fila.
 - **No lleva marca de procedencia** (ingerida vs calculada) ([D-29]): la clasificación existe **siempre**
@@ -3079,6 +3079,7 @@ Los dos niveles inferiores son **muchos, rápidos y deterministas** (los puertos
 [D-90]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-93]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-94]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-162]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [Anexo RFFM §F.19]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md
 [Anexo RFFM §F.16]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md
 [Anexo RFFM §F.17]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md

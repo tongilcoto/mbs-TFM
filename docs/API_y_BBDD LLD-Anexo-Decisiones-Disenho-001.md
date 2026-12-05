@@ -6838,6 +6838,19 @@ rebanada.
 
 **Lo que se asume a cambio.** Se da por hecho que todas las categorías juegan dos partes.
 
+### D-162 · Cada cuadro de la racha lleva su partido
+
+**Lo que lo obligó a decidirse** (2026-12-05, rebanada 10, subfase de los enlaces de la portada; `DW-45`). La portada
+lleva ahora de cada cuadro de la racha al acta de su partido, y la racha solo decía la jornada y el resultado
+([D-34], [D-114]). Buscar el partido por la jornada obligaría a la web a pedir los partidos de cada equipo de la
+portada.
+
+**Decisión** (el desarrollador, con `DW-45`): **`FormEntry` lleva `matchId`**, obligatorio, el partido de esa jornada;
+en el descanso, el suyo contra el equipo ficticio ([D-105]). Es la misma racha en la clasificación, la portada y el
+rendimiento, así que va en las tres; la web la usa en la portada y en el rendimiento, no en la clasificación.
+
+**Lo que se asume a cambio.** Un campo más por cuadro: cinco identificadores por fila de clasificación.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -7039,3 +7052,4 @@ rebanada.
 [D-159]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-160]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-161]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-162]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
