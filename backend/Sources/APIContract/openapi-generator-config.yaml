@@ -44,6 +44,7 @@ filter:
     - getTeamGoalBreakdown    # R10.8 — los goles marcados y encajados, cada cifra con su propia puerta (D-152, D-156)
     - listTeamPlayerStats     # R10.9 — las cifras de cada jugador de la plantilla, con el equipo; «Sanción a» y el ⚠ (D-155, D-156)
     - getPlayerStats          # R10.9 — las cifras de la ficha: total, por equipo y los tres desgloses de goles (D-156)
+    - listSanctionNotices     # R10.10 — los avisos de sanción de un partido o de un jugador, sin sanción ligada (D-154, D-155)
     - listSeasonRegistrations # R1 — los equipos de una temporada, con sus competiciones (D-102)
     - createSeason            # R2 — la temporada nace en la web, sin código de la federación (D-106)
     - createTeam              # R2 — el alta de equipo; si ya existe, lo inscribe en la temporada (D-107)

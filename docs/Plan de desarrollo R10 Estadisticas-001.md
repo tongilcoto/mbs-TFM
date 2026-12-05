@@ -367,7 +367,8 @@ comentario, pero no de qué partido ni de qué tarjeta viene.
 
 - **La ausencia guarda, además, la tarjeta que la provocó** (un dato nuevo, que puede ir vacío). Lo pone el botón
   «Apuntar sanción»; el club no lo escribe.
-- **El aviso desaparece** cuando ya hay una sanción viva ligada a esa tarjeta.
+- **El aviso desaparece** cuando ya hay una sanción ligada a esa tarjeta, en curso o ya cumplida. *(Precisado en
+  `R10.10`: una sanción cumplida no vuelve a avisar.)*
 - **Si la tarjeta se borra o se corrige, o cambian los tramos**, la sanción no se toca: la web la marca («⚠ La tarjeta
   que la provocó ya no está», «⚠ Con los tramos de ahora, esta tarjeta ya no lleva sanción») y el club decide si la borra o la cambia. *(Se
   escribió «serían N partidos»; corregido en `R10.3`: cada umbral es 1 partido, así que la tarjeta solo puede dejar de
@@ -533,7 +534,8 @@ README del backend en su paso.)*
 | **R10.8** | ✅ 2026-12-04 | `getTeamPerformance` y `getTeamGoalBreakdown` servidos (**56 de las 94**). Las cuentas, en el dominio (`TeamPerformance.of`, `GoalBreakdown.of`): el rendimiento cuenta los partidos con marcador de las competiciones de la inscripción, con 3, 1 y 0 puntos y la racha de los 5 últimos sin descansos; el desglose cuenta cada cifra con su dato y sus goles en propia puerta, el penalti aparte del área grande, y el dibujo por lado del ataque (un gol sin lado no se pinta). Los goles se leen enteros, sin página. **1448 tests** (1445 + 3 omitidos), censo en `0` |
 | **R10.8b** | ✅ 2026-12-04 | Pedido por el desarrollador al revisar `R10.8`: la racha del rendimiento, **la misma de la clasificación y la portada** (`FormEntry`, con el número de cada jornada; `Form.of`), para que la web use la misma pieza; en la total, el descanso cuenta (`D-114`); en casa y fuera, solo sus partidos |
 | **R10.9** | ✅ 2026-12-05 | `listTeamPlayerStats` y `getPlayerStats` servidos (**58 de las 94**). En el dominio, `YellowCycle` (lo que falta para el final del tramo; pasado el último, su anchura, `D-155`) y `PlayerEvents` (las cifras de un jugador, en total o con un equipo: el gol en propia puerta, del equipo que encaja; los partidos del ⚠, sin repetir). Las amarillas de «Sanción a», en toda la competición de la inscripción. El filtro de goles por «nuestro portero», solo para el servidor. El rival del ⚠, con el nombre del club y la letra (`D-111`). **1460 tests** (1457 + 3 omitidos), censo en `0` |
-| **R10.10** | 🚧 | |
+| **R10.10** | ✅ 2026-12-05 | `listSanctionNotices` servido (**59 de las 94**). En el dominio, `SanctionNotices`: cada roja directa y cada doble amarilla, y la amarilla que llega al final de un tramo, contando las de la competición en el orden en que las vio (día, minuto, alta), sin las de una doble (`D-45`); y cómo está una sanción ligada (`vigente`, `tarjeta_borrada`, `ya_no_sanciona`), que va en cada ausencia como `cardCheck`, calculado al leer. **Precisado al escribirlo**: el aviso se apaga con una sanción ligada en curso **o ya cumplida** (`D-154` decía «viva»). **1473 tests** (1470 + 3 omitidos), censo en `0`. Una prueba de la R6 falla de vez en cuando por azar (la firma de la foto que ya empieza por «A»), sin relación con la rebanada: anotada para arreglarla aparte |
+| **R10.11** | 🚧 | |
 
 ---
 

@@ -3418,7 +3418,7 @@ paths:
       description: |
         **El aviso de sanción del acta y de la ficha del jugador** (plan R10, decisiones 9 a 12; D-154,
         D-155; DW-44). Un aviso por cada tarjeta que provoca sanción **y aún no tiene una ausencia
-        «Sanción» viva ligada** (`AbsenceResponse.cardId`): la amarilla con la que el jugador llega al final
+        «Sanción» ligada** (`AbsenceResponse.cardId`), en curso o ya cumplida: la amarilla con la que el jugador llega al final
         de un tramo de su competición, cada roja directa y cada doble amarilla.
 
         **El servidor no apunta la sanción** (D-10, D-154): la apunta el club con el formulario de ausencia,
@@ -7490,7 +7490,15 @@ components:
           readOnly: true
           description: |
             **La tarjeta que provocó la sanción** (D-154), si se apuntó desde su aviso; nula si se apuntó a
-            mano. Una sanción viva ligada a una tarjeta apaga su aviso (`listSanctionNotices`).
+            mano. Una sanción ligada a una tarjeta, en curso o cumplida, apaga su aviso (`listSanctionNotices`).
+        cardCheck:
+          type: string
+          enum: [vigente, tarjeta_borrada, ya_no_sanciona]
+          readOnly: true
+          description: |
+            **Cómo está la sanción ligada a su tarjeta** (D-154), calculado al leer: `vigente`; `tarjeta_borrada`,
+            si la tarjeta se borró del acta; o `ya_no_sanciona`, si con los tramos de hoy esa amarilla ya no llega
+            a un umbral (D-51). La web lo avisa con un ⚠ y el club decide. **No viene sin `cardId`.**
         isActive:
           type: boolean
           readOnly: true
@@ -8459,7 +8467,7 @@ components:
       type: object
       description: |
         Un aviso de sanción pendiente (D-154, D-155): una tarjeta que provoca sanción sin ausencia
-        «Sanción» viva ligada. Lleva lo que la web necesita para pintarlo y para rellenar el formulario de
+        «Sanción» ligada, en curso o ya cumplida. Lleva lo que la web necesita para pintarlo y para rellenar el formulario de
         ausencia de «Apuntar sanción» (DW-44).
       required: [cardId, playerId, matchId, matchDate, opponentName, reason, yellowNumber, proposedMatches]
       properties:

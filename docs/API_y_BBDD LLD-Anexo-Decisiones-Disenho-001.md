@@ -6670,7 +6670,10 @@ sanciones que nadie ha apuntado.
   [D-155]); la web los enseña y, con un clic, abre el formulario de ausencia rellenado, que el club revisa y guarda.
 - **`Absence.card_id?`**: la tarjeta que provocó la sanción. Solo con `type = sancion`, y la tarjeta es del mismo
   jugador (422 si no). La pone la web al guardar desde el aviso; las sanciones apuntadas a mano no la llevan.
-- **El aviso se da por atendido** cuando hay una ausencia viva ligada a esa tarjeta.
+- **El aviso se da por atendido** cuando hay una ausencia ligada a esa tarjeta, en curso o ya cumplida (sin
+  borrar): una sanción cumplida no vuelve a avisar. *(Precisado en `R10.10`: «viva» decía solo «sin borrar».)*
+- **La ausencia dice cómo está su tarjeta** (`AbsenceResponse.cardCheck`, calculado al leer): `vigente`,
+  `tarjeta_borrada` o `ya_no_sanciona` con los tramos de hoy.
 - **Si la tarjeta se borra o se corrige, o cambian los tramos** ([D-51]), la ausencia no se toca. El aviso de la
   ausencia lo dice («la tarjeta ya no está», «con los tramos de hoy, esta tarjeta ya no lleva sanción») y el club decide.
 - **Una tarjeta con una sanción viva** (decisión 13 del plan R10): si está de sanción no juega, así que no debería
