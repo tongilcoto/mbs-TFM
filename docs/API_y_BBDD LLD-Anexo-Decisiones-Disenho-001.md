@@ -6480,6 +6480,9 @@ apunta en el registro de la pasada**, porque con [D-146] es lo normal en fútbol
 (`DW-35`); el servidor da la duración en el detalle del partido (`matchDurationMinutes`, nula sin línea). Las líneas
 mal escritas del fichero van al log del servidor, como aviso.
 
+**Enmendada por [D-158]** (2026-12-05, mini-fase «Duraciones del partido»): el fichero lleva **la duración de todas
+las categorías**, y una quinta columna dice si el acta calcula minutos. Tener línea ya no es la bandera de [D-146].
+
 ### D-146 · Los minutos se calculan solo en las categorías cuya federación apunta los cambios: las que tienen línea en el fichero de duraciones
 
 **Lo que lo obligó a decidirse** (2026-11-29, mini-fase «Mejora del acta», decisión 5). Los minutos solo salen
@@ -6500,6 +6503,10 @@ senior apuntan los cambios en todas sus divisiones**: lo que manda es la categor
 | Por división | La federación apunta los cambios por categoría: todas las divisiones de juvenil y senior los traen |
 
 **Lo que se asume a cambio.** Si una categoría empieza a traer los cambios, hay que añadir su línea a mano.
+
+**Enmendada por [D-158]** (2026-12-05, mini-fase «Duraciones del partido»): **calcula la que tiene `sí` en la quinta
+columna** del fichero, no la que tiene línea. Juvenil y senior de la RFFM siguen calculando; las demás categorías
+tienen línea, con su duración, y `no`. Si una categoría empieza a traer los cambios, se cambia su `no` por `sí`.
 
 ### D-147 · Los minutos del acta, calculados con sus cambios, mandan sobre los del club (enmienda a [D-132])
 
@@ -6750,6 +6757,87 @@ Una federación sin código tendrá que decidir en su conector si casa por el no
 
 **Enmienda** a [D-09] (el ranking sigue siendo del proveedor, pero sus filas se reconocen por el código).
 
+### D-158 · La duración del partido, de todas las categorías; «el acta calcula minutos», en una quinta columna
+
+**Lo que lo obligó a decidirse** (2026-12-05, mini-fase «Duraciones del partido», decisión 1). El directo desde la
+banda, que el desarrollador está maquetando, necesita la duración de la parte en todas las categorías: la 2ª parte
+sigue la cuenta (46' en senior), porque el acta no guarda la parte de cada evento. Pero `duraciones-partido.txt`
+([D-145]) hacía dos cosas a la vez: daba la duración y, con tener línea, encendía el cálculo de los minutos del acta
+([D-146]). Añadir las líneas de fútbol base encendía ese cálculo donde los minutos saldrían falsos.
+
+**Decisión** (el desarrollador): **una columna más en el mismo fichero**, la quinta, `minutos-del-acta`, con `sí` o
+`no`. Calcula los minutos la categoría con `sí`; todas las demás tienen su duración y `no`. Sigue siendo un fichero
+leído en caliente, con `MATCH_DURATIONS_FILE` y su copia en `install.sh`. **Una línea de cuatro datos, la de antes,
+está mal escrita**: no se usa y va al log, como las demás líneas malas.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Dos ficheros: uno de duraciones y otro con las categorías que calculan | El doble de piezas (variable, copia en `install.sh`, lectura) y una categoría con bandera y sin duración por decidir |
+| Que la línea de cuatro datos valga «no» | El cálculo de senior se podría apagar con un fichero viejo sin que nadie lo viera |
+
+**Lo que se asume a cambio.** Un fichero viejo, de cuatro datos, deja sin duraciones: hay que instalar el del mismo
+commit (`install.sh` ya lo copia).
+
+**Enmienda** a [D-145] (el fichero lleva todas las categorías) y a [D-146] (calcula la del `sí`, no la que tiene línea).
+
+### D-159 · Las duraciones de la RFFM, por categoría y modalidad
+
+**Lo que lo obligó a decidirse** (2026-12-05, mini-fase «Duraciones del partido», decisión 2). Con [D-158] el fichero
+lleva todas las categorías, y hacen falta sus minutos.
+
+**Decisión** (los minutos, del desarrollador). En la RFFM **alevín es la única categoría con las dos modalidades**, y
+dura lo mismo en las dos; las de abajo juegan solo fútbol 7, y las de arriba, solo fútbol 11.
+
+| Modalidad | Categoría | Minutos | Minutos del acta |
+|---|---|---|---|
+| futbol_7 | prebenjamin | 40 | no |
+| futbol_7 | benjamin | 50 | no |
+| futbol_7 | alevin | 60 | no |
+| futbol_11 | alevin | 60 | no |
+| futbol_11 | infantil | 70 | no |
+| futbol_11 | cadete | 80 | no |
+| futbol_11 | juvenil | 90 | sí |
+| futbol_11 | senior | 90 | sí |
+
+**Lo que se asume a cambio.** **Chupetines** (30 minutos) se queda fuera: no es una categoría del sistema
+(`TeamCategory` va de prebenjamín a senior), y añadirla toca el dominio, el catálogo, la web y el emparejamiento por el
+nombre de la competición. Pendiente, con su propio trabajo.
+
+### D-160 · El detalle del partido da la duración siempre, y aparte si el acta calcula los minutos
+
+**Lo que lo obligó a decidirse** (2026-12-05, mini-fase «Duraciones del partido», decisión 3). `matchDurationMinutes`
+venía nula sin línea, y la web deducía del nulo el aviso de `DW-35`. Con [D-158], la duración ya no dice si se
+calculan los minutos.
+
+**Decisión** (el desarrollador), pensando ya en la web de la fase E:
+
+1. **`matchDurationMinutes` cambia de sentido**: la duración de su línea, siempre que la tenga. Nula solo sin línea.
+2. **`minutesFromReport`**, nuevo y obligatorio: `true` si la carga del acta calcula los minutos de su categoría (el
+   `sí` de [D-158]); `false` si no, también sin línea.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Dos campos nuevos y `matchDurationMinutes` con su sentido de antes hasta la fase E | No rompe nada, pero deja un campo que retirar y el buen nombre con el sentido equivocado |
+
+**Lo que se asume a cambio.** Hasta la fase E la web de hoy no enseña el aviso de `DW-35` en alevín, infantil y
+cadete, y sus escenarios fallan. No está en producción.
+
+### D-161 · El reloj del directo, en su rebanada
+
+**Lo que lo obligó a decidirse** (2026-12-05, mini-fase «Duraciones del partido», decisión 4). El reloj del directo
+necesita la duración de la parte.
+
+**Decisión** (el desarrollador): **no se expone nada más ahora**. El detalle del partido ya da la duración de todas
+las categorías ([D-160]); la parte es su mitad, y la 2ª arranca en la mitad más uno. Lo que pida la pantalla del
+directo (la duración de la parte, el número de partes, una petición más ligera para el móvil) se decide en su
+rebanada.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Un campo con la duración de la parte, ya | Sería adivinar lo que necesitará una pantalla que aún no se ha decidido |
+
+**Lo que se asume a cambio.** Se da por hecho que todas las categorías juegan dos partes.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -6947,3 +7035,7 @@ Una federación sin código tendrá que decidir en su conector si casa por el no
 [D-155]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-156]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-157]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-158]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-159]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-160]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-161]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
