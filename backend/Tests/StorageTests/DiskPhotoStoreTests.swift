@@ -109,7 +109,10 @@ struct PhotoLinkSignerTests {
         let key = try Self.key()
         let (_, expires, signature) = try Self.parts(signer.link(to: key, now: Self.now))
         #expect(!signer.isValid(key, expires: expires + 3600, signature: signature, now: Self.now), "otra hora")
-        #expect(!signer.isValid(key, expires: expires, signature: "A" + signature.dropFirst(), now: Self.now))
+        // Otra primera letra **de verdad**: con una «A» fija, la firma que ya empezaba por «A» quedaba igual
+        // y la prueba fallaba una de cada 64 pasadas (encontrado en R10.10).
+        let other = signature.first == "A" ? "B" : "A"
+        #expect(!signer.isValid(key, expires: expires, signature: other + signature.dropFirst(), now: Self.now))
         #expect(!signer.isValid(key, expires: expires, signature: "no-es-base64!", now: Self.now))
         #expect(!signer.isValid(try Self.key(), expires: expires, signature: signature, now: Self.now), "otro fichero")
         #expect(!signer.isValid(try Self.key("otro-club", id: key.id), expires: expires, signature: signature,
