@@ -21,7 +21,8 @@ import { fakeFederation } from '../support/fake-federation.ts'
 import { currentSeason, playedCompetition, standingsAfter, team, type Competition, type Round } from '../support/invented.ts'
 import { becomes, shows } from '../support/look.ts'
 import type { ScenarioWorld } from '../support/world.ts'
-import { addActaFirstMatch } from './acta.steps.ts'
+import { actaMatch } from '../support/acta.ts'
+import { actaPath, addActaFirstMatch } from './acta.steps.ts'
 import { addTeamThatPlayed, theCompetition } from './ficha.steps.ts'
 import { content, inAddress, row, theTeam } from './portada.steps.ts'
 
@@ -90,7 +91,12 @@ function actaStreakLabel(world: ScenarioWorld, plays: Competition): string {
   const { atHome } = sides(world, plays, round)
   const { home, away } = actaScore(world)
   const [mine, theirs] = atHome ? [home, away] : [away, home]
-  return streakLabel({ round: round.number, outcome: mine > theirs ? 'Victoria' : mine < theirs ? 'Derrota' : 'Empate' })
+  return linkedLabel(streakLabel({ round: round.number, outcome: mine > theirs ? 'Victoria' : mine < theirs ? 'Derrota' : 'Empate' }))
+}
+
+/** En la portada, el cuadro de un partido lleva a su acta y lo dice; el del descanso, no (DW-45). */
+function linkedLabel(label: string): string {
+  return label.startsWith('Descansó') ? label : `${label} · ver el acta`
 }
 
 /** El próximo, como lo escribe la web: «Sáb 21 nov 16:45 Fuera 3º C.D. LAS ROZAS A», o «… , hora por fijar …». */
@@ -259,14 +265,26 @@ Given(
 
 // ── Lo que se hace ───────────────────────────────────────────────────────────────────────────────────────────
 
-When('pulso en la portada un cuadro de la racha del equipo', async function (this: ScenarioWorld) {
+When('pulso en la portada un cuadro de la racha del equipo que no es un descanso', async function (this: ScenarioWorld) {
   const cell = (await cellUnder(this, 'Racha'))!
-  const links = await cell.getByRole('link').all()
+  const links = await cell.getByRole('link', { name: / · ver el acta$/ }).all()
   const chosen = this.random.pick(links)
   const name = (await chosen.locator('.visually-hidden').innerText()).trim()
-  this.data.round = Number(/jornada (\d+)$/.exec(name)![1])
+  this.data.round = Number(/jornada (\d+) · ver el acta$/.exec(name)![1])
   this.note(`cuadro de la racha: ${name}`)
   await chosen.click()
+})
+
+When('pulso en la portada el cuadro vacío de la racha del equipo', async function (this: ScenarioWorld) {
+  this.data.round = ownRestRound(theCompetition(this))!.number
+  const cell = (await cellUnder(this, 'Racha'))!
+  await cell.getByRole('link', { name: `Descansó en la jornada ${this.data.round}`, exact: true }).click()
+})
+
+When('pulso en la portada el último partido del equipo', async function (this: ScenarioWorld) {
+  const plays = theCompetition(this)
+  this.data.round = playedRounds(plays).filter((round) => !ownFixture(plays, round).rest).at(-1)!.number
+  await (await cellUnder(this, 'Último'))!.getByRole('link').click()
 })
 
 When('pulso en la portada el próximo partido del equipo', async function (this: ScenarioWorld) {
@@ -379,7 +397,7 @@ Then(
   'cada cuadro de la racha del equipo en la portada dice al lector si fue victoria, empate o derrota, y en qué jornada',
   async function (this: ScenarioWorld) {
     const plays = theCompetition(this)
-    const expected = streakOf(plays, own(plays), lastPlayed(plays)).map(streakLabel).join(' | ')
+    const expected = streakOf(plays, own(plays), lastPlayed(plays)).map((entry) => linkedLabel(streakLabel(entry))).join(' | ')
     await this.check('lo que oye el lector', () =>
       becomes(this.page, async () => (await streakIn(this)).map((b) => b.heard).join(' | '), expected, 'lo que oye el lector'),
     )
@@ -533,8 +551,23 @@ Then('estoy en la jornada de ese cuadro, en la pantalla de la competición del e
   await onTheRound(this)
 })
 
-Then('estoy en la jornada del próximo partido, en la pantalla de la competición del equipo', async function (this: ScenarioWorld) {
-  await onTheRound(this)
+/** Que la pantalla es el acta del partido del equipo en la jornada del escenario (DW-45). */
+async function onTheReport(world: ScenarioWorld) {
+  const plays = theCompetition(world)
+  const match = await actaMatch(world.club, plays, rounds(plays).find((round) => round.number === world.data.round)!)
+  await world.check('la dirección', () => becomes(world.page, async () => new URL(world.page.url()).pathname, actaPath(match.id), 'la dirección'))
+}
+
+Then('estoy en el acta del partido de ese cuadro', async function (this: ScenarioWorld) {
+  await onTheReport(this)
+})
+
+Then('estoy en el acta del último partido del equipo', async function (this: ScenarioWorld) {
+  await onTheReport(this)
+})
+
+Then('estoy en el acta del próximo partido del equipo', async function (this: ScenarioWorld) {
+  await onTheReport(this)
 })
 
 Then('la tabla de la portada tiene los equipos de mejor a peor puesto', async function (this: ScenarioWorld) {

@@ -12,8 +12,9 @@ import { asResult, type Result } from '../../api/result'
 import type { components } from '../../api/schema'
 import LoadError from '../../components/LoadError.vue'
 import StreakBoxes from '../../components/StreakBoxes.vue'
+import { reportTarget, type StreakBox, type StreakTarget } from '../../components/streak'
 import type { Season } from '../home/seasons'
-import { playerPath } from './header'
+import { competitionPath, matchPath, playerPath } from './header'
 import { hasPlayed, leagueBox, needsMorePages, performanceRows, teamScorers } from './statistics'
 
 type Performance = components['schemas']['TeamPerformanceResponse']
@@ -46,6 +47,14 @@ const league = computed(() =>
   state.value.kind === 'ready' ? leagueBox(state.value.ranking, new Set(state.value.stats.map((row) => row.playerId))) : undefined,
 )
 const performance = computed(() => (state.value.kind === 'ready' ? performanceRows(state.value.performance) : []))
+// Cada cuadro de la racha lleva a su acta; el descanso, a su jornada de la competición que se ve (DW-45).
+const streakLink = computed(() => {
+  const competitionId = props.competitionId
+  if (competitionId === undefined) return undefined
+  const label = props.season.label
+  return (box: StreakBox): StreakTarget =>
+    reportTarget(box, (id) => matchPath(label, id), (round) => `${competitionPath(label, competitionId)}?jornada=${round}`)
+})
 
 // El ranking de la liga: la primera página (100, el máximo) trae los 3 primeros; si el mejor del equipo no está en
 // ella, las siguientes, hasta encontrarlo o acabar (D-157).
@@ -298,7 +307,10 @@ onBeforeUnmount(() => pending?.abort())
                   {{ row.points }}
                 </td>
                 <td>
-                  <StreakBoxes :boxes="row.form" />
+                  <StreakBoxes
+                    :boxes="row.form"
+                    :link="streakLink"
+                  />
                 </td>
               </tr>
             </tbody>

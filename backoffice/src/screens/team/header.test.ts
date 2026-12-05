@@ -117,16 +117,16 @@ describe('el cuadro de la jornada de la caja Posición', () => {
   const withForm = (form: Standing['form']): Standing => ({ ...row('equipo', 2), form })
 
   test('el de esa jornada en la racha del equipo, con su resultado', () => {
-    const table = [row('otro', 1), withForm([{ roundNumber: 5, outcome: 'victoria' }, { roundNumber: 4, outcome: 'derrota' }])]
-    expect(roundBoxIn(table, 'equipo', 5)).toEqual({ round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5' })
+    const table = [row('otro', 1), withForm([{ roundNumber: 5, outcome: 'victoria', matchId: 'p5' }, { roundNumber: 4, outcome: 'derrota', matchId: 'p4' }])]
+    expect(roundBoxIn(table, 'equipo', 5)).toEqual({ round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5', matchId: 'p5' })
   })
 
   test('si descansó esa jornada, el descanso', () => {
-    expect(roundBoxIn([withForm([{ roundNumber: 5, outcome: 'descanso' }])], 'equipo', 5)?.outcome).toBe('descanso')
+    expect(roundBoxIn([withForm([{ roundNumber: 5, outcome: 'descanso', matchId: 'p5' }])], 'equipo', 5)?.outcome).toBe('descanso')
   })
 
   test('sin esa jornada en su racha, o sin él en la tabla, nada', () => {
-    expect(roundBoxIn([withForm([{ roundNumber: 4, outcome: 'empate' }])], 'equipo', 5)).toBeUndefined()
+    expect(roundBoxIn([withForm([{ roundNumber: 4, outcome: 'empate', matchId: 'p4' }])], 'equipo', 5)).toBeUndefined()
     expect(roundBoxIn([row('otro', 1)], 'equipo', 5)).toBeUndefined()
   })
 })

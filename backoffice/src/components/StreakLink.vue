@@ -1,5 +1,5 @@
-<!-- Un cuadro de la racha que lleva a su jornada (plan R5, decisión 6), dentro de StreakBoxes: el número a la vista,
-     «Victoria en la jornada 7» para el lector, y lo mismo al pasar el ratón y al llegar con el teclado (tip.ts). -->
+<!-- Un cuadro de la racha que lleva a su acta, o el descanso a su jornada (DW-45), dentro de StreakBoxes: el número a
+     la vista, «Victoria en la jornada 7 · ver el acta» para el lector, y lo mismo al pasar el ratón y al llegar con el teclado (tip.ts). -->
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import TipBubble from './TipBubble.vue'

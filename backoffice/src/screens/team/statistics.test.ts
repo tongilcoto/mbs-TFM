@@ -126,8 +126,8 @@ describe('la tabla Rendimiento', () => {
   test('Total, En casa y Fuera, con sus cifras y la racha de la clasificación', () => {
     const rows = performanceRows({
       total: line(6, [
-        { roundNumber: 7, outcome: 'victoria' },
-        { roundNumber: 6, outcome: 'descanso' },
+        { roundNumber: 7, outcome: 'victoria', matchId: 'p7' },
+        { roundNumber: 6, outcome: 'descanso', matchId: 'p6' },
       ]),
       home: line(3),
       away: line(3),
@@ -135,8 +135,8 @@ describe('la tabla Rendimiento', () => {
     expect(rows.map((row) => row.label)).toEqual(['Total', 'En casa', 'Fuera'])
     expect(rows[0]).toMatchObject({ played: 6, won: 1, drawn: 2, lost: 3, goalsFor: 7, goalsAgainst: 8, points: 5 })
     expect(rows[0]!.form).toEqual([
-      { round: 7, outcome: 'victoria', label: 'Victoria en la jornada 7' },
-      { round: 6, outcome: 'descanso', label: 'Descansó en la jornada 6' },
+      { round: 7, outcome: 'victoria', label: 'Victoria en la jornada 7', matchId: 'p7' },
+      { round: 6, outcome: 'descanso', label: 'Descansó en la jornada 6', matchId: 'p6' },
     ])
   })
 

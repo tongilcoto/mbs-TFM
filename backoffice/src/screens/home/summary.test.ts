@@ -40,26 +40,26 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
 
   test('la posición y la racha, con el descanso como una jornada más', () => {
     const cell = summaryCell(
-      { ...empty, position: 3, form: [{ roundNumber: 5, outcome: 'victoria' }, { roundNumber: 4, outcome: 'descanso' }] },
+      { ...empty, position: 3, form: [{ roundNumber: 5, outcome: 'victoria', matchId: 'p5' }, { roundNumber: 4, outcome: 'descanso', matchId: 'p4' }] },
       OWN,
     )
 
     expect(cell.position).toBe(3)
     expect(cell.streak).toEqual([
-      { round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5' },
-      { round: 4, outcome: 'descanso', label: 'Descansó en la jornada 4' },
+      { round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5', matchId: 'p5' },
+      { round: 4, outcome: 'descanso', label: 'Descansó en la jornada 4', matchId: 'p4' },
     ])
   })
 
   // DW-34: el marcador llega con el acta el mismo día (D-143) y la clasificación, días después.
   test('el puesto que va por detrás de la racha lleva su jornada', () => {
-    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 9, form: [{ roundNumber: 10, outcome: 'derrota' }] }, OWN)
+    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 9, form: [{ roundNumber: 10, outcome: 'derrota', matchId: 'p10' }] }, OWN)
 
     expect(cell).toMatchObject({ position: 15, positionRound: 9 })
   })
 
   test('el puesto al día con la racha, sin jornada', () => {
-    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 10, form: [{ roundNumber: 10, outcome: 'derrota' }] }, OWN)
+    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 10, form: [{ roundNumber: 10, outcome: 'derrota', matchId: 'p10' }] }, OWN)
 
     expect(cell.positionRound).toBeUndefined()
   })
@@ -70,6 +70,7 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
     })
 
     expect(summaryCell({ ...empty, lastMatch: last }, OWN).last).toEqual({
+      matchId: 'p5',
       outcome: 'V',
       atHome: true,
       score: '5 - 0',
@@ -102,7 +103,7 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
       status: 'finalizado',
     })
 
-    expect(summaryCell({ ...empty, position: 15, positionRoundNumber: 10, form: [{ roundNumber: 11, outcome: 'victoria' }], lastMatch: last }, OWN).last).toMatchObject({
+    expect(summaryCell({ ...empty, position: 15, positionRoundNumber: 10, form: [{ roundNumber: 11, outcome: 'victoria', matchId: 'p11' }], lastMatch: last }, OWN).last).toMatchObject({
       opponentPosition: 14,
       opponentPositionRound: 10,
     })
@@ -112,7 +113,7 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
     const last = match(11, side(OWN, 'Celtic Castilla B', { score: 2 }), side('masriver', 'C.D. MASRIVER A', { score: 0, standing: { position: 13, previousPosition: 14 } as MatchTeam['standing'] }), {
       status: 'finalizado',
     })
-    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 11, form: [{ roundNumber: 11, outcome: 'victoria' }], lastMatch: last }, OWN)
+    const cell = summaryCell({ ...empty, position: 15, positionRoundNumber: 11, form: [{ roundNumber: 11, outcome: 'victoria', matchId: 'p11' }], lastMatch: last }, OWN)
 
     expect(cell.last).toMatchObject({ opponentPosition: 14 })
     expect(cell.last?.opponentPositionRound).toBeUndefined()
@@ -120,14 +121,14 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
 
   test('el próximo, con la clasificación por detrás de la racha: el puesto del rival lleva su jornada', () => {
     const next = match(12, side(OWN, 'Celtic Castilla B'), side('arroyo', 'U.D. ARROYOFRESNO A'))
-    const lagging = { ...empty, position: 15, positionRoundNumber: 10, form: [{ roundNumber: 11, outcome: 'victoria' as const }] }
+    const lagging = { ...empty, position: 15, positionRoundNumber: 10, form: [{ roundNumber: 11, outcome: 'victoria' as const, matchId: 'p11' }] }
 
     expect(summaryCell({ ...lagging, nextMatch: next, nextOpponentPosition: 3 }, OWN).next).toMatchObject({ opponentPosition: 3, opponentPositionRound: 10 })
   })
 
   test('el próximo, con la clasificación al día: el puesto del rival sin jornada', () => {
     const next = match(12, side(OWN, 'Celtic Castilla B'), side('arroyo', 'U.D. ARROYOFRESNO A'))
-    const upToDate = { ...empty, position: 15, positionRoundNumber: 11, form: [{ roundNumber: 11, outcome: 'victoria' as const }] }
+    const upToDate = { ...empty, position: 15, positionRoundNumber: 11, form: [{ roundNumber: 11, outcome: 'victoria' as const, matchId: 'p11' }] }
     const cell = summaryCell({ ...upToDate, nextMatch: next, nextOpponentPosition: 3 }, OWN).next
 
     expect(cell).toMatchObject({ opponentPosition: 3 })
@@ -143,6 +144,7 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
 
     expect(summaryCell({ ...empty, nextMatch: next, nextOpponentPosition: 5 }, OWN).next).toEqual({
       kind: 'match',
+      matchId: 'p7',
       round: 7,
       date: 'Sáb 14 nov',
       time: '16:45',

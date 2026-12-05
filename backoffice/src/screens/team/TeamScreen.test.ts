@@ -216,7 +216,7 @@ function performance(played: number) {
     goalsFor: 2 * n,
     goalsAgainst: 0,
     points: 3 * n,
-    form: Array.from({ length: Math.min(n, 5) }, (_, i) => ({ roundNumber: n - i, outcome: 'victoria' })),
+    form: Array.from({ length: Math.min(n, 5) }, (_, i) => ({ roundNumber: n - i, outcome: 'victoria', matchId: `p${n - i}` })),
   })
   return { total: line(played), home: line(Math.ceil(played / 2)), away: line(Math.floor(played / 2)) }
 }
@@ -1282,7 +1282,11 @@ describe('la pestaña Estadísticas (plan R10, §3 y decisión 3)', () => {
     const rows = within(await region('Rendimiento')).getAllByRole('row').slice(1)
     expect(rows.map((row) => within(row).getByRole('rowheader').textContent?.trim())).toEqual(['Total', 'En casa', 'Fuera'])
     expect(rows[0]).toHaveTextContent(/2\s*2\s*0\s*0\s*4\s*0\s*6/)
-    expect(within(rows[0]!).getByText('Victoria en la jornada 2')).toBeInTheDocument()
+    // Cada cuadro, a su acta (DW-45).
+    expect(within(rows[0]!).getByRole('link', { name: 'Victoria en la jornada 2 · ver el acta' })).toHaveAttribute(
+      'href',
+      '/temporadas/2026-27/partidos/p2',
+    )
   })
 
   test('sin goleadores de la federación, no hay recuadro Liga (D-48)', async () => {

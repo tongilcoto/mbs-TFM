@@ -159,9 +159,9 @@ describe('la clasificación', () => {
   })
 
   test('cada fila, con su racha', () => {
-    const lines = standingLines([row(1, 3, { form: [{ roundNumber: 5, outcome: 'victoria' }] })])
+    const lines = standingLines([row(1, 3, { form: [{ roundNumber: 5, outcome: 'victoria', matchId: 'p5' }] })])
 
-    expect(lines[0]!.form).toEqual([{ round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5' }])
+    expect(lines[0]!.form).toEqual([{ round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5', matchId: 'p5' }])
   })
 })
 
@@ -169,14 +169,14 @@ describe('la racha (plan R5, decisión 3 · DW-23)', () => {
   test('en el orden en que llega (la más reciente primero), con lo que dice al lector', () => {
     expect(
       streakBoxes([
-        { roundNumber: 5, outcome: 'victoria' },
-        { roundNumber: 4, outcome: 'derrota' },
-        { roundNumber: 3, outcome: 'empate' },
+        { roundNumber: 5, outcome: 'victoria', matchId: 'p5' },
+        { roundNumber: 4, outcome: 'derrota', matchId: 'p4' },
+        { roundNumber: 3, outcome: 'empate', matchId: 'p3' },
       ]),
     ).toEqual([
-      { round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5' },
-      { round: 4, outcome: 'derrota', label: 'Derrota en la jornada 4' },
-      { round: 3, outcome: 'empate', label: 'Empate en la jornada 3' },
+      { round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5', matchId: 'p5' },
+      { round: 4, outcome: 'derrota', label: 'Derrota en la jornada 4', matchId: 'p4' },
+      { round: 3, outcome: 'empate', label: 'Empate en la jornada 3', matchId: 'p3' },
     ])
   })
 
@@ -184,12 +184,12 @@ describe('la racha (plan R5, decisión 3 · DW-23)', () => {
   test('la jornada de descanso, una más, que dice «Descansó en la jornada N»', () => {
     expect(
       streakBoxes([
-        { roundNumber: 5, outcome: 'victoria' },
-        { roundNumber: 4, outcome: 'descanso' },
+        { roundNumber: 5, outcome: 'victoria', matchId: 'p5' },
+        { roundNumber: 4, outcome: 'descanso', matchId: 'p4' },
       ]),
     ).toEqual([
-      { round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5' },
-      { round: 4, outcome: 'descanso', label: 'Descansó en la jornada 4' },
+      { round: 5, outcome: 'victoria', label: 'Victoria en la jornada 5', matchId: 'p5' },
+      { round: 4, outcome: 'descanso', label: 'Descansó en la jornada 4', matchId: 'p4' },
     ])
   })
 

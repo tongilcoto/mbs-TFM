@@ -99,6 +99,7 @@ export function streakBoxes(form: FormEntry[]): StreakBox[] {
   return form.map((entry) => ({
     round: entry.roundNumber,
     outcome: entry.outcome,
+    matchId: entry.matchId,
     label:
       entry.outcome === 'descanso'
         ? `Descansó en la jornada ${entry.roundNumber}`
