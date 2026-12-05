@@ -1,0 +1,94 @@
+{
+  "title": "DP · la duración del partido y «el acta calcula minutos», aparte (D-158, D-160)",
+  "filter": "MatchDurationsTests|MatchDurationsFileTests|IngestMatchReportsLoadTests|AppearanceUseCaseTests|AppearanceEndpointTests",
+  "mutations": [
+    {
+      "id": "D1-mas-de-cinco",
+      "description": "una línea de seis datos se usa",
+      "file": "Sources/Domain/MatchDurations.swift",
+      "find": "guard fields.count == 5 else",
+      "replace": "guard fields.count >= 5 else",
+      "filter": "MatchDurationsTests"
+    },
+    {
+      "id": "D2-si-sin-tilde",
+      "description": "«si» sin tilde no vale",
+      "file": "Sources/Domain/MatchDurations.swift",
+      "find": "case \"sí\", \"si\": fromReport = true",
+      "replace": "case \"sí\": fromReport = true",
+      "filter": "MatchDurationsTests"
+    },
+    {
+      "id": "D3-no-es-si",
+      "description": "«no» calcula los minutos",
+      "file": "Sources/Domain/MatchDurations.swift",
+      "find": "case \"no\": fromReport = false",
+      "replace": "case \"no\": fromReport = true",
+      "filter": "MatchDurationsTests|MatchDurationsFileTests"
+    },
+    {
+      "id": "D4-quinta-mala-vale",
+      "description": "una quinta columna que no es «sí» ni «no» se usa como «no»",
+      "file": "Sources/Domain/MatchDurations.swift",
+      "find": "default: skip(.invalidMinutesFromReport); continue",
+      "replace": "default: fromReport = false",
+      "filter": "MatchDurationsTests"
+    },
+    {
+      "id": "D5-mayusculas",
+      "description": "la quinta columna mira mayúsculas",
+      "file": "Sources/Domain/MatchDurations.swift",
+      "find": "switch fields[4].lowercased() {",
+      "replace": "switch fields[4] {",
+      "filter": "MatchDurationsTests"
+    },
+    {
+      "id": "D6-sin-linea-calcula",
+      "description": "sin línea, el acta calcula",
+      "file": "Sources/Domain/MatchDurations.swift",
+      "find": "?.minutesFromReport ?? false",
+      "replace": "?.minutesFromReport ?? true",
+      "filter": "MatchDurationsTests"
+    },
+    {
+      "id": "D7-tener-linea-es-calcular",
+      "description": "tener línea vuelve a ser la bandera (lo de antes de D-158)",
+      "file": "Sources/Domain/MatchDurations.swift",
+      "find": "lineByKey[Key(federation: federation, modality: modality, category: category)]?.minutesFromReport ?? false",
+      "replace": "lineByKey[Key(federation: federation, modality: modality, category: category)] != nil",
+      "filter": "MatchDurationsTests|MatchDurationsFileTests"
+    },
+    {
+      "id": "I1-carga-sin-bandera",
+      "description": "la carga del acta calcula con tener duración, sin mirar el «sí»",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "guard read.minutesFromReport(",
+      "replace": "guard true || read.minutesFromReport(",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "G1-cabecera-nunca-calcula",
+      "description": "la cabecera dice siempre que el acta no calcula",
+      "file": "Sources/Application/Appearances.swift",
+      "find": "                read.minutesFromReport(federation: federation, modality: modality, category: category))",
+      "replace": "                false)",
+      "filter": "AppearanceUseCaseTests"
+    },
+    {
+      "id": "G2-sin-fichero-calcula",
+      "description": "sin fichero, la cabecera dice que el acta calcula",
+      "file": "Sources/Application/Appearances.swift",
+      "find": "let read = durations.read() else { return (nil, false) }",
+      "replace": "let read = durations.read() else { return (nil, true) }",
+      "filter": "AppearanceUseCaseTests"
+    },
+    {
+      "id": "H1-respuesta-siempre-calcula",
+      "description": "la respuesta HTTP dice siempre que el acta calcula",
+      "file": "Sources/HTTPAdapter/AppearanceHandler.swift",
+      "find": "minutesFromReport: detail.minutesFromReport",
+      "replace": "minutesFromReport: true",
+      "filter": "AppearanceEndpointTests"
+    }
+  ]
+}

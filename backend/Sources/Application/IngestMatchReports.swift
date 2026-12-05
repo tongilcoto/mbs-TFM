@@ -23,7 +23,7 @@ public struct IngestMatchReports: Sendable {
     private let ids: any UUIDProvider
     /// El diccionario de nombres (`D-123`), leído en cada pasada: los nombres nuevos se guardan con sus tildes.
     private let names: any NameDictionarySource
-    /// Las duraciones del partido (`D-145`), leídas en cada pasada: con línea, la carga calcula los minutos (`D-147`).
+    /// Las duraciones del partido (`D-145`), leídas en cada pasada: con «sí» en su línea, la carga calcula los minutos (`D-147`, `D-158`).
     private let durations: any MatchDurationSource
 
     public init(
@@ -51,12 +51,16 @@ public struct IngestMatchReports: Sendable {
             var counters = Counters(notClosed: classified.notClosed, failed: classified.failed.count,
                                     skipped: classified.failed)
             let dictionary = names.read() ?? .empty
-            // La duración de esta competición (`D-145`), o ninguna: entonces su federación no apunta los cambios y los
-            // minutos no se calculan (`D-146`).
-            let duration = plan.federation.flatMap { federation in
-                durations.read()?.minutes(
-                    federation: federation, modality: plan.competition.modality,
-                    category: plan.competition.ageCategory)
+            // La duración de esta competición (`D-145`), **solo si su línea dice «sí»**: su federación apunta todos los
+            // cambios (`D-158`). Si no, ninguna, y los minutos no se calculan (`D-146`).
+            let duration = plan.federation.flatMap { federation -> Int? in
+                guard let read = durations.read() else { return nil }
+                let competition = plan.competition
+                guard read.minutesFromReport(
+                    federation: federation, modality: competition.modality, category: competition.ageCategory)
+                else { return nil }
+                return read.minutes(
+                    federation: federation, modality: competition.modality, category: competition.ageCategory)
             }
             var synced = Set<TeamID>()
             for due in classified.toLoad {

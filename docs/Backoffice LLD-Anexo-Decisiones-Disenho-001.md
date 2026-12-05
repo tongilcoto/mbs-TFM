@@ -898,6 +898,11 @@ jugador no se calculan: se apuntan a mano.».
 
 **Lo que se asume a cambio.** Un aviso más en cada acta de fútbol base, una vez empezado el partido.
 
+**Enmendada por `D-160`** (2026-12-05, mini-fase «Duraciones del partido»; se hace en la **fase E**, tras la fase D
+de la R10): el servidor da la duración de todas las categorías, así que **el aviso sale con `minutesFromReport` a
+`false`**, no con `matchDurationMinutes` nulo. Hasta la fase E, la web de hoy no lo enseña en alevín, infantil y
+cadete.
+
 ---
 
 ### DW-36 · En la jornada, el partido del club lleva a su acta, como en Resultados
