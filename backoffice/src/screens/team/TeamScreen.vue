@@ -3,8 +3,8 @@
      pide el equipo y las temporadas a la vez; con la temporada, la inscripción del equipo en ella; con su
      competición, el estado de su ingesta (las competiciones de la temporada), sus jornadas y la clasificación de la
      jornada en curso, o de la anterior si esa aún no tiene tabla. Debajo, las pestañas, cada una en su fichero y
-     con sus propias peticiones (plan R6, decisión 4 de R6.11): Resultados, `ResultsTab.vue`, y Plantilla,
-     `RosterTab.vue`. Cambiar de pestaña no vuelve a pedir la cabecera. `/equipos/:id`, sin
+     con sus propias peticiones (plan R6, decisión 4 de R6.11): Resultados, `ResultsTab.vue`; Estadísticas,
+     `StatisticsTab.vue` (plan R10); y Plantilla, `RosterTab.vue`. Cambiar de pestaña no vuelve a pedir la cabecera. `/equipos/:id`, sin
      temporada, lleva a la en curso (LLD-B §6.4). Mientras la ingesta está «En marcha», se refresca sola, como la
      portada. -->
 <script setup lang="ts">
@@ -31,6 +31,7 @@ import { competitionPath, notPlayingText, positionIn, roundBoxIn, roundsToLookIn
 import RoundBox from '../../components/RoundBox.vue'
 import ResultsTab from './ResultsTab.vue'
 import RosterTab from './RosterTab.vue'
+import StatisticsTab from './StatisticsTab.vue'
 
 type Team = components['schemas']['TeamResponse']
 type Competition = components['schemas']['CompetitionResponse']
@@ -84,6 +85,7 @@ const tab = computed<TeamTab>(() => route.meta.tab ?? 'resultados')
 // la plantilla los teclea el club (decisión 2 de R6.11).
 const tabs: { tab: TeamTab; label: string }[] = [
   { tab: 'resultados', label: 'Resultados' },
+  { tab: 'estadisticas', label: 'Estadísticas' },
   { tab: 'plantilla', label: 'Plantilla' },
 ]
 const team = computed(() => (state.value.kind === 'loading' || state.value.kind === 'error' ? undefined : state.value.team))
@@ -477,7 +479,7 @@ function pickSeason(label: string) {
       </template>
     </div>
 
-    <!-- Las pestañas, cada una con su camino (LLD-B §6.4). Estadísticas llega con la R10. -->
+    <!-- Las pestañas, cada una con su camino (LLD-B §6.4). -->
     <template v-if="state.kind === 'ready'">
       <div class="tabs">
         <nav aria-label="Secciones del equipo">
@@ -500,6 +502,13 @@ function pickSeason(label: string) {
         :roster-synced-at="state.rosterSyncedAt"
         :linked="state.linked"
         @synced="rosterSynced"
+      />
+      <StatisticsTab
+        v-else-if="tab === 'estadisticas'"
+        :team-id="teamId"
+        :season="state.season"
+        :competition-id="competition?.id"
+        :refresh-count="refreshCount"
       />
       <ResultsTab
         v-else

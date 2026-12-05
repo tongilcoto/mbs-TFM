@@ -96,6 +96,15 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
     if (path.endsWith('/roster-sync') && request.method === 'POST') return server.syncAnswer(server)
     if (path.endsWith('/reinforcements'))
       return server.reinforcements instanceof Response ? server.reinforcements : Response.json(server.reinforcements)
+    // La pestaña Estadísticas (plan R10): el rendimiento, las cifras de cada jugador y los goleadores de la liga.
+    if (path.endsWith('/performance')) return Response.json(server.performance)
+    if (path.endsWith('/player-stats')) return Response.json(server.playerStats)
+    if (path === '/league-scorers') {
+      const page = Number(url.searchParams.get('page'))
+      const perPage = Number(url.searchParams.get('perPage'))
+      const data = server.leagueScorers.slice((page - 1) * perPage, page * perPage)
+      return Response.json({ page, perPage, total: server.leagueScorers.length, data })
+    }
     const registration = path.match(/^\/teams\/.+\/registrations\/(.+)$/)
     if (registration) {
       if (!server.playsIn.includes(registration[1]!)) return problem(404, 'TEAM_NOT_REGISTERED')
@@ -170,6 +179,11 @@ const defaults = {
   // Las ausencias (plan R8): por omisión, ninguna. Lo que se manda al darlas de alta, en `sentAbsences`.
   absences: [] as unknown[],
   absencesFail: false,
+  // La pestaña Estadísticas (plan R10): por omisión, 2 jugados (en casa y fuera), un goleador y sin goleadores de
+  // la liga.
+  performance: performance(2) as unknown,
+  playerStats: [stat('a', 3, 2), stat('b', 0, 2)] as unknown[],
+  leagueScorers: [] as unknown[],
   // La sincronización de la plantilla (R6.16): la fecha de la inscripción, si el equipo está enganchado, y qué
   // contesta el servidor al sincronizar (por omisión, todos federados y un resumen).
   rosterSyncedAt: null as string | null,
@@ -191,6 +205,31 @@ const defaults = {
 }
 
 const SYNCED_AT = '2026-11-17T17:30:00Z'
+
+// El rendimiento con `played` partidos, la mitad en casa; la racha, ganados.
+function performance(played: number) {
+  const line = (n: number) => ({
+    played: n,
+    won: n,
+    drawn: 0,
+    lost: 0,
+    goalsFor: 2 * n,
+    goalsAgainst: 0,
+    points: 3 * n,
+    form: Array.from({ length: Math.min(n, 5) }, (_, i) => ({ roundNumber: n - i, outcome: 'victoria' })),
+  })
+  return { total: line(played), home: line(Math.ceil(played / 2)), away: line(Math.floor(played / 2)) }
+}
+
+// Las cifras de un jugador con el equipo.
+function stat(playerId: string, goals: number, played: number) {
+  return { playerId, played, benchOnly: 0, goals, ownGoals: 0, conceded: 0, assists: 0, yellowCards: 0, redCards: 0, sanction: {}, benchGoalMatches: [] }
+}
+
+// Una fila del ranking de goleadores de la liga.
+function leagueScorer(index: number, playerId: string | null = null) {
+  return { id: `ls-${index}`, competitionId: 'liga', playerId, fullName: `GOLEADOR ${index}`, teamLabel: 'C.D. Rival A', goals: 50 - index, rank: index, createdAt: 'x', updatedAt: 'x' }
+}
 
 // Un jugador de la plantilla, con su dorsal o sin él; sin foto, salvo que se le dé.
 function player(id: string, fullName: string, shirtNumber: number | null, photoUrl: string | null = null) {
@@ -254,6 +293,7 @@ async function openTeam(address = `/temporadas/2026-27/equipos/${TEAM}/resultado
       { path: '/', component: landing('Equipos') },
       { path: '/equipos/:id/federacion', component: landing('Sincronizar con la Federación') },
       { path: '/temporadas/:temporada/equipos/:id/resultados', component: TeamScreen },
+      { path: '/temporadas/:temporada/equipos/:id/estadisticas', component: TeamScreen, meta: { title: 'Estadísticas', tab: 'estadisticas' } },
       { path: '/temporadas/:temporada/equipos/:id/plantilla', component: TeamScreen, meta: { title: 'Plantilla', tab: 'plantilla' } },
       { path: '/equipos/:id', component: TeamScreen },
     ],
@@ -1199,5 +1239,81 @@ describe('sincronizar la plantilla con la Federación (R6.16)', () => {
     await rosterTable()
     expect(screen.getByText(/^Última sincronización: 17\/11\/2026/)).toBeInTheDocument()
     expect(screen.queryByText('Sincronizada con la Federación')).not.toBeInTheDocument()
+  })
+})
+
+describe('la pestaña Estadísticas (plan R10, §3 y decisión 3)', () => {
+  const estadisticas = `/temporadas/2026-27/equipos/${TEAM}/estadisticas`
+  const region = (name: string) => screen.findByRole('region', { name })
+
+  test('entre Resultados y Plantilla, con su camino', async () => {
+    const server = fakeServer()
+    const router = await openTeam()
+    await positionShown()
+
+    const tabs = within(screen.getByRole('navigation', { name: 'Secciones del equipo' })).getAllByRole('link')
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Resultados', 'Estadísticas', 'Plantilla'])
+    await fireEvent.click(screen.getByRole('link', { name: 'Estadísticas' }))
+
+    await region('Rendimiento')
+    expect(router.currentRoute.value.path).toBe(estadisticas)
+    expect(screen.getByRole('link', { name: 'Estadísticas' })).toHaveAttribute('aria-current', 'page')
+    expect(server.asked).toContain(`GET /teams/${TEAM}/registrations/id-2026/performance`)
+    expect(server.asked).toContain(`GET /teams/${TEAM}/registrations/id-2026/player-stats`)
+    expect(server.asked).toContain('GET /league-scorers?competitionId=liga&page=1&perPage=100')
+  })
+
+  test('el recuadro Equipo: el goleador, con enlace a su ficha, sus goles y su media; sin pedir los partidos', async () => {
+    const server = fakeServer()
+    await openTeam(estadisticas)
+
+    const equipo = await region('Equipo')
+    expect(within(equipo).getByRole('link', { name: 'Marcos Díaz' })).toHaveAttribute('href', '/temporadas/2026-27/jugadores/a')
+    expect(equipo).toHaveTextContent('3 goles')
+    expect(equipo).toHaveTextContent('Prom.: 1,50 goles por partido · 2 jugados')
+    expect(equipo).not.toHaveTextContent('Juan Carlos')
+    expect(server.asked.some((a) => a.startsWith('GET /matches'))).toBe(false)
+  })
+
+  test('la tabla Rendimiento: Total, En casa y Fuera, con la racha', async () => {
+    fakeServer()
+    await openTeam(estadisticas)
+
+    const rows = within(await region('Rendimiento')).getAllByRole('row').slice(1)
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent?.trim())).toEqual(['Total', 'En casa', 'Fuera'])
+    expect(rows[0]).toHaveTextContent(/2\s*2\s*0\s*0\s*4\s*0\s*6/)
+    expect(within(rows[0]!).getByText('Victoria en la jornada 2')).toBeInTheDocument()
+  })
+
+  test('sin goleadores de la federación, no hay recuadro Liga (D-48)', async () => {
+    fakeServer()
+    await openTeam(estadisticas)
+
+    await region('Equipo')
+    expect(screen.queryByRole('region', { name: 'Liga' })).not.toBeInTheDocument()
+  })
+
+  test('el recuadro Liga, con los 3 primeros y, debajo, el mejor del equipo; lo busca en las páginas siguientes', async () => {
+    const ranking = Array.from({ length: 150 }, (_, i) => leagueScorer(i + 1, i === 119 ? 'a' : null))
+    const server = fakeServer({ leagueScorers: ranking })
+    await openTeam(estadisticas)
+
+    const liga = await region('Liga')
+    expect(within(liga).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      expect.stringContaining('1º Goleador 1'),
+      expect.stringContaining('2º Goleador 2'),
+      expect.stringContaining('3º Goleador 3'),
+    ])
+    expect(liga).toHaveTextContent('El mejor del equipo')
+    expect(liga).toHaveTextContent('120º Goleador 120')
+    expect(server.asked.filter((a) => a.startsWith('GET /league-scorers'))).toHaveLength(2)
+  })
+
+  test('sin partidos jugados, lo dice, en vez de los bloques', async () => {
+    fakeServer({ performance: performance(0), playerStats: [] })
+    await openTeam(estadisticas)
+
+    expect(await screen.findByText('El equipo aún no ha jugado ningún partido esta temporada.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Rendimiento' })).not.toBeInTheDocument()
   })
 })
