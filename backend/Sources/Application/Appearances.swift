@@ -63,7 +63,7 @@ func lines(_ rows: [Appearance], copies: [MatchID: MatchReportCopy]) -> [Appeara
 
 /// `GET /v1/matches/{id}` (R7.6): el partido con sus dos lados, como en la lista
 /// (`D-112`), la fecha de la carga del acta, **los que el club ha quitado** de la
-/// convocatoria que trajo (`D-134`) y **la duración de su competición** (`DW-35`).
+/// convocatoria que trajo (`D-134`), **la duración de su competición** y si el acta calcula los minutos (`D-160`).
 public struct GetMatch: Sendable {
     private let list: ListMatches
     private let clubs: any ClubRepository
@@ -95,9 +95,11 @@ public struct GetMatch: Sendable {
         public let line: ListMatches.Line
         public let reportLoadedAt: Date?
         public let removedFromReport: [ReportLineupEntry]
-        /// La duración de su competición en el fichero de duraciones (`D-145`), o `nil` sin línea: entonces su
-        /// federación no apunta los cambios y los minutos no se calculan (`D-146`); la web lo avisa (`DW-35`).
+        /// La duración de su competición en el fichero de duraciones (`D-145`, `D-160`), o `nil` si no tiene línea.
         public let matchDurationMinutes: Int?
+        /// Si la carga del acta calcula los minutos de cada jugador: su línea dice «sí» (`D-158`, `D-160`). Si no,
+        /// se apuntan a mano, y la web lo avisa (`DW-35`).
+        public let minutesFromReport: Bool
     }
 
     public func execute(actor: ActorContext, id: MatchID) async throws -> Detail {
@@ -120,19 +122,22 @@ public struct GetMatch: Sendable {
         }
         let duration = try await duration(of: match)
         guard let copy = try await matches.reportCopies(of: [id])[id] else {
-            return Detail(line: line, reportLoadedAt: nil, removedFromReport: [], matchDurationMinutes: duration)
+            return Detail(line: line, reportLoadedAt: nil, removedFromReport: [],
+                          matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport)
         }
         let rows = try await appearances.list(matchID: id, teamID: nil)
         return Detail(line: line, reportLoadedAt: copy.loadedAt, removedFromReport: copy.removed(keeping: rows),
-                      matchDurationMinutes: duration)
+                      matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport)
     }
 
-    /// Por la federación del club, la modalidad y la categoría de la competición (`D-145`).
-    private func duration(of match: Match) async throws -> Int? {
+    /// Por la federación del club, la modalidad y la categoría de la competición (`D-145`, `D-160`).
+    private func duration(of match: Match) async throws -> (minutes: Int?, fromReport: Bool) {
         guard let club = try await clubs.current(),
-              let competition = try await competitions.find(match.competitionID) else { return nil }
-        return durations.read()?.minutes(
-            federation: club.federation, modality: competition.modality, category: competition.ageCategory)
+              let competition = try await competitions.find(match.competitionID),
+              let read = durations.read() else { return (nil, false) }
+        let federation = club.federation, modality = competition.modality, category = competition.ageCategory
+        return (read.minutes(federation: federation, modality: modality, category: category),
+                read.minutesFromReport(federation: federation, modality: modality, category: category))
     }
 }
 

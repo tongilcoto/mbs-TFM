@@ -30,7 +30,8 @@ extension APIHandler {
         return .ok(.init(body: .json(.init(
             value1: match,
             value2: .init(removedFromReport: detail.removedFromReport.map { $0.toResponse() },
-                          matchDurationMinutes: detail.matchDurationMinutes)))))
+                          matchDurationMinutes: detail.matchDurationMinutes,
+                          minutesFromReport: detail.minutesFromReport)))))
     }
 
     public func listAppearances(_ input: Operations.listAppearances.Input) async throws

@@ -189,12 +189,13 @@ struct AppearanceEndpointTests {
                 #expect(detail.value1.reportLoadedAt == nil)
                 #expect(detail.value2.removedFromReport.isEmpty)
                 #expect(detail.value2.matchDurationMinutes == 80, "cadete: 80 minutos en el fichero del repositorio (D-159, D-160)")
+                #expect(detail.value2.minutesFromReport == false, "cadete: su federación no apunta los cambios (D-160)")
             }
         }
     }
 
     /// Con el fichero del repositorio, el del servidor (`D-159`): senior de la RFFM, 90 minutos.
-    @Test("en una competición con línea en el fichero, getMatch da su duración (DW-35)")
+    @Test("en una competición con «sí» en el fichero, getMatch da su duración y que el acta calcula (D-160)")
     func getMatchWithDuration() async throws {
         try await Self.withSeededClub { app, s in
             try await (app.db(.control) as! any SQLDatabase).raw("""
@@ -203,6 +204,7 @@ struct AppearanceEndpointTests {
             try await Self.send(app, .GET, "/v1/matches/\(s.played)") { (response: TestingHTTPResponse) async throws in
                 let detail = try Self.decode(Components.Schemas.MatchDetailResponse.self, response)
                 #expect(detail.value2.matchDurationMinutes == 90)
+                #expect(detail.value2.minutesFromReport == true)
             }
         }
     }

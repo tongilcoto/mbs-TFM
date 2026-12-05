@@ -6626,7 +6626,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/MatchResponse'
         - type: object
-          required: [removedFromReport, matchDurationMinutes]
+          required: [removedFromReport, matchDurationMinutes, minutesFromReport]
           properties:
             removedFromReport:
               type: array
@@ -6643,11 +6643,20 @@ components:
               maximum: 120
               readOnly: true
               description: |
-                **La duración del partido de su competición**, en minutos (D-145): la de su línea en el fichero
-                de duraciones del servidor, por federación, modalidad y categoría. **Nula si no tiene línea**:
-                su federación no apunta todos los cambios en el acta, y los minutos de los jugadores no se
-                calculan (D-146); la web lo avisa (DW-35).
+                **La duración del partido de su competición**, en minutos (D-145, D-160): la de su línea en el
+                fichero de duraciones del servidor, por federación, modalidad y categoría. Todas las categorías
+                tienen la suya (D-159); **nula solo si la suya no tiene línea**. No dice si se calculan los
+                minutos de los jugadores: eso es `minutesFromReport`.
               examples: [90]
+            minutesFromReport:
+              type: boolean
+              readOnly: true
+              description: |
+                **Si la carga del acta calcula los minutos de cada jugador** con los cambios del acta (D-158,
+                D-160): `true` si la línea de su competición dice «sí», porque su federación apunta todos los
+                cambios; `false` si dice «no», o no tiene línea. Con `false`, los minutos se apuntan a mano, y la
+                web lo avisa (DW-35).
+              examples: [true]
 
     ReportLineupEntry:
       type: object
