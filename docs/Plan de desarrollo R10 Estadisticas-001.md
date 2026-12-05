@@ -20,7 +20,8 @@
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
 > **Estado del documento: fases A y B cerradas** (`R10.1` a `R10.11`, 2026-12-05), en
-> `feature/r10-estadisticas-backend-1`; sigue la web (fase C).
+> `feature/r10-estadisticas-backend-1`; **la web (fase C), abierta el 2026-12-05** en
+> `feature/r10-estadisticas-backoffice-1`, con sus pasos (`R10.12` a `R10.17`) en §7.
 
 ---
 
@@ -511,7 +512,20 @@ README del backend en su paso.)*
 
 ### C · La web (`feature/r10-estadisticas-backoffice-1`)
 
-*(Se apuntan al abrir la fase C.)*
+*(Apuntados el 2026-12-05, al abrir la fase C.)* Cada paso se ve en el navegador antes del siguiente; sus escenarios
+siguen sin definir hasta la fase D. El aviso de minutos de `DW-35` sigue sin salir en alevín, infantil y cadete hasta
+la fase E de la mini-fase [Duraciones del partido](./Plan%20de%20desarrollo%20Duraciones%20del%20partido-001.md), tras la
+fase D.
+
+| Paso | Qué |
+|---|---|
+| `R10.12` | **Quitar el bloqueo**: los tipos de datos sacados otra vez del catálogo (el gol y la ausencia cambiaron en `R10.5` y `R10.6`); en la ventana del gol, «En propia puerta» como casilla aparte, «Tipo de jugada» siempre a la vista, y «Nuestro portero» en los goles del rival (decisiones 5 y 8). Con eso, juntos: `migrate-tenants` (migraciones 30 y 31), reinstalar la ingesta (`install.sh main`) y relanzar el servidor |
+| `R10.12b` | **«Área pequeña» y «Área grande»** en la ventana del gol, en un commit aparte (decisión 2) |
+| `R10.13` | **La pestaña Estadísticas, sin el desglose**: la pestaña entre «Resultados» y «Plantilla», con su ruta; los recuadros «Equipo» y «Liga» (el mejor del equipo, en ámbar); «Rendimiento», con la pieza de la racha de la clasificación; y el texto sin partidos jugados |
+| `R10.14` | **Los dibujos y el desglose**: la carpeta de los SVG con su README (decisión 6), con los iconos del desarrollador; y el bloque de goles marcados y encajados (decisión 2): el área, la figura, los iconos, los colores y las cifras en texto |
+| `R10.15` | **La Plantilla**: las nueve columnas, el ⚠ con sus partidos al pasar el ratón, y la tabla que se desplaza de lado (decisión 4) |
+| `R10.16` | **La ficha del jugador**: sus cifras, el «Total de la temporada» y una sección por equipo, y sus tres secciones de goles con la pieza del desglose (decisión 7) |
+| `R10.17` | **Las sanciones**: el aviso y «Apuntar sanción» en el acta y en la ficha, el formulario rellenado, la sanción abierta que se cierra o se liga (decisiones 13 y 14), y las marcas ⚠ en las ausencias (decisiones 9 a 12) |
 
 ### D · Los escenarios en verde y el cierre (`feature/r10-estadisticas-tests-1`)
 
