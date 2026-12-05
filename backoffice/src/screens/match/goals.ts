@@ -65,7 +65,7 @@ export function goalRows(goals: Goal[], match: Match, players: Map<string, Playe
   })
 }
 
-// «Asistencia de Luis Pérez · Área chica · Ataque por la derecha · Remate desde el centro · Cabeza».
+// «Asistencia de Luis Pérez · Área pequeña · Ataque por la derecha · Remate desde el centro · Cabeza».
 function breakdownOf(goal: Goal, assist: string | undefined): string {
   const side = (value: Side | null | undefined, words: string) => (value ? `${words} ${sideNames[value].toLowerCase()}` : undefined)
   const sideWord = (value: Side | null | undefined) => (value === 'centro' ? 'el' : 'la')

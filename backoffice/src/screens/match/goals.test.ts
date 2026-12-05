@@ -52,7 +52,7 @@ describe('la tabla de goles', () => {
   test('el desglose: la asistencia, la zona, los dos lados y la parte del cuerpo', () => {
     const full = goal({ assisted: true, assistPlayerId: 'p2', zone: 'area_chica', attackSide: 'derecha', shotSide: 'centro', bodyPart: 'cabeza' })
     expect(goalRows([full], match, players)[0]?.breakdown).toBe(
-      'Asistencia de Ana Ruiz · Área chica · Ataque por la derecha · Remate desde el centro · Cabeza',
+      'Asistencia de Ana Ruiz · Área pequeña · Ataque por la derecha · Remate desde el centro · Cabeza',
     )
     expect(goalRows([goal({ assisted: true })], match, players)[0]?.breakdown).toBe('Con asistencia')
   })
@@ -77,7 +77,7 @@ describe('qué pregunta el formulario (5d)', () => {
 
   test('en un penalti, sin «Fuera del área» y sin lado del remate; de jugada, con los dos', () => {
     const penalti = formShape({ ...emptyDraft(OWN), playType: 'penalti' }, isOwn)
-    expect(penalti.zoneOptions.map((option) => option.label)).toEqual(['Área chica', 'Área de penalti'])
+    expect(penalti.zoneOptions.map((option) => option.label)).toEqual(['Área pequeña', 'Área grande'])
     expect(penalti.asksShotSide).toBe(false)
     const open = formShape({ ...emptyDraft(OWN), playType: 'juego_abierto' }, isOwn)
     expect(open.zoneOptions.map((option) => option.label)).toContain('Fuera del área')

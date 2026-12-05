@@ -51,7 +51,7 @@ const playTypeValues: Record<string, string> = {
   'Tras un córner': 'tras_corner',
   Penalti: 'penalti',
 }
-const zones: Record<string, string> = { 'Área chica': 'area_chica', 'Área de penalti': 'area_penalti', 'Fuera del área': 'fuera_area' }
+const zones: Record<string, string> = { 'Área pequeña': 'area_chica', 'Área grande': 'area_penalti', 'Fuera del área': 'fuera_area' }
 const sides: Record<string, string> = { Derecha: 'derecha', Izquierda: 'izquierda', Centro: 'centro' }
 const bodyParts: Record<string, string> = { 'Pie izquierdo': 'pie_izquierdo', 'Pie derecho': 'pie_derecho', Cabeza: 'cabeza', Otra: 'otro' }
 
@@ -504,7 +504,7 @@ Then('la fila del gol tiene el minuto, el goleador y el tipo de jugada apuntados
 
 Then('la fila del gol tiene el desglose apuntado', async function (this: ScenarioWorld) {
   const [, assist] = await ensureLineup(this, 2)
-  const expected = `Asistencia de ${shownName(assist!.fullName)} · Área de penalti · Ataque por la izquierda · Remate desde el centro · Cabeza`
+  const expected = `Asistencia de ${shownName(assist!.fullName)} · Área grande · Ataque por la izquierda · Remate desde el centro · Cabeza`
   await this.check('el desglose', () => becomes(this.page, async () => (await cellsOf(this, theGoalId(this))).breakdown, expected, 'el desglose'))
 })
 
