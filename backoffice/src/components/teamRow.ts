@@ -30,6 +30,8 @@ export interface SummaryCell {
 // El último partido (decisión 5): la letra del resultado, casa o fuera, el marcador con el local primero y el rival,
 // con el puesto con el que llegó (ninguno en la primera jornada).
 export interface LastMatchCell {
+  // Su partido: la celda entera lleva a su acta (DW-45).
+  matchId: string
   outcome: 'V' | 'E' | 'D'
   atHome: boolean
   score: string
@@ -40,10 +42,11 @@ export interface LastMatchCell {
   opponentPositionRound?: number
 }
 
-// El próximo partido, con su jornada para llevar a ella (decisión 6); o el descanso, que solo dice su jornada.
+// El próximo partido, que lleva a su acta (DW-45); o el descanso, que dice su jornada y lleva a ella.
 export type NextMatchCell =
   | {
       kind: 'match'
+      matchId: string
       round: number
       // «Sáb 14 nov», como en la pestaña Resultados.
       date: string

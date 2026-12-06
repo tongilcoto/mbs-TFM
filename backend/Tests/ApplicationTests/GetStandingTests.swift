@@ -100,13 +100,13 @@ struct GetStandingTests {
     func theFormUpToTheRound() async throws {
         let seeded = try await Self.seed()
         let lines = try await Self.useCase(seeded.store).execute(actor: Self.actor, roundID: seeded.rounds[1].id)
-        #expect(lines.map(\.form) == [
-            [FormEntry(roundNumber: 2, outcome: .win), FormEntry(roundNumber: 1, outcome: .loss)],
-            [FormEntry(roundNumber: 2, outcome: .loss), FormEntry(roundNumber: 1, outcome: .win)],
+        #expect(lines.map { $0.form.map(\.streak) } == [
+            [Streak(roundNumber: 2, outcome: .win), Streak(roundNumber: 1, outcome: .loss)],
+            [Streak(roundNumber: 2, outcome: .loss), Streak(roundNumber: 1, outcome: .win)],
         ])
         let first = try await Self.useCase(seeded.store).execute(actor: Self.actor, roundID: seeded.rounds[0].id)
-        #expect(first.map(\.form) == [
-            [FormEntry(roundNumber: 1, outcome: .win)], [FormEntry(roundNumber: 1, outcome: .loss)],
+        #expect(first.map { $0.form.map(\.streak) } == [
+            [Streak(roundNumber: 1, outcome: .win)], [Streak(roundNumber: 1, outcome: .loss)],
         ])
     }
 

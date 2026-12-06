@@ -25,7 +25,7 @@ export function notPlayingText(team: Team, seasonLabel: string): string {
 
 // Los caminos de la ficha (LLD-B §6.5): la temporada va en ellos con guion, «2025-26». Cada pestaña, con el suyo
 // (LLD-B §6.4).
-export type TeamTab = 'resultados' | 'plantilla'
+export type TeamTab = 'resultados' | 'estadisticas' | 'plantilla'
 
 export function tabPath(tab: TeamTab, seasonLabel: string, teamId: string): string {
   return `/temporadas/${toAddress(seasonLabel)}/equipos/${teamId}/${tab}`

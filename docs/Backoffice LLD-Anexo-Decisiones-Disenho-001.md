@@ -1078,6 +1078,28 @@ club confirma.
 
 ---
 
+### DW-45 · En la portada, la racha, el último partido y el próximo llevan al acta
+
+**Qué hay que decidir** (2026-12-05, rebanada 10, decisiones 15 a 17 del plan R10). Adónde llevan los enlaces de la
+portada. La decisión 6 de la R5 los mandaba a la jornada, y el último partido no llevaba a ningún sitio. Con la R10, la
+web llega a lo que hace falta para ir a producción, y el entrenador trabaja en el acta: los convocados del próximo
+partido, y lo que pasó en los anteriores. El acta ya lleva a su jornada y al calendario del equipo.
+
+**Decisión** (el desarrollador):
+
+1. **Cada cuadro de la racha, el último partido y el próximo llevan al acta de su partido.** El último y el próximo
+   enteros, como el próximo hoy: su nombre es su propio texto.
+2. **El descanso sigue llevando a su jornada**: el cuadro del descanso y «Descansa · jornada N». El acta del partido
+   contra el equipo ficticio (`D-105`) está vacía.
+3. **La racha de «Rendimiento», en la pestaña Estadísticas, igual.** La de la clasificación, sin enlaces, como decidió
+   la R5: cada fila es de un equipo, casi todos rivales.
+4. **El texto de cada cuadro dice adónde lleva**: «Victoria en la jornada 7 · ver el acta»; el del descanso, como
+   estaba, «Descansó en la jornada 6». Contiene el número que se ve (WCAG 2.5.3, como en `R5.8`).
+
+**Lo que se asume a cambio.** Para la racha, el servidor manda también el partido de cada cuadro: un campo más en la
+racha, que comparten la portada, la clasificación y el rendimiento. Ver la jornada de un partido pasa a costar un clic
+más, desde el acta.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1103,3 +1125,4 @@ club confirma.
 [DW-42]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-43]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-44]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-45]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

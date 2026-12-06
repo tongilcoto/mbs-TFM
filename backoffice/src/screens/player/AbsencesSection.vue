@@ -2,7 +2,8 @@
      alguna en curso, o «DISPONIBLE»; y la tabla, con las abiertas arriba y las cerradas debajo. En el móvil, cada
      ausencia es una ficha. Si la petición falla, la sección lo dice y deja volver a pedirla; la ficha se ve igual.
      Donde se puede escribir (todas las temporadas menos la archivada, D-140), «+ Apuntar ausencia» y, en cada fila,
-     «Corregir». -->
+     «Corregir». Junto a una sanción ligada a una tarjeta que ya no cuadra, su ⚠ (plan R10, decisión 10; DW-44): la
+     tarjeta se borró, o con los tramos de ahora ya no lleva sanción. El club decide si la borra o la cambia. -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -17,6 +18,7 @@ import AbsenceDialog from './AbsenceDialog.vue'
 import DeleteAbsenceDialog from './DeleteAbsenceDialog.vue'
 import DischargeDialog from './DischargeDialog.vue'
 import { type Absence, absenceNames, absenceState, formatAbsenceDay, isOpen, sheetOrder } from './absences'
+import { cardCheckText } from './sanctionNotice'
 
 type Season = components['schemas']['SeasonResponse']
 
@@ -82,6 +84,7 @@ const rows = computed(() => {
     startsOn: formatAbsenceDay(absence.startDate, false).toUpperCase(),
     back: absence.actualReturnDate ? formatAbsenceDay(absence.actualReturnDate) : undefined,
     comment: absence.comment ?? undefined,
+    check: cardCheckText(absence.cardCheck),
   }))
 })
 
@@ -175,6 +178,10 @@ const available = computed(
             class="reason"
           >
             {{ row.reason }}
+            <span
+              v-if="row.check"
+              class="check"
+            ><span aria-hidden="true">⚠ </span>{{ row.check }}</span>
           </th>
           <td class="state">
             <span
@@ -426,5 +433,14 @@ thead th {
     width: auto;
     text-align: right;
   }
+}
+/* La sanción que ya no cuadra con su tarjeta, debajo de su tipo, en ámbar. */
+.check {
+  display: block;
+  max-width: 16rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--p-estado-aviso);
+  white-space: normal;
 }
 </style>

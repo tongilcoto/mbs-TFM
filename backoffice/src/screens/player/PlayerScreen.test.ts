@@ -37,10 +37,37 @@ function player(fields: Record<string, unknown> = {}) {
 }
 
 const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', modality: 'futbol_11', isOwn: true, clubName: 'Celtic', displayName: 'Celtic Cadete A', createdAt: 'x', updatedAt: 'x' }
+// Sus cifras de la temporada (plan R10, decisión 7): por omisión, con un equipo, 2 goles marcados y ninguno encajado
+// ni en propia puerta.
+const count = (goals: number) => ({ goals, ownGoals: 0 })
+const threeSides = (n: number) => ({ izquierda: count(n), centro: count(0), derecha: count(0) })
+const noPlays = { juegoAbierto: 0, faltaDirecta: 0, trasFalta: 0, trasCorner: 0 }
+function goalBreakdown(total: number) {
+  return {
+    total, completed: total, ownGoals: 0,
+    zone: { areaChica: count(total), areaPenalti: count(0), penalti: count(0), fueraArea: count(0) },
+    playType: { juegoAbierto: count(total), faltaDirecta: count(0), trasFalta: count(0), trasCorner: count(0), penalti: count(0) },
+    attackSide: threeSides(total), shotSide: threeSides(total),
+    bodyPart: { pieIzquierdo: count(0), pieDerecho: count(total), cabeza: count(0), otro: count(0) },
+    assisted: 0,
+    playsBySide: { izquierda: noPlays, centro: noPlays, derecha: noPlays },
+    zoneByShotSide: { areaChica: threeSides(total), areaPenalti: threeSides(0), fueraArea: threeSides(0) },
+  }
+}
+const statsLine = { played: 6, benchOnly: 4, minutes: 160, matchesWithMinutes: 2, goals: 2, ownGoals: 0, conceded: 0, everGoalkeeper: false, assists: 1, yellowCards: 1, redCards: 0 }
+const teamRef = (name: string) => ({ teamId: name, displayName: name, shortDisplayName: name, nameWithLetter: name, isOwn: true })
+function playerStats(fields: Record<string, unknown> = {}) {
+  return {
+    playerId: PLAYER, total: statsLine, byTeam: [{ team: teamRef('Celtic Cadete A'), isOwnTeam: true, stats: statsLine }],
+    sanction: { hasBrackets: true, yellowsLeft: 1 },
+    scored: goalBreakdown(2), conceded: goalBreakdown(0), ownGoals: goalBreakdown(0), ...fields,
+  }
+}
+
 const problem = (status: number, code: string) => Response.json({ type: 'about:blank', title: 'x', status, code }, { status })
 
 function fakeServer(
-  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean } = {},
+  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean; stats?: Response; notices?: unknown[] } = {},
 ) {
   const server = { asked: [] as string[], player: player(fields.player) as Record<string, unknown> }
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -53,6 +80,8 @@ function fakeServer(
       server.player = { ...server.player, photoUrl: request.method === 'PUT' ? '/api/v1/player-photos/nueva.jpg' : null }
       return new Response(null, { status: 204 })
     }
+    if (path === '/sanction-notices') return Response.json(fields.notices ?? [])
+    if (path === `/players/${PLAYER}/stats`) return fields.stats ?? Response.json(playerStats())
     if (path === `/players/${PLAYER}` && request.method === 'DELETE') return new Response(null, { status: 204 })
     if (path === `/players/${PLAYER}`) return Response.json(server.player)
     if (path.startsWith('/players/')) return problem(404, 'PLAYER_NOT_FOUND')
@@ -150,6 +179,60 @@ describe('la ficha', () => {
     await openSheet('/temporadas/2026-27/jugadores/44444444-4444-4444-8444-444444444444')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha encontrado el jugador')
+  })
+})
+
+describe('sus cifras y sus goles (plan R10, decisión 7; DW-43)', () => {
+  const boxValue = (section: HTMLElement, label: string) => within(section).getByText(label).parentElement!.querySelector('.value')!.textContent?.trim()
+
+  test('con un equipo, una sección en recuadros, con «Sanción a» en ámbar', async () => {
+    fakeServer()
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: 'Cifras de la temporada' })
+    expect(boxValue(section, 'Jugados')).toBe('6')
+    expect(within(section).getByText('apuntados en 2 de 6 partidos')).toBeInTheDocument()
+    expect(within(section).getByText('0,33 por partido')).toBeInTheDocument()
+    expect(boxValue(section, 'Encajados')).toBe('—')
+    expect(within(section).getByText('1 amarilla').closest('.box')).toHaveClass('urgent')
+  })
+
+  test('con más de un equipo, el total y una por equipo', async () => {
+    fakeServer({
+      stats: Response.json(playerStats({
+        byTeam: [
+          { team: teamRef('Celtic Cadete A'), isOwnTeam: true, stats: statsLine },
+          { team: teamRef('Celtic Juvenil A'), isOwnTeam: false, stats: { ...statsLine, played: 1 } },
+        ],
+      })),
+    })
+    await openSheet()
+
+    expect(await screen.findByRole('region', { name: 'Total de la temporada' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Con el Celtic Cadete A (su equipo)' })).toBeInTheDocument()
+    expect(boxValue(screen.getByRole('region', { name: 'Con el Celtic Juvenil A (de refuerzo)' }), 'Jugados')).toBe('1')
+  })
+
+  test('sus goles en tres bloques; uno sin goles dice solo «Ninguno»', async () => {
+    fakeServer()
+    await openSheet()
+
+    const scored = await screen.findByRole('region', { name: 'Goles marcados' })
+    expect(scored).toHaveTextContent('Completados: 2 de 2')
+    expect(scored.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2)
+    for (const name of ['Goles encajados', 'Goles en propia puerta']) {
+      const empty = screen.getByRole('region', { name })
+      expect(empty).toHaveTextContent('Ninguno')
+      expect(empty.querySelector('svg')).toBeNull()
+    }
+  })
+
+  test('si no se pueden pedir, la ficha se queda y un aviso lo dice', async () => {
+    fakeServer({ stats: problem(503, 'DATABASE_UNAVAILABLE') })
+    await openSheet()
+
+    expect(await screen.findByText(/No se han podido pedir sus cifras/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Juan Carlos García de la Fuente' })).toBeInTheDocument()
   })
 })
 
@@ -401,7 +484,7 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
       {
         method: 'POST',
         path: '/absences',
-        body: { playerId: PLAYER, type: 'lesion', startDate: '2026-12-05', expectedReturnDate: null, actualReturnDate: null, comment: 'Esguince' },
+        body: { playerId: PLAYER, type: 'lesion', startDate: '2026-12-05', expectedReturnDate: null, actualReturnDate: null, comment: 'Esguince', cardId: null },
       },
     ])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -486,7 +569,7 @@ describe('apuntar y corregir una ausencia (plan R8, decisión 4f)', () => {
     await fireEvent.update(within(dialog).getByLabelText('Comentario'), '')
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(sent).toEqual([{ type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: null, comment: null }]))
+    await waitFor(() => expect(sent).toEqual([{ type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: null, comment: null, cardId: null }]))
   })
 
   test('en una temporada pasada sin archivar, sí se apunta y se corrige (D-140)', async () => {
@@ -662,7 +745,7 @@ describe('dar de alta y borrar (plan R8, decisiones 4c a 4e)', () => {
       {
         method: 'PUT',
         path: '/absences/lesion',
-        body: { type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: '2026-12-10', comment: 'Tobillo' },
+        body: { type: 'lesion', startDate: '2026-12-01', expectedReturnDate: '2027-01-06', actualReturnDate: '2026-12-10', comment: 'Tobillo', cardId: null },
       },
     ])
   })
@@ -706,5 +789,148 @@ describe('dar de alta y borrar (plan R8, decisiones 4c a 4e)', () => {
 
     await waitFor(() => expect(notice.value).toBe('Borrada'))
     expect(sent).toEqual([{ method: 'DELETE', path: '/absences/lesion' }])
+  })
+})
+
+describe('los avisos de sanción y «Apuntar sanción» (plan R10, decisiones 9 a 14; DW-44)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  // La 5.ª amarilla, el sábado 6/12; el siguiente partido del equipo, el 13/12.
+  const yellowNotice = {
+    cardId: 'tarjeta', playerId: PLAYER, matchId: 'm13', matchDate: '2026-12-06', opponentName: 'Rival',
+    reason: 'acumulacion_amarillas', yellowNumber: 5, proposedMatches: 1,
+  }
+  const game = (matchDate: string, roundNumber: number) => ({
+    id: `m${roundNumber}`, competitionId: 'liga', roundId: `r${roundNumber}`, roundNumber, matchDate, kickoffTime: '12:00',
+    isKickoffConfirmed: true, status: 'programado',
+    home: { teamId: TEAM, nameWithLetter: 'Celtic A', displayName: 'Celtic A', shortDisplayName: 'Celtic A', isOwn: true },
+    away: { teamId: 'rival', nameWithLetter: 'Rival', displayName: 'Rival', shortDisplayName: 'Rival', isOwn: false },
+  })
+  const calendar = [game('2026-12-06', 13), game('2026-12-13', 14), game('2026-12-20', 15)]
+  const sanction = (fields: Record<string, unknown>) => ({
+    id: 'abierta', playerId: PLAYER, type: 'sancion', startDate: '2026-11-16', expectedReturnDate: null, actualReturnDate: null,
+    comment: null, cardId: null, isActive: true, createdAt: 'x', updatedAt: 'x', ...fields,
+  })
+
+  // Un servidor de ausencias con las que ya tiene; apunta lo que se escribe.
+  function server(existing: unknown[] = [], notices: unknown[] = [yellowNotice]) {
+    const sent: { method: string; path: string; body: unknown }[] = []
+    fakeServer({
+      notices,
+      matches: calendar,
+      absences: async (request) => {
+        if (request.method === 'GET') return Response.json(existing)
+        const body: unknown = await request.json()
+        sent.push({ method: request.method, path: new URL(request.url).pathname.replace('/api/v1', ''), body })
+        return Response.json({ ...sanction({}), ...(body as object) }, { status: request.method === 'POST' ? 201 : 200 })
+      },
+    })
+    return sent
+  }
+
+  async function openNotice() {
+    await openSheet()
+    const notices = await screen.findByRole('list', { name: 'Avisos de sanción' })
+    await fireEvent.click(within(notices).getByRole('button', { name: /Apuntar sanción/ }))
+    return screen.findByRole('dialog', { name: 'Apuntar sanción' })
+  }
+
+  test('el aviso, arriba de las cifras, con «Apuntar sanción»', async () => {
+    server()
+    await openSheet()
+
+    const notices = await screen.findByRole('list', { name: 'Avisos de sanción' })
+    expect(notices).toHaveTextContent('Le toca sanción: 1 partido (5.ª amarilla)')
+    expect(within(notices).getByRole('button', { name: 'Apuntar sanción: Le toca sanción: 1 partido (5.ª amarilla)' })).toBeInTheDocument()
+  })
+
+  test('el formulario, rellenado: «Sanción», desde el día siguiente, 1 partido y la vuelta del calendario; se guarda ligada a la tarjeta', async () => {
+    const sent = server()
+    const dialog = await openNotice()
+
+    expect(within(dialog).getByLabelText('Sanción')).toBeChecked()
+    expect(within(dialog).getByLabelText(/^Desde/)).toHaveValue('07/12/2026')
+    expect(within(dialog).getByLabelText('Partidos de sanción')).toHaveValue('1')
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('14/12/2026'))
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(notice.value).toBe('Sanción apuntada'))
+    expect(sent).toEqual([
+      {
+        method: 'POST',
+        path: '/absences',
+        body: { playerId: PLAYER, type: 'sancion', startDate: '2026-12-07', expectedReturnDate: '2026-12-14', actualReturnDate: null, comment: null, cardId: 'tarjeta' },
+      },
+    ])
+  })
+
+  test('con una sanción abierta de otra tarjeta, lo avisa; al guardar la cierra el día del partido y abre la nueva', async () => {
+    const sent = server([sanction({ cardId: 'otra' })])
+    const dialog = await openNotice()
+
+    expect(await within(dialog).findByText('Tiene una sanción abierta desde el 16/11: se cerrará con vuelta real el día de este partido.')).toBeInTheDocument()
+    expect(within(dialog).queryByText('¿Es esta la sanción de esta tarjeta?')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('14/12/2026'))
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[0]).toMatchObject({ method: 'PUT', path: '/absences/abierta', body: { type: 'sancion', startDate: '2026-11-16', actualReturnDate: '2026-12-06', cardId: 'otra' } })
+    expect(sent[1]).toMatchObject({ method: 'POST', path: '/absences', body: { startDate: '2026-12-07', cardId: 'tarjeta' } })
+  })
+
+  test('con una abierta sin tarjeta, pregunta; «Sí, es esta» solo la liga, sin cerrarla', async () => {
+    const sent = server([sanction({ comment: 'Apuntada a mano' })])
+    const dialog = await openNotice()
+
+    await fireEvent.click(await within(dialog).findByLabelText('Sí, es esta'))
+    expect(within(dialog).getByText('Se liga a esta tarjeta tal como está: no se cierra ni se abre otra.')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText(/^Desde/)).not.toBeInTheDocument()
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent).toEqual([
+      {
+        method: 'PUT',
+        path: '/absences/abierta',
+        body: { type: 'sancion', startDate: '2026-11-16', expectedReturnDate: null, actualReturnDate: null, comment: 'Apuntada a mano', cardId: 'tarjeta' },
+      },
+    ])
+  })
+
+  test('con una abierta sin tarjeta, sin contestar no se guarda; «No, es otra» la cierra y abre la nueva', async () => {
+    const sent = server([sanction({})])
+    const dialog = await openNotice()
+
+    await within(dialog).findByText('¿Es esta la sanción de esta tarjeta?')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    expect(await within(dialog).findByText('Contesta si es esta')).toBeInTheDocument()
+    expect(sent).toEqual([])
+
+    await fireEvent.click(within(dialog).getByLabelText('No, es otra'))
+    expect(within(dialog).getByText(/se cerrará con vuelta real el día de este partido/)).toBeInTheDocument()
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(sent.map((write) => `${write.method} ${write.path}`)).toEqual(['PUT /absences/abierta', 'POST /absences']))
+  })
+
+  test('sin avisos, nada', async () => {
+    server([], [])
+    await openSheet()
+    await screen.findByRole('region', { name: 'Cifras de la temporada' })
+    expect(screen.queryByRole('list', { name: 'Avisos de sanción' })).not.toBeInTheDocument()
+  })
+
+  test.each([
+    ['tarjeta_borrada', 'La tarjeta que la provocó ya no está'],
+    ['ya_no_sanciona', 'Con los tramos de ahora, esta tarjeta ya no lleva sanción'],
+  ])('en sus ausencias, una sanción cuya tarjeta %s lleva su ⚠', async (cardCheck, text) => {
+    server([sanction({ cardId: 'tarjeta', cardCheck })], [])
+    await openSheet()
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 })

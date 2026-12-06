@@ -8,14 +8,18 @@ public enum TeamOutcome: Equatable, Sendable {
     case rest
 }
 
-/// Un partido de la racha: su jornada y cómo le fue al equipo.
+/// Un partido de la racha: su jornada, cómo le fue al equipo y **qué partido es**,
+/// para que la web lleve de cada cuadro a su acta (`D-162`, `DW-45`). El descanso
+/// también es un partido, contra el equipo ficticio (`D-105`).
 public struct FormEntry: Equatable, Sendable {
     public let roundNumber: Int
     public let outcome: TeamOutcome
+    public let matchID: MatchID
 
-    public init(roundNumber: Int, outcome: TeamOutcome) {
+    public init(roundNumber: Int, outcome: TeamOutcome, matchID: MatchID) {
         self.roundNumber = roundNumber
         self.outcome = outcome
+        self.matchID = matchID
     }
 }
 
@@ -37,7 +41,7 @@ public enum Form {
             // La racha cuenta jornadas (`D-114`): el descanso del equipo es una más.
             if match.isRestDay {
                 guard match.homeTeamID == team || match.awayTeamID == team else { return nil }
-                return (round, FormEntry(roundNumber: round, outcome: .rest))
+                return (round, FormEntry(roundNumber: round, outcome: .rest, matchID: match.id))
             }
             guard let result = match.result else { return nil }
             let (scored, conceded): (Int, Int)
@@ -47,7 +51,7 @@ public enum Form {
             default: return nil
             }
             let outcome: TeamOutcome = scored > conceded ? .win : scored == conceded ? .draw : .loss
-            return (round, FormEntry(roundNumber: round, outcome: outcome))
+            return (round, FormEntry(roundNumber: round, outcome: outcome, matchID: match.id))
         }
         return played.sorted { $0.round > $1.round }.prefix(limit).map(\.entry)
     }

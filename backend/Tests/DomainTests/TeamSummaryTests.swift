@@ -58,10 +58,10 @@ struct TeamSummaryTests {
         let (matches, rows) = try Self.season()
         let summary = TeamSummary.of(Self.us, matches: matches, rows: rows, roundNumbers: Self.numbers)
         #expect(summary.position == 2)
-        #expect(summary.form == [
-            FormEntry(roundNumber: 3, outcome: .draw),
-            FormEntry(roundNumber: 2, outcome: .loss),
-            FormEntry(roundNumber: 1, outcome: .win),
+        #expect(summary.form.map(\.streak) == [
+            Streak(roundNumber: 3, outcome: .draw),
+            Streak(roundNumber: 2, outcome: .loss),
+            Streak(roundNumber: 1, outcome: .win),
         ])
     }
 
@@ -113,7 +113,7 @@ struct TeamSummaryTests {
         let summary = TeamSummary.of(Self.us, matches: matches, rows: rows, roundNumbers: Self.numbers)
         #expect(summary.lastMatch.map { Self.numbers[$0.roundID] } == 2)
         #expect(summary.nextMatch.map { Self.numbers[$0.roundID] } == 4)
-        #expect(summary.form.first == FormEntry(roundNumber: 3, outcome: .rest))
+        #expect(summary.form.first?.streak == Streak(roundNumber: 3, outcome: .rest))
     }
 
     /// **Si descansa en la próxima jornada, el próximo es su descanso**, para
@@ -162,7 +162,7 @@ struct TeamSummaryTests {
         let matches = played.filter { Self.numbers[$0.roundID] != 4 } + [try Self.match(4, Self.us, Self.others, (2, 0))]
         let summary = TeamSummary.of(Self.us, matches: matches, rows: rows, roundNumbers: Self.numbers)
         #expect(summary.form.map(\.roundNumber) == [4, 3, 2, 1])
-        #expect(summary.form.first == FormEntry(roundNumber: 4, outcome: .win))
+        #expect(summary.form.first?.streak == Streak(roundNumber: 4, outcome: .win))
         #expect(summary.position == 2)
         #expect(summary.positionRoundNumber == 3)
         #expect(summary.lastMatch.map { Self.numbers[$0.roundID] } == 4)

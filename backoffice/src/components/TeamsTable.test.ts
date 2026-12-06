@@ -246,11 +246,11 @@ describe('el resumen de cada competición (plan R5, §3)', () => {
   const played: CompetitionCell['summary'] = {
     position: 1,
     streak: [
-      { round: 29, outcome: 'victoria', label: 'Victoria en la jornada 29' },
-      { round: 28, outcome: 'descanso', label: 'Descansó en la jornada 28' },
+      { round: 29, outcome: 'victoria', label: 'Victoria en la jornada 29', matchId: 'p29' },
+      { round: 28, outcome: 'descanso', label: 'Descansó en la jornada 28', matchId: 'p28' },
     ],
-    last: { outcome: 'V', atHome: true, score: '2 - 1', opponent: 'RAYO SUR B', opponentPosition: 3 },
-    next: { kind: 'match', round: 30, date: 'Sáb 16 may', time: '18:00', atHome: false, opponent: 'ATLETICO NORTE A', opponentPosition: 18 },
+    last: { matchId: 'p29', outcome: 'V', atHome: true, score: '2 - 1', opponent: 'RAYO SUR B', opponentPosition: 3 },
+    next: { kind: 'match', matchId: 'p30', round: 30, date: 'Sáb 16 may', time: '18:00', atHome: false, opponent: 'ATLETICO NORTE A', opponentPosition: 18 },
   }
   const cadete = (summary: CompetitionCell['summary']): TeamRow[] => [{ id: '1', team: 'Cadete A', competitions: [competition({ id: 'liga', summary })] }]
 
@@ -259,7 +259,7 @@ describe('el resumen de cada competición (plan R5, §3)', () => {
 
     expect(rowTexts()[0]!.slice(2, 6)).toEqual([
       '1º',
-      '29 Victoria en la jornada 29 28 Descansó en la jornada 28',
+      '29 Victoria en la jornada 29 · ver el acta 28 Descansó en la jornada 28',
       'V En casa 2 - 1 3º RAYO SUR B',
       'Sáb 16 may 18:00 Fuera 18º ATLETICO NORTE A',
     ])
@@ -299,7 +299,7 @@ describe('el resumen de cada competición (plan R5, §3)', () => {
     const summary = {
       ...played,
       last: { ...played.last!, opponentPosition: undefined },
-      next: { kind: 'match' as const, round: 1, date: 'Dom 20 sept', atHome: true, opponent: 'RACING CENTRO A' },
+      next: { kind: 'match' as const, matchId: 'p1', round: 1, date: 'Dom 20 sept', atHome: true, opponent: 'RACING CENTRO A' },
     }
     renderTable(cadete(summary), '2026/27', '2026-27')
 
@@ -312,28 +312,26 @@ describe('el resumen de cada competición (plan R5, §3)', () => {
     expect(rowTexts()[0]![5]).toBe('Descansa · jornada 30')
   })
 
-  test('cada cuadro de la racha y el próximo llevan a su jornada, en la temporada que se ve (decisión 6)', () => {
+  test('cada cuadro de la racha, el último y el próximo llevan a su acta, en la temporada que se ve (DW-45)', () => {
     renderTable(cadete(played), '2026/27', '2026-27')
 
-    expect(screen.getByRole('link', { name: 'Victoria en la jornada 29' })).toHaveAttribute('href', '/temporadas/2026-27/competiciones/liga?jornada=29')
+    expect(screen.getByRole('link', { name: 'Victoria en la jornada 29 · ver el acta' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/p29')
+    // El descanso, a su jornada.
     expect(screen.getByRole('link', { name: 'Descansó en la jornada 28' })).toHaveAttribute('href', '/temporadas/2026-27/competiciones/liga?jornada=28')
     // Su nombre es lo que se ve, con espacios entre las piezas (WCAG 2.5.3).
-    expect(screen.getByRole('link', { name: 'Sáb 16 may 18:00 Fuera 18º ATLETICO NORTE A' })).toHaveAttribute(
-      'href',
-      '/temporadas/2026-27/competiciones/liga?jornada=30',
-    )
+    expect(screen.getByRole('link', { name: 'V En casa 2 - 1 3º RAYO SUR B' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/p29')
+    expect(screen.getByRole('link', { name: 'Sáb 16 may 18:00 Fuera 18º ATLETICO NORTE A' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/p30')
   })
 
-  test('la posición y el último no llevan a ningún sitio: lo hace el cuadro más reciente de la racha', () => {
+  test('la posición no lleva a ningún sitio', () => {
     renderTable(cadete(played), '2026/27', '2026-27')
     const cells = screen.getAllByRole('row')[1]!.querySelectorAll('td')
 
     expect(cells[1]!.querySelector('a')).toBeNull()
-    expect(cells[3]!.querySelector('a')).toBeNull()
   })
 
   test('el nombre del próximo sin hora ni puesto del rival, también lo que se ve', () => {
-    const next = { kind: 'match' as const, round: 1, date: 'Dom 20 sept', atHome: true, opponent: 'RACING CENTRO A' }
+    const next = { kind: 'match' as const, matchId: 'p1', round: 1, date: 'Dom 20 sept', atHome: true, opponent: 'RACING CENTRO A' }
     renderTable(cadete({ ...played, next }), '2026/27', '2026-27')
 
     expect(screen.getByRole('link', { name: 'Dom 20 sept, hora por fijar En casa RACING CENTRO A' })).toBeInTheDocument()

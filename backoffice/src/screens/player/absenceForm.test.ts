@@ -33,6 +33,7 @@ describe('«Baja | Sanción» y el motivo', () => {
       expectedReturnDate: '2027-01-06',
       actualReturnDate: undefined,
       comment: 'Tobillo',
+      cardId: undefined,
     })
   })
 
@@ -86,7 +87,14 @@ describe('lo que se manda: la ausencia entera (D-139)', () => {
       expectedReturnDate: null,
       actualReturnDate: null,
       comment: 'Tobillo',
+      cardId: null,
     })
+  })
+
+  test('la tarjeta de una sanción se conserva al corregirla; si deja de ser sanción, se va (D-154)', () => {
+    const draft = absenceDraftOf(absence({ type: 'sancion', cardId: 'c1' }))
+    expect(absenceBody(draft)?.cardId).toBe('c1')
+    expect(absenceBody({ ...draft, group: 'baja', reason: 'lesion' })?.cardId).toBeNull()
   })
 
   test('un comentario de solo espacios se manda vacío', () => {

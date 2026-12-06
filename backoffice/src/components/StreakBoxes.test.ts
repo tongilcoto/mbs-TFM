@@ -2,11 +2,12 @@ import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, test } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import StreakBoxes from './StreakBoxes.vue'
+import { reportTarget, type StreakBox } from './streak'
 
-const boxes = [
-  { round: 7, outcome: 'victoria', label: 'Victoria en la jornada 7' },
-  { round: 6, outcome: 'descanso', label: 'Descansó en la jornada 6' },
-] as const
+const boxes: StreakBox[] = [
+  { round: 7, outcome: 'victoria', label: 'Victoria en la jornada 7', matchId: 'p7' },
+  { round: 6, outcome: 'descanso', label: 'Descansó en la jornada 6', matchId: 'p6' },
+]
 
 function renderStreak() {
   render(StreakBoxes, { props: { boxes: [...boxes] } })
@@ -16,7 +17,11 @@ function renderStreak() {
 function renderLinked() {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:anything(.*)*', component: {} }] })
   render(StreakBoxes, {
-    props: { boxes: [...boxes], to: (round: number) => `/temporadas/2026-27/competiciones/liga?jornada=${round}` },
+    props: {
+      boxes: [...boxes],
+      link: (box: StreakBox) =>
+        reportTarget(box, (id) => `/temporadas/2026-27/partidos/${id}`, (round) => `/temporadas/2026-27/competiciones/liga?jornada=${round}`),
+    },
     global: { plugins: [router] },
   })
 }
@@ -45,18 +50,18 @@ describe('la racha en pantalla (plan R5, decisión 3)', () => {
   })
 })
 
-describe('la racha que lleva a cada jornada (plan R5, decisión 6)', () => {
-  test('cada cuadro, un enlace a su jornada, que dice al lector lo que es', () => {
+describe('la racha que lleva a cada acta (DW-45)', () => {
+  test('cada cuadro, un enlace a su acta que lo dice; el descanso, a su jornada', () => {
     renderLinked()
 
-    expect(screen.getByRole('link', { name: 'Victoria en la jornada 7' })).toHaveAttribute('href', '/temporadas/2026-27/competiciones/liga?jornada=7')
+    expect(screen.getByRole('link', { name: 'Victoria en la jornada 7 · ver el acta' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/p7')
     expect(screen.getByRole('link', { name: 'Descansó en la jornada 6' })).toHaveAttribute('href', '/temporadas/2026-27/competiciones/liga?jornada=6')
   })
 
   test('el texto sale al llegar con el teclado y al pasar el ratón, sin `title` que lo repita', async () => {
     renderLinked()
-    const link = screen.getByRole('link', { name: 'Victoria en la jornada 7' })
-    const tip = () => screen.queryByText('Victoria en la jornada 7', { selector: '.bubble' })
+    const link = screen.getByRole('link', { name: 'Victoria en la jornada 7 · ver el acta' })
+    const tip = () => screen.queryByText('Victoria en la jornada 7 · ver el acta', { selector: '.bubble' })
 
     expect(link.closest('li')).not.toHaveAttribute('title')
     expect(tip()).not.toBeInTheDocument()

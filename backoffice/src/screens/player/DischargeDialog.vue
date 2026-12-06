@@ -55,8 +55,8 @@ async function save() {
   failure.value = undefined
   saving.value = true
   try {
-    const { type, startDate, expectedReturnDate, comment } = props.absence
-    const body = { type, startDate, expectedReturnDate: expectedReturnDate ?? null, actualReturnDate: day.value, comment: comment ?? null }
+    const { type, startDate, expectedReturnDate, comment, cardId } = props.absence
+    const body = { type, startDate, expectedReturnDate: expectedReturnDate ?? null, actualReturnDate: day.value, comment: comment ?? null, cardId: cardId ?? null }
     const saved = await asResult(api.PUT('/absences/{absenceId}', { params: { path: { absenceId: props.absence.id } }, body }))
     if (saved.ok) {
       emit('saved')

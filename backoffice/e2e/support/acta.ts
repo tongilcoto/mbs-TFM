@@ -96,6 +96,8 @@ export interface Goal {
   shotSide?: string | null
   bodyPart?: string | null
   playType?: string | null
+  ownGoal: boolean
+  goalkeeperPlayerId?: string | null
   comment?: string | null
   fromReport: boolean
 }

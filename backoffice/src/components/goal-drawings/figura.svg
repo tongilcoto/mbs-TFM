@@ -1,0 +1,20 @@
+<svg viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg">
+<!-- El jugador, de espaldas: su izquierda es la izquierda del dibujo, como en el área (plan R10, decisión 2; DW-40).
+     Provisional, dibujado en la R10.14. La web colorea las cuatro partes y pone su cifra en los huecos: solo busca
+     estos `id` (ver README.md). Las piernas y los brazos no tienen `id`: no se colorean. -->
+<g fill="#4b5563">
+  <path d="M60 110L40 175L54 179L72 125Z"/>
+  <path d="M140 110L160 175L146 179L128 125Z"/>
+  <path d="M78 150L72 214H92L100 165L108 214H128L122 150Z"/>
+</g>
+<path id="otro" d="M70 72H130L140 110L126 156H74L60 110Z"/>
+<circle id="cabeza" cx="100" cy="40" r="26"/>
+<ellipse id="pie-izquierdo" cx="78" cy="226" rx="22" ry="13"/>
+<ellipse id="pie-derecho" cx="122" cy="226" rx="22" ry="13"/>
+<g opacity="0">
+  <circle id="hueco-cabeza" cx="100" cy="40" r="1"/>
+  <circle id="hueco-otro" cx="100" cy="114" r="1"/>
+  <circle id="hueco-pie-izquierdo" cx="78" cy="226" r="1"/>
+  <circle id="hueco-pie-derecho" cx="122" cy="226" r="1"/>
+</g>
+</svg>

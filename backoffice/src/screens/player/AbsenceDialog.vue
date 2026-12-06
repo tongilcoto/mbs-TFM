@@ -4,7 +4,11 @@
      «Comentario». Se guarda la ausencia entera (D-139). La fecha incoherente se dice junto a su campo antes de enviar;
      la segunda abierta del mismo tipo la rechaza el servidor, y el formulario lo dice arriba con su tipo (D-39).
      Con «Sanción», «Partidos de sanción» rellena la vuelta prevista con el calendario del equipo (DW-28, sanction.ts):
-     se vuelve a calcular al cambiar el número o «Desde»; escrita a mano después, se queda la escrita. -->
+     se vuelve a calcular al cambiar el número o «Desde»; escrita a mano después, se queda la escrita.
+     Desde un aviso de sanción (plan R10, decisiones 9 a 14; DW-44), «Apuntar sanción» lo abre rellenado: «Sanción»,
+     desde el día siguiente al partido, los partidos que propone y ligado a la tarjeta. Si el jugador ya tiene una
+     sanción abierta, la cierra con vuelta real el día del partido y crea la nueva (decisión 13); si la abierta no
+     tiene tarjeta, antes pregunta si es la de esta tarjeta, y si lo es, solo la liga (decisión 14). -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
@@ -33,6 +37,7 @@ import {
   type LeaveReason,
 } from './absenceForm'
 import { type Absence, absenceNames } from './absences'
+import { askLinks, closingText, openSanctionOf, type SanctionNotice, sanctionDraftOf, shortDay } from './sanctionNotice'
 import { countSanction, sanctionNote } from './sanction'
 import { fetchAllMatches } from '../team/matches'
 
@@ -46,10 +51,14 @@ const props = defineProps<{
   season: Season
   // La ausencia que se corrige; sin ella, una nueva.
   absence?: Absence
+  // El aviso de sanción de «Apuntar sanción»: el formulario sale rellenado con él.
+  notice?: SanctionNotice
 }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 
-const draft = ref<AbsenceDraft>(props.absence ? absenceDraftOf(props.absence) : emptyAbsenceDraft())
+const draft = ref<AbsenceDraft>(
+  props.absence ? absenceDraftOf(props.absence) : props.notice ? sanctionDraftOf(props.notice) : emptyAbsenceDraft(),
+)
 const problems = ref<AbsenceProblems>({})
 const saving = ref(false)
 const failure = ref<ShownError>()
@@ -80,8 +89,8 @@ for (const field of ['group', 'reason', 'startDate', 'expectedReturnDate', 'actu
 type Match = components['schemas']['MatchResponse']
 type Calendar = { kind: 'idle' | 'loading' | 'error' } | { kind: 'ready'; matches: Match[] }
 
-// No se guarda: al corregir una sanción, vacío.
-const games = ref<number | null>(null)
+// No se guarda: al corregir una sanción, vacío; desde un aviso, los que propone.
+const games = ref<number | null>(props.notice?.proposedMatches ?? null)
 const calendar = ref<Calendar>({ kind: 'idle' })
 const leaving = new AbortController()
 onBeforeUnmount(() => leaving.abort())
@@ -158,7 +167,67 @@ async function focusProblem() {
   document.querySelector<HTMLElement>('.absence-form [aria-invalid="true"], .absence-form fieldset.invalid input')?.focus()
 }
 
+// ── Desde un aviso: la sanción abierta del jugador (decisiones 13 y 14) ──
+type Open = { kind: 'loading' } | { kind: 'ready'; open?: Absence }
+const openSanction = ref<Open>({ kind: props.notice ? 'loading' : 'ready' })
+const open = computed(() => (openSanction.value.kind === 'ready' ? openSanction.value.open : undefined))
+// «¿Es esta la sanción de esta tarjeta?»: sin contestar, nada.
+const isThisOne = ref<boolean>()
+const askThisOne = computed(() => askLinks(open.value))
+const linking = computed(() => askThisOne.value && isThisOne.value === true)
+const thisOneProblem = ref<string>()
+watch(isThisOne, () => (thisOneProblem.value = undefined))
+
+if (props.notice) {
+  ;(async () => {
+    try {
+      const found = await asResult(api.GET('/absences', { params: { query: { playerId: props.playerId } }, signal: leaving.signal }))
+      openSanction.value = { kind: 'ready', open: found.ok ? openSanctionOf(found.data) : undefined }
+    } catch (error) {
+      if (leaving.signal.aborted) return
+      throw error
+    }
+  })()
+}
+
+function showFailure(error: ShownError) {
+  failure.value = error.code === 'ABSENCE_ALREADY_OPEN' ? { ...error, message: alreadyOpenMessage('sancion') } : error
+}
+
+// Decisión 14, «Sí»: la abierta se liga a la tarjeta tal como está.
+async function linkOpen(existing: Absence) {
+  const body = absenceBody({ ...absenceDraftOf(existing), cardId: props.notice!.cardId })!
+  const linked = await asResult(api.PUT('/absences/{absenceId}', { params: { path: { absenceId: existing.id } }, body }))
+  if (linked.ok) emit('saved')
+  else showFailure(linked.error)
+}
+
+// Decisión 13: la abierta, con vuelta real el día del partido de la tarjeta (o, sin él, el día en que empieza la
+// nueva). Si no se puede cerrar, no se crea la nueva.
+async function closeOpen(existing: Absence, startDate: string): Promise<boolean> {
+  const body = absenceBody({ ...absenceDraftOf(existing), actualReturnDate: props.notice?.matchDate ?? startDate })!
+  const closed = await asResult(api.PUT('/absences/{absenceId}', { params: { path: { absenceId: existing.id } }, body }))
+  if (!closed.ok) failure.value = { ...closed.error, message: `No se ha podido cerrar la sanción abierta: ${closed.error.message}` }
+  return closed.ok
+}
+
 async function save() {
+  if (props.notice && askThisOne.value && isThisOne.value === undefined) {
+    thisOneProblem.value = 'Contesta si es esta'
+    await nextTick()
+    document.querySelector<HTMLElement>('.absence-form input[name="absence-this-one"]')?.focus()
+    return
+  }
+  if (linking.value && open.value) {
+    failure.value = undefined
+    saving.value = true
+    try {
+      await linkOpen(open.value)
+    } finally {
+      saving.value = false
+    }
+    return
+  }
   problems.value = absenceProblems(draft.value, props.season)
   const body = absenceBody(draft.value)
   if (Object.keys(problems.value).length > 0 || !body) {
@@ -168,6 +237,7 @@ async function save() {
   failure.value = undefined
   saving.value = true
   try {
+    if (props.notice && open.value && !(await closeOpen(open.value, body.startDate))) return
     const saved = props.absence
       ? await asResult(api.PUT('/absences/{absenceId}', { params: { path: { absenceId: props.absence.id } }, body }))
       : await asResult(api.POST('/absences', { body: { ...body, playerId: props.playerId } }))
@@ -211,161 +281,219 @@ async function save() {
         @retry="save"
       />
 
-      <fieldset
-        :class="['segmented', { invalid: problems.group }]"
-        :aria-describedby="problems.group ? 'absence-group-error' : undefined"
+      <p
+        v-if="notice && openSanction.kind === 'loading'"
+        role="status"
+        class="note"
       >
-        <legend>Tipo<span aria-hidden="true">*</span> <span class="visually-hidden">(obligatorio)</span></legend>
-        <div class="segments">
-          <label
-            v-for="group in groups"
-            :key="group.value"
-            class="segment"
-          >
-            <input
-              v-model="draft.group"
-              type="radio"
-              name="absence-group"
-              :value="group.value"
-            >
-            <span>{{ group.label }}</span>
-          </label>
-        </div>
-        <small
-          v-if="problems.group"
-          id="absence-group-error"
-          class="error"
-        >{{ problems.group }}</small>
-      </fieldset>
-
+        Mirando si tiene una sanción abierta…
+      </p>
       <fieldset
-        v-if="draft.group === 'baja'"
-        :class="['choices', { invalid: problems.reason }]"
-        :aria-describedby="problems.reason ? 'absence-reason-error' : undefined"
+        v-if="askThisOne"
+        :class="['choices', { invalid: thisOneProblem }]"
+        :aria-describedby="thisOneProblem ? 'absence-this-one-error' : 'absence-this-one-help'"
       >
-        <legend>Motivo<span aria-hidden="true">*</span> <span class="visually-hidden">(obligatorio)</span></legend>
-        <label
-          v-for="reason in reasons"
-          :key="reason.value"
-          class="choice"
+        <legend>¿Es esta la sanción de esta tarjeta?</legend>
+        <p
+          id="absence-this-one-help"
+          class="note"
         >
+          Tiene una sanción abierta desde el {{ shortDay(open!.startDate) }}, apuntada sin tarjeta.
+        </p>
+        <label class="choice">
           <input
-            v-model="draft.reason"
+            v-model="isThisOne"
             type="radio"
-            name="absence-reason"
-            :value="reason.value"
+            name="absence-this-one"
+            :value="true"
           >
-          {{ reason.label }}
+          Sí, es esta
+        </label>
+        <label class="choice">
+          <input
+            v-model="isThisOne"
+            type="radio"
+            name="absence-this-one"
+            :value="false"
+          >
+          No, es otra
         </label>
         <small
-          v-if="problems.reason"
-          id="absence-reason-error"
+          v-if="thisOneProblem"
+          id="absence-this-one-error"
           class="error"
-        >{{ problems.reason }}</small>
+        >{{ thisOneProblem }}</small>
       </fieldset>
-
-      <FormField
-        v-if="draft.group === 'sancion'"
-        id="absence-games"
-        label="Partidos de sanción"
-        :required="false"
-        :help="gamesHelp"
+      <p
+        v-if="linking"
+        class="note strong"
       >
-        <template #default="{ describedBy }">
-          <InputNumber
-            v-model="games"
-            input-id="absence-games"
-            class="games"
-            :min="1"
-            :max="99"
-            :use-grouping="false"
-            :aria-describedby="describedBy"
-          />
-        </template>
-      </FormField>
-
-      <div class="dates">
-        <FormField
-          id="absence-start"
-          label="Desde"
-          :required="true"
-          :error="problems.startDate"
-        >
-          <template #default="{ describedBy, invalid }">
-            <DatePicker
-              v-model="startDay"
-              input-id="absence-start"
-              date-format="dd/mm/yy"
-              :min-date="seasonStart"
-              :max-date="seasonEnd"
-              show-icon
-              icon-display="input"
-              :show-on-focus="false"
-              :invalid="invalid"
-              :aria-invalid="invalid || undefined"
-              :aria-describedby="describedBy"
-            />
-          </template>
-        </FormField>
-        <FormField
-          id="absence-expected"
-          label="Vuelta prevista"
-          :required="false"
-          :error="problems.expectedReturnDate"
-        >
-          <template #default="{ describedBy, invalid }">
-            <DatePicker
-              v-model="expectedDay"
-              input-id="absence-expected"
-              date-format="dd/mm/yy"
-              :min-date="startDay ?? undefined"
-              show-icon
-              icon-display="input"
-              :show-on-focus="false"
-              show-button-bar
-              :invalid="invalid"
-              :aria-invalid="invalid || undefined"
-              :aria-describedby="describedBy"
-            />
-          </template>
-        </FormField>
-        <FormField
-          id="absence-actual"
-          label="Vuelta"
-          help="Cuando vuelve de verdad: con ella, se da de alta"
-          :required="false"
-          :error="problems.actualReturnDate"
-        >
-          <template #default="{ describedBy, invalid }">
-            <DatePicker
-              v-model="actualDay"
-              input-id="absence-actual"
-              date-format="dd/mm/yy"
-              :min-date="startDay ?? undefined"
-              show-icon
-              icon-display="input"
-              :show-on-focus="false"
-              show-button-bar
-              :invalid="invalid"
-              :aria-invalid="invalid || undefined"
-              :aria-describedby="describedBy"
-            />
-          </template>
-        </FormField>
-      </div>
-
-      <FormField
-        id="absence-comment"
-        label="Comentario"
-        :required="false"
+        Se liga a esta tarjeta tal como está: no se cierra ni se abre otra.
+      </p>
+      <p
+        v-else-if="notice && open && (!askThisOne || isThisOne === false)"
+        class="note strong"
       >
-        <Textarea
+        {{ closingText(open) }}
+      </p>
+
+      <template v-if="!linking">
+        <fieldset
+          :class="['segmented', { invalid: problems.group }]"
+          :aria-describedby="problems.group ? 'absence-group-error' : undefined"
+        >
+          <legend>Tipo<span aria-hidden="true">*</span> <span class="visually-hidden">(obligatorio)</span></legend>
+          <div class="segments">
+            <label
+              v-for="group in groups"
+              :key="group.value"
+              class="segment"
+            >
+              <input
+                v-model="draft.group"
+                type="radio"
+                name="absence-group"
+                :value="group.value"
+              >
+              <span>{{ group.label }}</span>
+            </label>
+          </div>
+          <small
+            v-if="problems.group"
+            id="absence-group-error"
+            class="error"
+          >{{ problems.group }}</small>
+        </fieldset>
+
+        <fieldset
+          v-if="draft.group === 'baja'"
+          :class="['choices', { invalid: problems.reason }]"
+          :aria-describedby="problems.reason ? 'absence-reason-error' : undefined"
+        >
+          <legend>Motivo<span aria-hidden="true">*</span> <span class="visually-hidden">(obligatorio)</span></legend>
+          <label
+            v-for="reason in reasons"
+            :key="reason.value"
+            class="choice"
+          >
+            <input
+              v-model="draft.reason"
+              type="radio"
+              name="absence-reason"
+              :value="reason.value"
+            >
+            {{ reason.label }}
+          </label>
+          <small
+            v-if="problems.reason"
+            id="absence-reason-error"
+            class="error"
+          >{{ problems.reason }}</small>
+        </fieldset>
+
+        <FormField
+          v-if="draft.group === 'sancion'"
+          id="absence-games"
+          label="Partidos de sanción"
+          :required="false"
+          :help="gamesHelp"
+        >
+          <template #default="{ describedBy }">
+            <InputNumber
+              v-model="games"
+              input-id="absence-games"
+              class="games"
+              :min="1"
+              :max="99"
+              :use-grouping="false"
+              :aria-describedby="describedBy"
+            />
+          </template>
+        </FormField>
+
+        <div class="dates">
+          <FormField
+            id="absence-start"
+            label="Desde"
+            :required="true"
+            :error="problems.startDate"
+          >
+            <template #default="{ describedBy, invalid }">
+              <DatePicker
+                v-model="startDay"
+                input-id="absence-start"
+                date-format="dd/mm/yy"
+                :min-date="seasonStart"
+                :max-date="seasonEnd"
+                show-icon
+                icon-display="input"
+                :show-on-focus="false"
+                :invalid="invalid"
+                :aria-invalid="invalid || undefined"
+                :aria-describedby="describedBy"
+              />
+            </template>
+          </FormField>
+          <FormField
+            id="absence-expected"
+            label="Vuelta prevista"
+            :required="false"
+            :error="problems.expectedReturnDate"
+          >
+            <template #default="{ describedBy, invalid }">
+              <DatePicker
+                v-model="expectedDay"
+                input-id="absence-expected"
+                date-format="dd/mm/yy"
+                :min-date="startDay ?? undefined"
+                show-icon
+                icon-display="input"
+                :show-on-focus="false"
+                show-button-bar
+                :invalid="invalid"
+                :aria-invalid="invalid || undefined"
+                :aria-describedby="describedBy"
+              />
+            </template>
+          </FormField>
+          <FormField
+            id="absence-actual"
+            label="Vuelta"
+            help="Cuando vuelve de verdad: con ella, se da de alta"
+            :required="false"
+            :error="problems.actualReturnDate"
+          >
+            <template #default="{ describedBy, invalid }">
+              <DatePicker
+                v-model="actualDay"
+                input-id="absence-actual"
+                date-format="dd/mm/yy"
+                :min-date="startDay ?? undefined"
+                show-icon
+                icon-display="input"
+                :show-on-focus="false"
+                show-button-bar
+                :invalid="invalid"
+                :aria-invalid="invalid || undefined"
+                :aria-describedby="describedBy"
+              />
+            </template>
+          </FormField>
+        </div>
+
+        <FormField
           id="absence-comment"
-          v-model="draft.comment"
-          rows="2"
-          maxlength="500"
-        />
-      </FormField>
+          label="Comentario"
+          :required="false"
+        >
+          <Textarea
+            id="absence-comment"
+            v-model="draft.comment"
+            rows="2"
+            maxlength="500"
+          />
+        </FormField>
+      </template>
     </form>
     <template #footer>
       <Button
@@ -454,6 +582,14 @@ legend {
 }
 .games {
   width: 6rem;
+}
+.note {
+  margin: 0;
+  color: var(--p-text-muted-color);
+}
+.note.strong {
+  color: var(--p-estado-aviso);
+  font-weight: 600;
 }
 .games :deep(input) {
   width: 100%;

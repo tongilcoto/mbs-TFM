@@ -1,13 +1,13 @@
 <!-- La racha (plan R5, decisión 3 · DW-23): un cuadro por jornada con su número sobre el color del resultado, la más
      reciente a la izquierda. El descanso (D-114), un cuadro vacío: solo el borde y su número. La usan la clasificación
-     (R4.13) y la portada (R5.8). `to`, adónde lleva cada cuadro: solo en la portada (decisión 6); en la clasificación ya
-     se está en la competición, y el texto sale con `title` al pasar el ratón. -->
+     (R4.13), la portada (R5.8) y el rendimiento del equipo (R10.13). `link`, adónde lleva cada cuadro y qué dice
+     entonces: en la portada y el rendimiento, a su acta (DW-45); en la clasificación, sin enlaces, y el texto sale con
+     `title` al pasar el ratón. -->
 <script setup lang="ts">
-import type { RouteLocationRaw } from 'vue-router'
 import StreakLink from './StreakLink.vue'
-import type { StreakBox } from './streak'
+import type { StreakBox, StreakTarget } from './streak'
 
-defineProps<{ boxes: StreakBox[]; to?: (round: number) => RouteLocationRaw }>()
+defineProps<{ boxes: StreakBox[]; link?: (box: StreakBox) => StreakTarget }>()
 </script>
 
 <template>
@@ -16,13 +16,13 @@ defineProps<{ boxes: StreakBox[]; to?: (round: number) => RouteLocationRaw }>()
       v-for="box in boxes"
       :key="box.round"
       :class="['box', box.outcome]"
-      :title="to ? undefined : box.label"
+      :title="link ? undefined : box.label"
     >
       <StreakLink
-        v-if="to"
+        v-if="link"
         :round="box.round"
-        :label="box.label"
-        :to="to(box.round)"
+        :label="link(box).label"
+        :to="link(box).to"
       />
       <template v-else>
         <span aria-hidden="true">{{ box.round }}</span>

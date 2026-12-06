@@ -41,6 +41,7 @@ function lastCell(match: Match, teamId: string, tableRound?: number | null): Las
   if (own.score == null || other.score == null) return undefined
   const behind = tableRound != null && tableRound < match.roundNumber
   return {
+    matchId: match.id,
     outcome: own.score > other.score ? 'V' : own.score < other.score ? 'D' : 'E',
     atHome,
     score: `${match.home.score} - ${match.away.score}`,
@@ -57,6 +58,7 @@ function nextCell(match: Match, teamId: string, opponentPosition?: number | null
   if (other.nameWithLetter.includes(restDayName)) return { kind: 'rest', round: match.roundNumber }
   return {
     kind: 'match',
+    matchId: match.id,
     round: match.roundNumber,
     date: formatMatchDay(match.matchDate),
     time: match.kickoffTime ? formatKickoff(match.kickoffTime) : undefined,

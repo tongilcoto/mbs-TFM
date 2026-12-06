@@ -74,8 +74,8 @@ async function remove() {
   try {
     // Primero las altas: si la baja falla después, se puede volver a intentar sin dejar nada a medias que no se vea.
     for (const { absence, returnDate } of closing.value) {
-      const { type, startDate, expectedReturnDate, comment } = absence
-      const body = { type, startDate, expectedReturnDate: expectedReturnDate ?? null, actualReturnDate: returnDate, comment: comment ?? null }
+      const { type, startDate, expectedReturnDate, comment, cardId } = absence
+      const body = { type, startDate, expectedReturnDate: expectedReturnDate ?? null, actualReturnDate: returnDate, comment: comment ?? null, cardId: cardId ?? null }
       const done = await asResult(api.PUT('/absences/{absenceId}', { params: { path: { absenceId: absence.id } }, body }))
       if (!done.ok) {
         failure.value = done.error

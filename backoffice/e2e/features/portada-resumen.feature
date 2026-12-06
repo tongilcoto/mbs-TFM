@@ -15,7 +15,8 @@
 # Vocabulario de los pasos:
 # - «la fila del equipo en la portada»: la de su competición.
 # - «la posición», «la racha», «el último partido», «el próximo partido»: las cuatro columnas nuevas de esa fila.
-# - «un cuadro de la racha»: el de un partido o un descanso del equipo, con el número de su jornada.
+# - «un cuadro de la racha»: el de un partido o un descanso del equipo, con el número de su jornada. El de un partido
+#   dice al lector, además, «· ver el acta» (DW-45).
 # - «un equipo cuyo último partido tiene el acta cargada y aún no tiene marcador en el calendario»: la Federación ya
 #   cerró el acta de su último partido y la ingesta la cargó, pero el calendario aún no trae su marcador ni la
 #   clasificación de esa jornada (lo de los fines de semana, mini-fase «Mejora del acta», D-143). «El marcador del
@@ -151,19 +152,32 @@ Feature: El resumen de cada equipo en la portada
     Then la fila del equipo en la portada tiene el último partido, el de la última jornada
     And la fila del equipo en la portada no tiene próximo partido
 
-  # ── Adónde lleva ──
+  # ── Adónde lleva (DW-45: al acta, que es donde trabaja el entrenador; el descanso, a su jornada) ──
 
   @e2e
-  Scenario: Un cuadro de la racha abre su jornada
+  Scenario: Un cuadro de la racha de un partido abre su acta
     Given estoy en la portada de mi club, con un equipo que ha jugado
-    When pulso en la portada un cuadro de la racha del equipo
+    When pulso en la portada un cuadro de la racha del equipo que no es un descanso
+    Then estoy en el acta del partido de ese cuadro
+
+  @e2e
+  Scenario: El cuadro de la racha del descanso abre su jornada
+    Given en la temporada en curso de mi club juega un equipo que descansó en una de las jornadas jugadas
+    And estoy en la portada de mi club
+    When pulso en la portada el cuadro vacío de la racha del equipo
     Then estoy en la jornada de ese cuadro, en la pantalla de la competición del equipo
 
   @e2e
-  Scenario: El próximo partido abre su jornada
+  Scenario: El último partido abre su acta
+    Given estoy en la portada de mi club, con un equipo que ha jugado
+    When pulso en la portada el último partido del equipo
+    Then estoy en el acta del último partido del equipo
+
+  @e2e
+  Scenario: El próximo partido abre su acta
     Given estoy en la portada de mi club, con un equipo que ha jugado
     When pulso en la portada el próximo partido del equipo
-    Then estoy en la jornada del próximo partido, en la pantalla de la competición del equipo
+    Then estoy en el acta del próximo partido del equipo
 
   # ── Ordenar ──
 

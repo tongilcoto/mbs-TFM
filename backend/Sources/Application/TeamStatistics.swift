@@ -51,7 +51,11 @@ public struct TeamStatisticsRepositories: Sendable {
 /// `GET /v1/teams/{id}/registrations/{season}/performance` (R10.8).
 public struct GetTeamPerformance: Sendable {
     private let r: TeamStatisticsRepositories
-    public init(repositories: TeamStatisticsRepositories) { self.r = repositories }
+    private let clock: any Clock
+    public init(repositories: TeamStatisticsRepositories, clock: any Clock) {
+        self.r = repositories
+        self.clock = clock
+    }
 
     public func execute(teamID: TeamID, seasonID: SeasonID) async throws -> TeamPerformance {
         let competitions = try await r.competitions(of: teamID, in: seasonID)
@@ -60,7 +64,7 @@ public struct GetTeamPerformance: Sendable {
         for competition in competitions {
             for round in try await r.rounds.list(competitionID: competition) { numbers[round.id] = round.number }
         }
-        return TeamPerformance.of(teamID, matches: matches, roundNumbers: numbers)
+        return TeamPerformance.of(teamID, matches: matches, roundNumbers: numbers, today: clock.now())
     }
 }
 

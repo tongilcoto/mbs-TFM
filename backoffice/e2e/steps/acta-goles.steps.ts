@@ -51,7 +51,7 @@ const playTypeValues: Record<string, string> = {
   'Tras un córner': 'tras_corner',
   Penalti: 'penalti',
 }
-const zones: Record<string, string> = { 'Área chica': 'area_chica', 'Área de penalti': 'area_penalti', 'Fuera del área': 'fuera_area' }
+const zones: Record<string, string> = { 'Área pequeña': 'area_chica', 'Área grande': 'area_penalti', 'Fuera del área': 'fuera_area' }
 const sides: Record<string, string> = { Derecha: 'derecha', Izquierda: 'izquierda', Centro: 'centro' }
 const bodyParts: Record<string, string> = { 'Pie izquierdo': 'pie_izquierdo', 'Pie derecho': 'pie_derecho', Cabeza: 'cabeza', Otra: 'otro' }
 
@@ -476,13 +476,16 @@ Then(
   async function (this: ScenarioWorld, which: string) {
     const teamId = which === 'del club' ? ownTeamId(this) : await rivalTeamIdOf(this)
     const scorer = which === 'del club' ? null : filled(this).scorer!.id
-    await storedIs(this, await newGoal(this), { scoringTeamId: teamId, playType: 'en_propia_puerta', scorerPlayerId: scorer })
+    await storedIs(this, await newGoal(this), { scoringTeamId: teamId, ownGoal: true, scorerPlayerId: scorer })
   },
 )
 
 Then('la fila del gol dice que fue en propia puerta', async function (this: ScenarioWorld) {
   const goal = await newGoal(this)
-  await this.check('el tipo', () => becomes(this.page, async () => (await cellsOf(this, goal.id)).type, 'En propia puerta', 'el tipo'))
+  // «En propia puerta», y detrás la jugada del rival si se eligió (D-152): «En propia puerta · Tras un córner».
+  await this.check('el tipo', () =>
+    becomes(this.page, async () => (await cellsOf(this, goal.id)).type.startsWith('En propia puerta'), true, 'el tipo empieza por «En propia puerta»'),
+  )
 })
 
 /** El gol del que habla el escenario. */
@@ -504,7 +507,7 @@ Then('la fila del gol tiene el minuto, el goleador y el tipo de jugada apuntados
 
 Then('la fila del gol tiene el desglose apuntado', async function (this: ScenarioWorld) {
   const [, assist] = await ensureLineup(this, 2)
-  const expected = `Asistencia de ${shownName(assist!.fullName)} · Área de penalti · Ataque por la izquierda · Remate desde el centro · Cabeza`
+  const expected = `Asistencia de ${shownName(assist!.fullName)} · Área grande · Ataque por la izquierda · Remate desde el centro · Cabeza`
   await this.check('el desglose', () => becomes(this.page, async () => (await cellsOf(this, theGoalId(this))).breakdown, expected, 'el desglose'))
 })
 

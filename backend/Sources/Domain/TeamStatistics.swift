@@ -42,8 +42,12 @@ public struct TeamPerformance: Equatable, Sendable {
     /// **Solo los partidos con marcador** del equipo cuentan en las cifras. **La racha es
     /// `Form`, la de la clasificación y la portada**, con el número de cada jornada: la
     /// total cuenta el descanso como una más (`D-114`); la de casa y la de fuera, solo
-    /// sus partidos.
-    public static func of(_ team: TeamID, matches: [Match], roundNumbers: [RoundID: Int]) -> TeamPerformance {
+    /// sus partidos. **La racha llega hasta lo ya pasado**: la última jornada con marcador
+    /// del equipo, o la de un descanso cuya fecha ya llegó (`today`). Un descanso por
+    /// venir no entra (el «21» del alevín, visto en la `R10.14`).
+    public static func of(_ team: TeamID, matches: [Match], roundNumbers: [RoundID: Int], today: Date)
+        -> TeamPerformance
+    {
         let played: [(home: Bool, scored: Int, conceded: Int, date: Date)] = matches.compactMap { match in
             guard !match.isRestDay, let result = match.result else { return nil }
             switch team {
@@ -52,6 +56,11 @@ public struct TeamPerformance: Equatable, Sendable {
             default: return nil
             }
         }
+        let reached = matches.compactMap { match -> Int? in
+            guard match.homeTeamID == team || match.awayTeamID == team else { return nil }
+            let past = match.isRestDay ? match.kickoff.date <= today : match.result != nil
+            return past ? roundNumbers[match.roundID] : nil
+        }.max() ?? 0
         func line(_ rows: [(home: Bool, scored: Int, conceded: Int, date: Date)], form: [Match]) -> PerformanceLine {
             func outcome(_ row: (home: Bool, scored: Int, conceded: Int, date: Date)) -> TeamOutcome {
                 row.scored > row.conceded ? .win : row.scored == row.conceded ? .draw : .loss
@@ -62,7 +71,7 @@ public struct TeamPerformance: Equatable, Sendable {
                 played: rows.count, won: won, drawn: drawn, lost: rows.count - won - drawn,
                 goalsFor: rows.reduce(0) { $0 + $1.scored }, goalsAgainst: rows.reduce(0) { $0 + $1.conceded },
                 points: won * 3 + drawn,
-                form: Form.of(team, upTo: Int.max, matches: form, roundNumbers: roundNumbers))
+                form: Form.of(team, upTo: reached, matches: form, roundNumbers: roundNumbers))
         }
         let notRest = matches.filter { !$0.isRestDay }
         return TeamPerformance(
@@ -148,6 +157,14 @@ public struct BreakdownPlaysBySide: Equatable, Sendable {
     public var derecha = PlaysBySide()
 }
 
+/// Las casillas del área (`D-163`): cada zona partida en tres por el lado del remate. Sin los
+/// penaltis (van en su punto) ni las faltas directas (su icono ya lo dice todo).
+public struct BreakdownZoneSides: Equatable, Sendable {
+    public var areaChica = BreakdownSides()
+    public var areaPenalti = BreakdownSides()
+    public var fueraArea = BreakdownSides()
+}
+
 /// El desglose de un conjunto de goles (`D-156`): **cada cifra cuenta solo los goles
 /// con ese dato**, y `completed` dice cuántos tienen alguno.
 public struct GoalBreakdown: Equatable, Sendable {
@@ -161,6 +178,7 @@ public struct GoalBreakdown: Equatable, Sendable {
     public var bodyPart = BreakdownBodyParts()
     public var assisted = 0
     public var playsBySide = BreakdownPlaysBySide()
+    public var zoneByShotSide = BreakdownZoneSides()
 
     public init() {}
 
@@ -206,6 +224,16 @@ public struct GoalBreakdown: Equatable, Sendable {
         case nil: break
         }
         if goal.assisted { assisted += 1 }
+
+        // Las casillas del área (D-163): zona y lado del remate, menos el penalti y la falta directa.
+        if let side = goal.shotSide, goal.playType != .penalti, goal.playType != .faltaDirecta {
+            switch goal.zone {
+            case .areaChica: zoneByShotSide.areaChica.add(goal, on: side)
+            case .areaPenalti: zoneByShotSide.areaPenalti.add(goal, on: side)
+            case .fueraArea: zoneByShotSide.fueraArea.add(goal, on: side)
+            case nil: break
+            }
+        }
 
         // El dibujo: sin lado del ataque, el gol no se pinta (sale en las cifras).
         guard let side = goal.attackSide, let play = goal.playType else { return }

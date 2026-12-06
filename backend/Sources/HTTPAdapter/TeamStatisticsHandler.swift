@@ -18,7 +18,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let performance = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetTeamPerformance(repositories: Self.teamStatisticsRepositories(r))
+            try await GetTeamPerformance(repositories: Self.teamStatisticsRepositories(r), clock: clock)
                 .execute(teamID: teamID, seasonID: seasonID)
         }
         return .ok(.init(body: .json(.init(
@@ -56,7 +56,7 @@ extension PerformanceLine {
     func toContract() -> Components.Schemas.PerformanceLine {
         .init(played: played, won: won, drawn: drawn, lost: lost, goalsFor: goalsFor, goalsAgainst: goalsAgainst,
               points: points,
-              form: form.map { .init(roundNumber: $0.roundNumber, outcome: .init(value1: $0.outcome.toContract())) })
+              form: form.map { $0.toContract() })
     }
 }
 
@@ -92,6 +92,9 @@ extension GoalBreakdown {
                             otro: bodyPart.otro.toContract()),
             assisted: assisted,
             playsBySide: .init(izquierda: playsBySide.izquierda.toContract(),
-                               centro: playsBySide.centro.toContract(), derecha: playsBySide.derecha.toContract()))
+                               centro: playsBySide.centro.toContract(), derecha: playsBySide.derecha.toContract()),
+            zoneByShotSide: .init(areaChica: zoneByShotSide.areaChica.toContract(),
+                                  areaPenalti: zoneByShotSide.areaPenalti.toContract(),
+                                  fueraArea: zoneByShotSide.fueraArea.toContract()))
     }
 }

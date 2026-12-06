@@ -20,7 +20,8 @@
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
 > **Estado del documento: fases A y B cerradas** (`R10.1` a `R10.11`, 2026-12-05), en
-> `feature/r10-estadisticas-backend-1`; sigue la web (fase C).
+> `feature/r10-estadisticas-backend-1`; **la web (fase C), abierta el 2026-12-05** en
+> `feature/r10-estadisticas-backoffice-1`, con sus pasos (`R10.12` a `R10.17`) en §7.
 
 ---
 
@@ -430,6 +431,54 @@ formulario pregunta **«¿Es esta la sanción de esta tarjeta?»**:
 
 Con una sanción abierta **ligada a otra tarjeta**, no se pregunta: decisión 13.
 
+### Subfase `R10.13b`–`R10.13d` · Los enlaces de la portada llevan al acta
+
+*(Pedida por el desarrollador el 2026-12-05, al ver la `R10.13`: con la R10 la web llega a lo que hace falta para ir
+a producción, y el entrenador trabaja en el acta: los convocados del próximo partido, lo que pasó en los anteriores. El
+acta ya enlaza a su jornada y al calendario del equipo.)* Hoy cada cuadro de la racha y el próximo partido llevan a su
+jornada (decisión 6 de la R5), y el último partido no lleva a ningún sitio. El último y el próximo traen su partido;
+**la racha no**: cada cuadro solo sabe su jornada y su resultado, así que el servidor tiene que mandar también el
+partido.
+
+**Decisión 15 · El descanso sigue llevando a su jornada.** El cuadro del descanso de la racha, y el próximo cuando dice
+«Descansa · jornada N», llevan a la jornada, como hoy: el acta del partido contra el equipo ficticio (`D-105`) está
+vacía, y en la jornada se ve cómo quedó la clasificación. *(Se vieron también: sin enlace, o al acta vacía.)*
+
+**Decisión 16 · La racha de la pestaña Estadísticas también lleva al acta.** Las tres rachas de «Rendimiento» (Total,
+En casa, Fuera), como en la portada, y el descanso a su jornada: es el mismo equipo y el mismo entrenador. La racha de
+la clasificación sigue sin enlaces (decisión 6 de la R5): cada fila es de un equipo, casi todos rivales. *(Se vio
+también dejarla sin enlace.)*
+
+**Decisión 17 · Cada cuadro dice adónde lleva.** «Victoria en la jornada 7 · ver el acta», al pasar el ratón y para el
+lector de pantalla; el descanso, «Descansó en la jornada 6», como estaba. El último y el próximo, enteros como enlace,
+con su propio texto por nombre. *(Se vio también dejar el texto de hoy.)*
+
+Las tres, en `DW-45`.
+
+### Decisión 18 · El área, en nueve casillas por el lado del remate (enmienda a la decisión 2)
+
+*(Pedida por el desarrollador el 2026-12-06, al ver la `R10.14`.)* El icono de jugada iba a ser «jugada + tiro fuera
+del área», pero un gol de jugada puede acabar en el área pequeña, en la grande o fuera; y la portería partida en tres
+no dice desde dónde se remató, que es lo que sirve al entrenador.
+
+**Decidido.**
+
+- **La portería, sin cifras**: dónde entra el balón en la portería es para estadísticas avanzadas del jugador. Queda
+  solo dibujada.
+- **Cada zona, partida en tres columnas por el lado del remate**: nueve casillas (área pequeña, área grande y fuera
+  del área, por izquierda, centro y derecha), cada una con su cifra y su color. El penalti, aparte, en su punto.
+- **Un solo icono de jugada** por lado del ataque, como estaba, y es el que ya hay («jugada + centro»): con las
+  casillas, no hace falta otro de «jugada + tiro». Los iconos dicen por dónde se atacó; las casillas,
+  desde dónde se remató. Un gol de jugada que ataca por la derecha y remata por la izquierda desde fuera del área
+  suma en el icono de la derecha y en la casilla «izquierda, fuera del área».
+- **Las casillas cuentan todos los goles con zona y lado del remate, menos las faltas directas** (su icono ya lo dice
+  todo: no hay más remate) **y los penaltis** (su punto). Tras un córner, el lado del ataque es el del córner y el
+  remate se cuenta; tras una falta, igual, desde donde se saca. *(Se vieron también: todos los goles, o solo los de
+  jugada.)*
+- **El texto de la derecha no cambia**: «Zona» sigue contando todos los goles, con el penalti aparte.
+
+En el servidor, `D-163`.
+
 ### Ya decidido antes: la doble amarilla no suma para el ciclo
 
 La pregunta de si la primera amarilla de una doble amarilla suma para el ciclo la respondió `D-45`: la doble amarilla
@@ -511,7 +560,23 @@ README del backend en su paso.)*
 
 ### C · La web (`feature/r10-estadisticas-backoffice-1`)
 
-*(Se apuntan al abrir la fase C.)*
+*(Apuntados el 2026-12-05, al abrir la fase C.)* Cada paso se ve en el navegador antes del siguiente; sus escenarios
+siguen sin definir hasta la fase D. El aviso de minutos de `DW-35` sigue sin salir en alevín, infantil y cadete hasta
+la fase E de la mini-fase [Duraciones del partido](./Plan%20de%20desarrollo%20Duraciones%20del%20partido-001.md), tras la
+fase D.
+
+| Paso | Qué |
+|---|---|
+| `R10.12` | **Quitar el bloqueo**: los tipos de datos sacados otra vez del catálogo (el gol y la ausencia cambiaron en `R10.5` y `R10.6`); en la ventana del gol, «En propia puerta» como casilla aparte, «Tipo de jugada» siempre a la vista, y «Nuestro portero» en los goles del rival (decisiones 5 y 8). Con eso, juntos: `migrate-tenants` (migraciones 30 y 31), reinstalar la ingesta (`install.sh main`) y relanzar el servidor |
+| `R10.12b` | **«Área pequeña» y «Área grande»** en la ventana del gol, en un commit aparte (decisión 2) |
+| `R10.13` | **La pestaña Estadísticas, sin el desglose**: la pestaña entre «Resultados» y «Plantilla», con su ruta; los recuadros «Equipo» y «Liga» (el mejor del equipo, en ámbar); «Rendimiento», con la pieza de la racha de la clasificación; y el texto sin partidos jugados |
+| `R10.13b` | **Las decisiones de los enlaces de la portada** (15 a 17, en §4), pedidas al ver la `R10.13`: `DW-45` |
+| `R10.13c` | **El servidor**: cada cuadro de la racha lleva su partido (`FormEntry.matchId`), en la portada, la clasificación y el rendimiento; en el catálogo y en la bitácora del backend. Hay que relanzar el servidor |
+| `R10.13d` | **La web**: en la portada, cada cuadro de la racha, el último y el próximo llevan al acta, y el descanso a su jornada; la racha de «Rendimiento», igual; el texto «· ver el acta». Las pruebas y los pasos de los escenarios de la portada que esperaban la jornada, al día |
+| `R10.14` | **Los dibujos y el desglose**: la carpeta de los SVG con su README (decisión 6), con los iconos del desarrollador; y el bloque de goles marcados y encajados (decisión 2): el área, la figura, los iconos, los colores y las cifras en texto |
+| `R10.15` | **La Plantilla**: las nueve columnas, el ⚠ con sus partidos al pasar el ratón, y la tabla que se desplaza de lado (decisión 4) |
+| `R10.16` | **La ficha del jugador**: sus cifras, el «Total de la temporada» y una sección por equipo, y sus tres secciones de goles con la pieza del desglose (decisión 7) |
+| `R10.17` | **Las sanciones**: el aviso y «Apuntar sanción» en el acta y en la ficha, el formulario rellenado, la sanción abierta que se cierra o se liga (decisiones 13 y 14), y las marcas ⚠ en las ausencias (decisiones 9 a 12) |
 
 ### D · Los escenarios en verde y el cierre (`feature/r10-estadisticas-tests-1`)
 
@@ -536,6 +601,17 @@ README del backend en su paso.)*
 | **R10.9** | ✅ 2026-12-05 | `listTeamPlayerStats` y `getPlayerStats` servidos (**58 de las 94**). En el dominio, `YellowCycle` (lo que falta para el final del tramo; pasado el último, su anchura, `D-155`) y `PlayerEvents` (las cifras de un jugador, en total o con un equipo: el gol en propia puerta, del equipo que encaja; los partidos del ⚠, sin repetir). Las amarillas de «Sanción a», en toda la competición de la inscripción. El filtro de goles por «nuestro portero», solo para el servidor. El rival del ⚠, con el nombre del club y la letra (`D-111`). **1460 tests** (1457 + 3 omitidos), censo en `0` |
 | **R10.10** | ✅ 2026-12-05 | `listSanctionNotices` servido (**59 de las 94**). En el dominio, `SanctionNotices`: cada roja directa y cada doble amarilla, y la amarilla que llega al final de un tramo, contando las de la competición en el orden en que las vio (día, minuto, alta), sin las de una doble (`D-45`); y cómo está una sanción ligada (`vigente`, `tarjeta_borrada`, `ya_no_sanciona`), que va en cada ausencia como `cardCheck`, calculado al leer. **Precisado al escribirlo**: el aviso se apaga con una sanción ligada en curso **o ya cumplida** (`D-154` decía «viva»). **1473 tests** (1470 + 3 omitidos), censo en `0`. Una prueba de la R6 falla de vez en cuando por azar (la firma de la foto que ya empieza por «A»), sin relación con la rebanada: anotada para arreglarla aparte |
 | **R10.11** | ✅ 2026-12-05 | El cierre de la fase B. **Mutación 37/37** (`Tools/Mutate/Catalogs/R10-11.json`, sobre el código final): en la primera pasada sobrevivieron dos (la marca y el portero sin guardar), porque el alta del gol responde con lo que tiene en memoria; la prueba ahora lo vuelve a leer. **1473 tests** (1470 + 3 omitidos), censo en `0`, **59 de las 94**. Aparte (`84531f8`), la prueba de la firma de la foto que fallaba al azar. `AGENTS.md`, con la R10. **Hasta la fase C, no relanzar el servidor ni pasar `migrate-tenants`**: la web de hoy no manda `ownGoal` al corregir un gol |
+| **R10.12b** | ✅ 2026-12-05 | «Área pequeña» y «Área grande» (`9719460`): los nombres llegan del catálogo; cambian las pruebas de piezas y los pasos de los escenarios que los nombraban |
+| **R10.12** | ✅ 2026-12-05 | Los tipos de la web, otra vez del catálogo. En la ventana del gol, «En propia puerta» ya no esconde «Tipo de jugada» (la jugada del rival, `D-152`) y se manda en `ownGoal`; «Nuestro portero», solo si marca el rival (también en propia puerta de uno del club), vacío y con los de «Jugado» en la convocatoria, refuerzo incluido (`D-153`). En la tabla, «En propia puerta · Tras un córner» y «Nuestro portero: …» al final del desglose. **Encontrado al hacerlo**: corregir una sanción o darla de alta sin mandar `cardId` la desligaba de su tarjeta; ahora la web la devuelve, y la quita si deja de ser sanción. **893 pruebas de piezas**. El desarrollador migró (30 y 31), reinstaló la ingesta (`install.sh main`), relanzó el servidor y lo vio en el navegador |
+| **R10.13** | ✅ 2026-12-05 | La pestaña Estadísticas, entre Resultados y Plantilla (`…/estadisticas`), sin el desglose: «Equipo», los 3 goleadores de las actas con enlace a su ficha y su media («Prom.: — » sin jugados); «Liga», los 3 primeros con el puesto compartido y, en ámbar, el mejor del equipo (en su fila si ya está arriba; si no, debajo, buscándolo en las páginas siguientes del ranking); «Rendimiento», con `StreakBoxes`; y el texto sin partidos jugados. Al verlo, el desarrollador pidió títulos de sección más grandes que los nombres. Los nombres de la liga, como los publica la federación («Apellidos, Nombre»). **911 pruebas de piezas** |
+| **R10.13b** | ✅ 2026-12-05 | Pedida por el desarrollador al ver la `R10.13`: la portada lleva al acta, que es donde trabaja el entrenador y lo que hace falta para ir a producción. Tres decisiones, una a una (15 a 17 en §4): el descanso, a su jornada; la racha de Estadísticas, también al acta; y «· ver el acta» en el texto de cada cuadro. En `DW-45`. Encontrado al mirarlo: el último y el próximo ya traen su partido, la racha no; de ahí la `R10.13c` en el servidor |
+| **R10.13c** | ✅ 2026-12-05 | Cada cuadro de la racha lleva su partido (`D-162`): `matchId` en `FormEntry`, obligatorio, en el dominio (`Form.of`, también el descanso) y en el catálogo; las tres respuestas que la llevan (clasificación, portada y rendimiento), con un solo mapeo. Las pruebas que cuentan jornadas y resultados los comparan sin el partido (`Streak`, en las pruebas); una nueva comprueba el partido de cada cuadro, y la del rendimiento por HTTP, el del suyo. **1475 tests**, censo en `0`. En la web, el typecheck falla hasta la `R10.13d` (pruebas que construyen rachas sin el partido). **Hay que relanzar el servidor** |
+| **R10.13d** | ✅ 2026-12-06 | En la portada, cada cuadro de la racha, el último partido (entero, con su texto por nombre) y el próximo llevan al acta; el descanso, de la racha o «Descansa · jornada N», a su jornada (`DW-45`). La racha de «Rendimiento», igual. `StreakBoxes` recibe adónde lleva cada cuadro y qué dice (`reportTarget`, en `components/streak.ts`): «Victoria en la jornada 7 · ver el acta». La clasificación, sin enlaces. En `portada-resumen.feature`, «abre su jornada» pasa a «abre su acta» (la racha y el próximo) y se añaden el último y el cuadro del descanso. **911 pruebas de piezas**; los escenarios de la portada (34) y de la ficha y la jornada (36), en verde. Visto en el navegador con los datos del desarrollador. Encontrado al pasarlos: `npm run e2e -- <fichero>` **suma** el fichero a todos los de la configuración, no los sustituye (aviso de Cucumber); para pasar unos pocos, una configuración aparte con `-c` |
+| **R10.14** | ✅ 2026-12-06 | Los dibujos y el desglose. En `components/goal-drawings/`, con su README (los ficheros, los nombres que busca la web y cómo probar un cambio): **tres iconos del desarrollador**, hechos con la IA de Figma (tras falta, falta directa y jugada), sin su fondo y con `currentColor`; y provisionales, dibujados aquí, el banderín, el campo y la figura (de espaldas, para que su izquierda sea la del dibujo). **Al ver los iconos, el desarrollador pensó en un cuarto, «jugada + tiro», aparte de «jugada + centro»**; se vio que distinguirlos pedía la asistencia o un tipo de jugada nuevo, y se quedó en tres; con la decisión 18 (abajo), el de jugada se queda como está, «jugada + centro», y no habrá otro. La web lee cada dibujo, pasa sus `id` a `data-name` (el mismo dibujo sale dos veces), colorea las zonas (más goles, más intenso; sin goles, gris) y pone cifras e iconos en sus huecos (`drawing.ts`); el bloque (`GoalBreakdownBlock.vue`) con la cabecera, el área y la figura, cada uno con sus cifras en texto, que es lo que lee el lector. Al verlo: los iconos sin goles, en un gris más claro que el campo, y el punto de penalti con borde. Los nombres de las jugadas, los del catálogo («Tras una falta»). **Al ver el área, la decisión 18** (`D-163`): la portería sin cifras y cada zona en tres casillas por el lado del remate, sin faltas directas ni penaltis; en el servidor, `zoneByShotSide` en el desglose, con su prueba de dominio (el ejemplo del desarrollador) y la de HTTP; en el dibujo, las nueve casillas a trazos, y en cada lado la falta directa, la última de los tres iconos. **933 pruebas de piezas**, entre ellas que los ficheros tienen todos los nombres del README. **Hay que relanzar el servidor** |
+| **R10.14b** | ✅ 2026-12-06 | *Fuera del plan, visto por el desarrollador*: la racha de «Rendimiento» del alevín A (fútbol 11) empezaba por «Descansó en la jornada 21», un descanso de abril. La racha del rendimiento contaba hasta el final (`upTo: Int.max`), y el descanso no tiene marcador que diga si ya pasó. Ahora llega hasta la última jornada con marcador del equipo o la de un descanso cuya fecha ya llegó (el reloj, en `GetTeamPerformance`). Prueba nueva de dominio con un descanso pasado y uno por venir. **Hay que relanzar el servidor** |
+| **R10.15** | ✅ 2026-12-06 | La Plantilla (decisión 4, `DW-42`): las nueve columnas detrás de las de antes, con su propia petición (`listTeamPlayerStats`; si falla, vacías y un aviso, como la disponibilidad). «Sin min.», en gris; amarillas y rojas, con el icono de la cartulina del acta y su nombre para el lector; «Sanción a», solo con 1 o 2 amarillas, la de 1 en ámbar; el ⚠ junto a los goles, al pasar el ratón (y para el lector), con el día y el rival de cada partido y que se corrija en el acta (`playerStats.ts`). La tabla ya se desplazaba de lado (`ScrollBox`). Con los datos del Cadete B, dos ⚠. **946 pruebas de piezas** |
+| **R10.16** | ✅ 2026-12-06 | La ficha del jugador (decisión 7, `DW-43`), entre sus datos y sus ausencias, con su propia petición (`getPlayerStats`; si falla, la ficha se queda y un aviso lo dice). Las cifras en recuadros: «Cifras de la temporada» con un equipo; con más, «Total de la temporada» y una por equipo («Con el Celtic Cadete B (su equipo)», con el nombre que da el servidor). Los minutos, con «apuntados en 1 de 2 partidos»; los goles, con su media («0,33 por partido»); los encajados, «—» si nunca fue portero; «Sanción a», solo en la primera sección (es del jugador): «1 amarilla» en ámbar, «2 amarillas», o por qué no dice nada («Le faltan 3», «Su competición no tiene tramos»). Sus goles en tres bloques con la pieza de la `R10.14` (marcados en verde; encajados y en propia puerta en rojo, este sin el «(N pp)», que lo son todos); uno sin goles, solo su título y «Ninguno». Cada bloque, con su propio `id` de título (`useId`): hay dos en rojo. **960 pruebas de piezas** |
+| **R10.17** | ✅ 2026-12-06 | Las sanciones (decisiones 9 a 14, `DW-44`). **El aviso** (`SanctionNotices.vue`, de `listSanctionNotices`): en el acta, debajo de las tarjetas, con el nombre («Ana Ruiz: le toca sanción por roja directa»), y se vuelve a pedir al cambiar una tarjeta; en la ficha, arriba de las cifras. Al lado, **«Apuntar sanción»** (no en una temporada archivada): el formulario de ausencia de la R8 rellenado con «Sanción», desde el día siguiente al partido, los partidos que propone y la vuelta del calendario, y ligado a la tarjeta (`sanctionNotice.ts`). **Con una sanción abierta** (sin vuelta real, `D-39`): si es de otra tarjeta, el formulario avisa y al guardar la cierra con vuelta real el día del partido y crea la nueva (decisión 13); si no tiene tarjeta, pregunta «¿Es esta la sanción de esta tarjeta?», y con «Sí, es esta» solo la liga (decisión 14). **En las ausencias**, el ⚠ de una sanción cuya tarjeta se borró o ya no sanciona (`cardCheck`). Visto con un acta del Cadete A (una doble amarilla y una roja directa sin apuntar), sin guardar. **983 pruebas de piezas** |
 
 ---
 

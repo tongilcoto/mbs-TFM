@@ -3,8 +3,9 @@
      dejar sin elegir, y quitar lo elegido (decisión 1 de R7.17: al corregir se manda el gol entero).
 
      Lo que pregunta depende de lo elegido (goals.ts): «En propia puerta», a la izquierda del goleador, cambia de qué
-     equipo es el que lo mete, y quita el tipo y la asistencia; en un gol del rival el goleador es «Jugador rival»;
-     en un penalti, la zona no ofrece «Fuera del área» y no hay lado del remate. En un gol de la Federación quedan
+     equipo es el que lo mete y quita la asistencia, pero el tipo se sigue preguntando: la jugada del rival que lo
+     provocó (D-152); en un gol del rival el goleador es «Jugador rival», y sale «Nuestro portero» (D-153); en un
+     penalti, la zona no ofrece «Fuera del área» y no hay lado del remate. En un gol de la Federación quedan
      fijos el equipo, el goleador, la propia puerta, el minuto y si fue penalti (D-135, punto 6). -->
 <script setup lang="ts">
 import Button from 'primevue/button'
@@ -22,7 +23,7 @@ import FormField from '../../components/FormField.vue'
 import LoadError from '../../components/LoadError.vue'
 import { shownName } from '../../components/playerName'
 import { optionsOf } from '../../theme/names'
-import { creation, draftOf, emptyDraft, formShape, goalBody, type GoalDraft, playerOptions, readMatchMinute, tidy } from './goals'
+import { creation, draftOf, emptyDraft, formShape, goalBody, type GoalDraft, goalkeeperOptions, playerOptions, readMatchMinute, tidy } from './goals'
 import type { LineupRow } from './lineup'
 
 type Match = components['schemas']['MatchDetailResponse']
@@ -67,6 +68,14 @@ const people = computed(() => {
     const player = id ? props.players.get(id) : undefined
     if (player && !options.some((option) => option.value === id)) options.push({ value: player.id, label: shownName(player.fullName) })
   }
+  return options
+})
+// Los que jugaron y, si el gol ya nombra a otro, también él (como arriba).
+const goalkeepers = computed(() => {
+  const options = goalkeeperOptions(props.lineup)
+  const id = props.goal?.goalkeeperPlayerId
+  const player = id ? props.players.get(id) : undefined
+  if (player && !options.some((option) => option.value === id)) options.push({ value: player.id, label: shownName(player.fullName) })
   return options
 })
 const sides = optionsOf('GoalSide')
@@ -192,6 +201,30 @@ async function save() {
       </div>
 
       <FormField
+        v-if="shape.asksGoalkeeper"
+        id="goal-goalkeeper"
+        label="Nuestro portero"
+        :required="false"
+        help="Quién estaba en nuestra portería: cualquiera de los que jugaron"
+      >
+        <template #default="{ describedBy }">
+          <Select
+            v-model="draft.goalkeeperPlayerId"
+            label-id="goal-goalkeeper"
+            aria-labelledby="goal-goalkeeper-label"
+            :aria-describedby="describedBy"
+            :options="goalkeepers"
+            option-label="label"
+            option-value="value"
+            placeholder="Sin elegir"
+            show-clear
+            filter
+            filter-placeholder="Buscar"
+          />
+        </template>
+      </FormField>
+
+      <FormField
         id="goal-minute"
         label="Minuto"
         :required="false"
@@ -212,7 +245,6 @@ async function save() {
       </FormField>
 
       <FormField
-        v-if="shape.asksPlayType"
         id="goal-type"
         label="Tipo de jugada"
         :required="false"

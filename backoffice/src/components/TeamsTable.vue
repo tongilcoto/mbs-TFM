@@ -13,6 +13,7 @@ import ScrollBox from './ScrollBox.vue'
 import SortableHeader from './SortableHeader.vue'
 import StreakBoxes from './StreakBoxes.vue'
 import VenueIcon from './VenueIcon.vue'
+import { reportTarget, type StreakBox, type StreakTarget } from './streak'
 import type { CompetitionCell, TeamRow } from './teamRow'
 
 // `order`, por qué columna está ordenada y si al revés; sin él, el orden del servidor. Las filas llegan ya
@@ -61,10 +62,26 @@ function resultsTarget(row: TeamRow): string | undefined {
   return props.seasonAddress && `/temporadas/${props.seasonAddress}/equipos/${row.id}/resultados`
 }
 
-// Cada cuadro de la racha y el próximo partido llevan a su jornada, con su clasificación (plan R5, decisión 6).
+// El descanso, de la racha o el próximo, lleva a su jornada, con su clasificación (plan R5, decisión 6; DW-45).
 function roundTarget(competition: CompetitionCell): ((round: number) => string) | undefined {
   const season = props.seasonAddress
   return season ? (round) => `/temporadas/${season}/competiciones/${competition.id}?jornada=${round}` : undefined
+}
+
+// Cada cuadro de la racha, el último partido y el próximo llevan a su acta (DW-45): es donde trabaja el entrenador.
+function reportPath(matchId: string): string | undefined {
+  return props.seasonAddress && `/temporadas/${props.seasonAddress}/partidos/${matchId}`
+}
+
+function streakLink(competition: CompetitionCell): ((box: StreakBox) => StreakTarget) | undefined {
+  const toRound = roundTarget(competition)
+  return toRound && ((box) => reportTarget(box, (id) => reportPath(id)!, toRound))
+}
+
+function nextTarget(competition: CompetitionCell): string | undefined {
+  const next = competition.summary.next
+  if (!next) return undefined
+  return next.kind === 'rest' ? roundTarget(competition)?.(next.round) : reportPath(next.matchId)
 }
 </script>
 
@@ -170,7 +187,7 @@ function roundTarget(competition: CompetitionCell): ((round: number) => string) 
               <StreakBoxes
                 v-if="competition.summary.streak.length > 0"
                 :boxes="competition.summary.streak"
-                :to="roundTarget(competition)"
+                :link="streakLink(competition)"
               />
               <span
                 v-else
@@ -179,25 +196,27 @@ function roundTarget(competition: CompetitionCell): ((round: number) => string) 
             </td>
             <td>
               <!-- La letra, casa o fuera, el marcador con el local primero y el rival con el puesto con el que llegó
-                   (decisión 5). No lleva a ningún sitio: su jornada es la del cuadro más reciente de la racha. -->
-              <div
+                   (decisión 5). Toda ella lleva a su acta (DW-45); su nombre es su texto, con espacios de verdad. -->
+              <component
+                :is="reportPath(competition.summary.last.matchId) ? 'RouterLink' : 'div'"
                 v-if="competition.summary.last"
-                class="match"
+                :to="reportPath(competition.summary.last.matchId)"
+                class="match last"
               >
-                <OutcomeLetter :outcome="competition.summary.last.outcome" />
-                <VenueIcon :at-home="competition.summary.last.atHome" />
-                <span class="score">{{ competition.summary.last.score }}</span>
+                <OutcomeLetter :outcome="competition.summary.last.outcome" />{{ ' ' }}
+                <VenueIcon :at-home="competition.summary.last.atHome" />{{ ' ' }}
+                <span class="score">{{ competition.summary.last.score }}</span>{{ ' ' }}
                 <PositionBadge
                   v-if="competition.summary.last.opponentPosition"
                   :position="competition.summary.last.opponentPosition"
-                />
+                />{{ ' ' }}
                 <!-- DW-37: el puesto del rival, de la última clasificación mientras la de su jornada no llega. -->
                 <RoundTag
                   v-if="competition.summary.last.opponentPosition && competition.summary.last.opponentPositionRound"
                   :round="competition.summary.last.opponentPositionRound"
-                />
+                />{{ ' ' }}
                 <span>{{ competition.summary.last.opponent }}</span>
-              </div>
+              </component>
               <span
                 v-else
                 class="muted"
@@ -205,9 +224,9 @@ function roundTarget(competition: CompetitionCell): ((round: number) => string) 
             </td>
             <td>
               <component
-                :is="roundTarget(competition) ? 'RouterLink' : 'span'"
+                :is="nextTarget(competition) ? 'RouterLink' : 'span'"
                 v-if="competition.summary.next"
-                :to="roundTarget(competition)?.(competition.summary.next.round)"
+                :to="nextTarget(competition)"
                 class="next"
               >
                 <template v-if="competition.summary.next.kind === 'rest'">
@@ -333,7 +352,7 @@ thead th {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* El próximo: el día y la hora encima, y el partido debajo. Todo él es el enlace a su jornada. */
+/* El próximo: el día y la hora encima, y el partido debajo. Todo él es el enlace a su acta (DW-45). */
 .next {
   display: block;
   color: inherit;
@@ -343,6 +362,14 @@ a.next {
 }
 a.next:hover .match > span:last-child,
 a.next:hover .when {
+  text-decoration: underline;
+}
+/* El último, como el próximo: el enlace no cambia el color, y el rival se subraya al pasar el ratón. */
+a.last {
+  color: inherit;
+  text-decoration: none;
+}
+a.last:hover > span:last-child {
   text-decoration: underline;
 }
 .when {

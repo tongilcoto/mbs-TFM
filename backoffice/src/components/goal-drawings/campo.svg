@@ -1,0 +1,79 @@
+<svg viewBox="0 0 480 320" xmlns="http://www.w3.org/2000/svg">
+<!-- El área, vista desde el equipo que ataca hacia arriba (plan R10, decisiones 2 y 18; DW-40; D-163). Provisional, dibujado en la
+     R10.14. La web colorea las zonas y pone cifras e iconos en los huecos: solo busca estos `id`, así que un dibujo
+     nuevo tiene que llevar los mismos (ver README.md). Las líneas no tienen `id`: no se tocan. -->
+
+<!-- El césped, sin color: lo que no es una zona (los lados y lo de debajo). La portería, solo dibujada. -->
+<rect x="0" y="0" width="480" height="320" fill="#374151"/>
+<rect x="196" y="4" width="88" height="18" fill="#374151"/>
+
+<!-- Las zonas que se colorean (D-163): cada una partida en tres por el lado del remate. «fuera-area» es la franja
+     de debajo del área; el área grande, encima; el área pequeña, encima de ella; el punto de penalti, encima de
+     todo. -->
+<rect id="fuera-area-izquierda" x="100" y="172" width="93.33" height="68"/>
+<rect id="fuera-area-centro" x="193.33" y="172" width="93.34" height="68"/>
+<rect id="fuera-area-derecha" x="286.67" y="172" width="93.33" height="68"/>
+<rect id="area-grande-izquierda" x="100" y="22" width="93.33" height="150"/>
+<rect id="area-grande-centro" x="193.33" y="22" width="93.34" height="150"/>
+<rect id="area-grande-derecha" x="286.67" y="22" width="93.33" height="150"/>
+<rect id="area-chica-izquierda" x="180" y="22" width="40" height="44"/>
+<rect id="area-chica-centro" x="220" y="22" width="40" height="44"/>
+<rect id="area-chica-derecha" x="260" y="22" width="40" height="44"/>
+<circle id="penalti" cx="240" cy="118" r="17" stroke="#e5e7eb" stroke-width="2" stroke-opacity="0.75"/>
+
+<!-- Las líneas del campo, y las de las columnas a trazos. -->
+<g fill="none" stroke="#e5e7eb" stroke-width="2" opacity="0.75">
+  <path d="M0 22H480"/>
+  <rect x="100" y="22" width="280" height="150"/>
+  <rect x="180" y="22" width="120" height="44"/>
+  <path d="M205 172A45 45 0 0 0 275 172"/>
+  <rect x="196" y="4" width="88" height="18"/>
+</g>
+<g fill="none" stroke="#e5e7eb" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.5">
+  <path d="M193.33 66V240M286.67 66V240M100 240H380M100 172V240M380 172V240"/>
+  <path d="M220 22V66M260 22V66"/>
+</g>
+
+<!-- Los huecos: puntos invisibles donde la web pone una cifra («hueco-…») o un icono («hueco-icono-…»). -->
+<g opacity="0">
+  <circle id="hueco-area-chica-izquierda" cx="200" cy="45" r="1"/>
+  <circle id="hueco-area-chica-centro" cx="240" cy="45" r="1"/>
+  <circle id="hueco-area-chica-derecha" cx="280" cy="45" r="1"/>
+  <circle id="hueco-area-grande-izquierda" cx="146.67" cy="150" r="1"/>
+  <circle id="hueco-area-grande-centro" cx="240" cy="152" r="1"/>
+  <circle id="hueco-area-grande-derecha" cx="333.33" cy="150" r="1"/>
+  <circle id="hueco-penalti" cx="240" cy="118" r="1"/>
+  <circle id="hueco-fuera-area-izquierda" cx="146.67" cy="208" r="1"/>
+  <circle id="hueco-fuera-area-centro" cx="240" cy="210" r="1"/>
+  <circle id="hueco-fuera-area-derecha" cx="333.33" cy="208" r="1"/>
+
+  <circle id="hueco-icono-banderin-izquierda" cx="18" cy="34" r="1"/>
+  <circle id="hueco-banderin-izquierda" cx="48" cy="40" r="1"/>
+  <circle id="hueco-icono-banderin-derecha" cx="462" cy="34" r="1"/>
+  <circle id="hueco-banderin-derecha" cx="432" cy="40" r="1"/>
+
+  <circle id="hueco-icono-tras-falta-izquierda" cx="34" cy="82" r="1"/>
+  <circle id="hueco-tras-falta-izquierda" cx="72" cy="82" r="1"/>
+  <circle id="hueco-icono-jugada-izquierda" cx="34" cy="124" r="1"/>
+  <circle id="hueco-jugada-izquierda" cx="72" cy="124" r="1"/>
+  <circle id="hueco-icono-falta-directa-izquierda" cx="34" cy="166" r="1"/>
+  <circle id="hueco-falta-directa-izquierda" cx="72" cy="166" r="1"/>
+  <circle id="hueco-total-izquierda" cx="50" cy="210" r="1"/>
+
+  <circle id="hueco-icono-tras-falta-derecha" cx="446" cy="82" r="1"/>
+  <circle id="hueco-tras-falta-derecha" cx="408" cy="82" r="1"/>
+  <circle id="hueco-icono-jugada-derecha" cx="446" cy="124" r="1"/>
+  <circle id="hueco-jugada-derecha" cx="408" cy="124" r="1"/>
+  <circle id="hueco-icono-falta-directa-derecha" cx="446" cy="166" r="1"/>
+  <circle id="hueco-falta-directa-derecha" cx="408" cy="166" r="1"/>
+  <circle id="hueco-total-derecha" cx="430" cy="210" r="1"/>
+
+  <circle id="hueco-icono-tras-falta-centro" cx="164" cy="268" r="1"/>
+  <circle id="hueco-tras-falta-centro" cx="194" cy="268" r="1"/>
+  <circle id="hueco-icono-jugada-centro" cx="234" cy="268" r="1"/>
+  <circle id="hueco-jugada-centro" cx="264" cy="268" r="1"/>
+  <circle id="hueco-icono-falta-directa-centro" cx="304" cy="268" r="1"/>
+  <circle id="hueco-falta-directa-centro" cx="334" cy="268" r="1"/>
+  <circle id="hueco-total-centro" cx="240" cy="304" r="1"/>
+</g>
+</svg>

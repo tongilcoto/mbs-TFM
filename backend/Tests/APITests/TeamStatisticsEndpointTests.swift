@@ -71,6 +71,7 @@ struct TeamStatisticsEndpointTests {
                 #expect(body.total.points == 3)
                 #expect(body.total.form.map(\.outcome.value1) == [.victoria])
                 #expect(body.total.form.first?.roundNumber == 1)
+                #expect(body.total.form.first?.matchId == "\(s.played)", "su partido, para ir al acta (D-162)")
                 #expect(body.home == body.total)
                 #expect(body.away.played == 0)
             }
@@ -82,7 +83,7 @@ struct TeamStatisticsEndpointTests {
         try await A.withSeededClub(slug: Self.slug) { app, s in
             try await Self.register(app, s)
             let goals = [
-                #""scoringTeamId": "\#(s.cadeteA)", "zone": "area_chica", "attackSide": "izquierda", "playType": "tras_corner""#,
+                #""scoringTeamId": "\#(s.cadeteA)", "zone": "area_chica", "attackSide": "izquierda", "shotSide": "derecha", "playType": "tras_corner""#,
                 #""scoringTeamId": "\#(s.cadeteA)""#,
                 #""scoringTeamId": "\#(s.rival)", "ownGoal": true, "scorerPlayerId": "\#(s.juan)", "zone": "area_penalti""#,
             ]
@@ -104,6 +105,8 @@ struct TeamStatisticsEndpointTests {
                 #expect(scored.attackSide.value1.izquierda.goals == 1)
                 #expect(scored.playsBySide.izquierda.trasCorner == 1)
                 #expect(scored.shotSide.value1.centro.goals == 0)
+                #expect(scored.zoneByShotSide.areaChica.derecha.goals == 1)
+                #expect(scored.zoneByShotSide.areaChica.izquierda.goals == 0)
                 #expect(scored.bodyPart.cabeza.goals == 0)
                 #expect(scored.assisted == 0)
                 // Lo que ningún gol tiene, a cero: nada se cuela en otra casilla.
@@ -111,7 +114,6 @@ struct TeamStatisticsEndpointTests {
                 #expect([scored.playType.juegoAbierto, scored.playType.faltaDirecta, scored.playType.trasFalta]
                     .allSatisfy { $0.goals == 0 })
                 #expect(scored.bodyPart.pieDerecho.goals + scored.bodyPart.pieIzquierdo.goals == 0)
-                #expect(scored.shotSide.value1.derecha.goals == 0)
                 let right = scored.playsBySide.derecha
                 #expect(right.juegoAbierto + right.faltaDirecta + right.trasFalta == 0)
                 let conceded = body.conceded.value1
