@@ -117,6 +117,7 @@ extension APIHandler {
         let command: CreateAppearance.Command
         do {
             command = .init(
+                id: try body.id.map { AppearanceID(raw: try Self.uuid($0, field: "id")) },
                 playerID: PlayerID(raw: try Self.uuid(body.playerId, field: "playerId")),
                 matchID: MatchID(raw: try Self.uuid(body.matchId, field: "matchId")),
                 teamID: TeamID(raw: try Self.uuid(body.teamId, field: "teamId")),
@@ -125,11 +126,13 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let (clock, ids) = (self.clock, self.ids)
-        let line = try await unitOfWork.withRepositories(actor: actor) { r in
+        let recorded = try await unitOfWork.withRepositories(actor: actor) { r in
             try await CreateAppearance(repositories: Self.appearanceRepositories(r), clock: clock, ids: ids)
-                .execute(command)
+                .record(command)
         }
-        return .created(.init(body: .json(line.toResponse())))
+        // El reenvío del móvil, con un id ya apuntado: 200 con la que había (D-165).
+        guard recorded.created else { return .ok(.init(body: .json(recorded.value.toResponse()))) }
+        return .created(.init(body: .json(recorded.value.toResponse())))
     }
 
     public func updateAppearance(_ input: Operations.updateAppearance.Input) async throws

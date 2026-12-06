@@ -267,6 +267,8 @@ public struct CreateAppearance: Sendable {
     }
 
     public struct Command: Sendable {
+        /// El que pone el móvil (`D-165`); sin él, lo pone el servidor.
+        public let id: AppearanceID?
         public let playerID: PlayerID
         public let matchID: MatchID
         public let teamID: TeamID
@@ -274,8 +276,9 @@ public struct CreateAppearance: Sendable {
         public let shirtNumber: Int?
         public let minutes: Int?
 
-        public init(playerID: PlayerID, matchID: MatchID, teamID: TeamID, status: AppearanceStatus,
-                    shirtNumber: Int? = nil, minutes: Int? = nil) {
+        public init(id: AppearanceID? = nil, playerID: PlayerID, matchID: MatchID, teamID: TeamID,
+                    status: AppearanceStatus, shirtNumber: Int? = nil, minutes: Int? = nil) {
+            self.id = id
             self.playerID = playerID
             self.matchID = matchID
             self.teamID = teamID
@@ -286,6 +289,15 @@ public struct CreateAppearance: Sendable {
     }
 
     public func execute(_ command: Command) async throws -> AppearanceLine {
+        try await record(command).value
+    }
+
+    /// Con **el id que pone el móvil** (`D-165`): si ya hay una fila con él, también quitada, no se crea otra y se
+    /// devuelve la que hay, sin el 409 del jugador ya convocado.
+    public func record(_ command: Command) async throws -> Recorded<AppearanceLine> {
+        if let id = command.id, let existing = try await r.appearances.findIncludingDeleted(id) {
+            return Recorded(try await r.line(existing), created: false)
+        }
         // **422 y no 404**: el partido, el equipo y el jugador llegan en el cuerpo.
         let context = try await r.context(of: command.matchID) {
             .referenceNotFound(field: "matchId", id: "\($0)")
@@ -314,11 +326,11 @@ public struct CreateAppearance: Sendable {
             throw ApplicationError.playerAlreadyConvoked(player: "\(player.id)", match: "\(command.matchID)")
         }
         let appearance = Appearance(
-            id: AppearanceID(raw: ids.next()), playerID: player.id, matchID: command.matchID,
+            id: command.id ?? AppearanceID(raw: ids.next()), playerID: player.id, matchID: command.matchID,
             teamID: command.teamID, status: command.status, shirtNumber: shirt, minutes: minutes,
             createdAt: now, updatedAt: now)
         try await r.appearances.save(appearance)
-        return try await r.line(appearance)
+        return Recorded(try await r.line(appearance), created: true)
     }
 }
 

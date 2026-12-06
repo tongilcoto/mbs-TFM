@@ -526,4 +526,21 @@ struct AppearanceEndpointTests {
             }
         }
     }
+
+    // ── El reenvío del directo (AD.3) ───────────────────────────────────────
+
+    @Test("con el id del móvil: 201 la primera vez, 200 con la misma fila al reenviarla, sin el 409 (D-165)")
+    func createWithTheMobileID() async throws {
+        try await Self.withSeededClub { app, s in
+            let id = UUID().uuidString.lowercased()
+            let json = Self.appearanceJSON(player: s.juan, match: s.played, team: s.cadeteA, status: "jugado")
+                .replacingOccurrences(of: "{", with: #"{"id": "\#(id)", "#)
+            for expected in [HTTPStatus.created, .ok] {
+                try await Self.send(app, .POST, "/v1/appearances", json: json) { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == expected)
+                    #expect(try Self.decode(Components.Schemas.AppearanceResponse.self, response).id.lowercased() == id)
+                }
+            }
+        }
+    }
 }

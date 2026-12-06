@@ -6917,6 +6917,13 @@ construir.
 
 **Lo que se asume a cambio.** Lo que se apunta sin red llega tarde a la web normal.
 
+**Cómo quedó al construirlo** (`AD.3`, 2026-12-06, visto con el desarrollador): **el móvil pone el identificador** de
+cada gol, tarjeta o convocatoria, en un campo `id` opcional del alta. Si ya hay uno con él, **también borrado**, no se
+crea otro y se responde **200** con el que hay; la primera vez, 201. La web normal no lo manda, y el servidor lo pone
+como siempre. Corregir (`PUT`, `PATCH`) ya deja lo mismo si se repite; un `DELETE` repetido da 404, y el móvil lo toma
+como hecho; y el reloj ya lo cumple ([D-166], vale la primera). Los cambios llevarán el mismo campo (`AD.4`).
+Descartada una cabecera de «petición ya vista» con su tabla: una pieza más para lo mismo, y más difícil de seguir.
+
 ### D-166 · El reloj del directo guarda la hora real de cada parte (concreta [D-161])
 
 **Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 4 del plan). El reloj tiene que

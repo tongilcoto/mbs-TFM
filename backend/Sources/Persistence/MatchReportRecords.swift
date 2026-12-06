@@ -363,6 +363,10 @@ public struct FluentAppearanceRepository: AppearanceRepository {
         try await AppearanceRecord.find(id.raw, on: database)?.toDomain()
     }
 
+    public func findIncludingDeleted(_ id: AppearanceID) async throws -> Appearance? {
+        try await AppearanceRecord.query(on: database).withDeleted().filter(\.$id == id.raw).first()?.toDomain()
+    }
+
     /// **Por dorsal del acta**, los que no tienen al final, y luego en el orden en
     /// que se apuntaron; el `id` desempata, para que el orden no dependa de la base.
     public func list(matchID: MatchID, teamID: TeamID?) async throws -> [Appearance] {
@@ -605,6 +609,10 @@ public struct FluentGoalRepository: GoalRepository {
         try await GoalRecord.find(id.raw, on: database)?.toDomain()
     }
 
+    public func findIncludingDeleted(_ id: GoalID) async throws -> Goal? {
+        try await GoalRecord.query(on: database).withDeleted().filter(\.$id == id.raw).first()?.toDomain()
+    }
+
     /// **Con SQL**: el orden sin partido es por la fecha del partido, y la temporada
     /// se alcanza por la competición (`D-28`); los dos piden juntar tablas. Se sacan
     /// los ids de la página en su orden, y luego las filas.
@@ -694,6 +702,10 @@ public struct FluentCardRepository: CardRepository {
 
     public func find(_ id: CardID) async throws -> Card? {
         try await CardRecord.find(id.raw, on: database)?.toDomain()
+    }
+
+    public func findIncludingDeleted(_ id: CardID) async throws -> Card? {
+        try await CardRecord.query(on: database).withDeleted().filter(\.$id == id.raw).first()?.toDomain()
     }
 
     /// **Por minuto**, las que no tienen al final, y luego en el orden en que se

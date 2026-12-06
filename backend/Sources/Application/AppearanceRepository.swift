@@ -5,6 +5,9 @@ public import Domain
 public protocol AppearanceRepository: Sendable {
     func find(_ id: AppearanceID) async throws -> Appearance?
 
+    /// Por su id, **también si está borrada** (`D-165`): el reenvío de una fila ya quitada no la vuelve a crear.
+    func findIncludingDeleted(_ id: AppearanceID) async throws -> Appearance?
+
     /// La convocatoria de un partido, acotada al equipo del apunte si se pide (el
     /// derbi entre dos equipos del club, §5.1). **Por dorsal del acta**, los que no
     /// tienen al final, y en el orden en que se apuntaron.

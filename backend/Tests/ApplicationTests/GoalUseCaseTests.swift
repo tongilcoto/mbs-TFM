@@ -148,6 +148,32 @@ struct GoalUseCaseTests {
         _ = try await Self.create(s, at: A.opening).execute(matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields())
     }
 
+    @Test("con el id del móvil, un reenvío devuelve el mismo gol y no crea otro (D-165)")
+    func aResendWithTheMobileIDIsHarmless() async throws {
+        let s = try await A.seed()
+        let id = GoalID(raw: UUID())
+        let first = try await Self.create(s).record(
+            id: id, matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields(scorer: s.juan.id))
+        #expect(first.created)
+        #expect(first.value.id == id)
+        let again = try await Self.create(s).record(
+            id: id, matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields(scorer: s.juan.id))
+        #expect(!again.created)
+        #expect(again.value == first.value)
+        #expect(await s.store.goals.count == 1)
+    }
+
+    @Test("el reenvío de un gol ya deshecho no lo vuelve a crear (D-165)")
+    func aResendOfAnUndoneGoalDoesNotComeBack() async throws {
+        let s = try await A.seed()
+        let id = GoalID(raw: UUID())
+        _ = try await Self.create(s).record(id: id, matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields())
+        await s.store.deleteGoal(id)
+        let again = try await Self.create(s).record(id: id, matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields())
+        #expect(!again.created)
+        #expect(await s.store.goals.isEmpty)
+    }
+
     @Test("un equipo que no juega el partido, o un partido entre rivales, no valen")
     func teamAndMatchMustFit() async throws {
         let s = try await A.seed()

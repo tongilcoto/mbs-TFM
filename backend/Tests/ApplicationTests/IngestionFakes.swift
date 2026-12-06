@@ -363,6 +363,9 @@ struct FakeMatchRepository: MatchRepository {
 struct FakeGoalRepository: GoalRepository {
     let store: IngestionStore
     func find(_ id: GoalID) async throws -> Goal? { await store.goals.first { $0.id == id } }
+    func findIncludingDeleted(_ id: GoalID) async throws -> Goal? {
+        await (store.goals + store.deletedGoals).first { $0.id == id }
+    }
     func list(_ filter: GoalFilter, page: Int, perPage: Int) async throws -> (goals: [Goal], total: Int) {
         let rows = await store.goals.filter { goal in
             (filter.matchID == nil || goal.matchID == filter.matchID)
@@ -387,6 +390,9 @@ struct FakeGoalRepository: GoalRepository {
 struct FakeCardRepository: CardRepository {
     let store: IngestionStore
     func find(_ id: CardID) async throws -> Card? { await store.cards.first { $0.id == id } }
+    func findIncludingDeleted(_ id: CardID) async throws -> Card? {
+        await (store.cards + store.deletedCards).first { $0.id == id }
+    }
     func list(matchID: MatchID, teamID: TeamID?, playerID: PlayerID?) async throws -> [Card] {
         await store.cards
             .filter { $0.matchID == matchID && (teamID == nil || $0.teamID == teamID)
@@ -401,6 +407,9 @@ struct FakeCardRepository: CardRepository {
 struct FakeAppearanceRepository: AppearanceRepository {
     let store: IngestionStore
     func find(_ id: AppearanceID) async throws -> Appearance? { await store.appearances.first { $0.id == id } }
+    func findIncludingDeleted(_ id: AppearanceID) async throws -> Appearance? {
+        await (store.appearances + store.deletedAppearances).first { $0.id == id }
+    }
     func list(matchID: MatchID, teamID: TeamID?) async throws -> [Appearance] {
         await store.appearances
             .filter { $0.matchID == matchID && (teamID == nil || $0.teamID == teamID) }

@@ -4,6 +4,9 @@ public import Domain
 public protocol GoalRepository: Sendable {
     func find(_ id: GoalID) async throws -> Goal?
 
+    /// Por su id, **también si está borrado** (`D-165`): el reenvío de un gol ya deshecho no lo vuelve a crear.
+    func findIncludingDeleted(_ id: GoalID) async throws -> Goal?
+
     /// Una página de goles con el filtro, y cuántos lo cumplen. **Con el partido en
     /// el ámbito, por minuto** (los que no tienen, al final); **sin él, por fecha de
     /// partido, de lo más reciente a lo más antiguo** (§5.3).

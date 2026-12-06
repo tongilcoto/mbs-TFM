@@ -243,4 +243,23 @@ struct GoalEndpointTests {
             }
         }
     }
+
+    // ── El reenvío del directo (AD.3) ───────────────────────────────────────
+
+    @Test("con el id del móvil: 201 la primera vez, 200 con el mismo gol al reenviarlo, y un solo gol (D-165)")
+    func createWithTheMobileID() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let id = UUID().uuidString.lowercased()
+            let json = Self.goalJSON(s, extra: #""id": "\#(id)", "minute": 34"#)
+            for expected in [HTTPStatus.created, .ok] {
+                try await Self.send(app, .POST, "/v1/goals", json: json) { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == expected)
+                    #expect(try A.decode(Components.Schemas.GoalResponse.self, response).id.lowercased() == id)
+                }
+            }
+            try await Self.send(app, .GET, "/v1/goals?matchId=\(s.played)") { (response: TestingHTTPResponse) async throws in
+                #expect(try A.decode(Components.Schemas.Page.self, response).total == 1)
+            }
+        }
+    }
 }

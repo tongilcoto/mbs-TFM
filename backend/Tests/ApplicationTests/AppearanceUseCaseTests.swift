@@ -167,6 +167,21 @@ struct AppearanceUseCaseTests {
         #expect(line.appearance.status == .jugado)
     }
 
+    @Test("con el id del móvil, un reenvío devuelve la misma fila, sin el 409 del ya convocado (D-165)")
+    func aResendWithTheMobileIDIsHarmless() async throws {
+        let s = try await Self.seed()
+        let id = AppearanceID(raw: UUID())
+        let command = CreateAppearance.Command(
+            id: id, playerID: s.juan.id, matchID: s.match.id, teamID: s.cadeteA.id, status: .jugado)
+        let first = try await Self.create(s).record(command)
+        #expect(first.created)
+        #expect(first.value.appearance.id == id)
+        let again = try await Self.create(s).record(command)
+        #expect(!again.created)
+        #expect(again.value == first.value)
+        #expect(await s.store.appearances.count == 1)
+    }
+
     @Test("un refuerzo de otro equipo del club se apunta con el equipo del partido (D-128)")
     func reinforcementPlaysForTheMatchTeam() async throws {
         let s = try await Self.seed()

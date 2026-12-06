@@ -56,6 +56,7 @@ extension APIHandler {
         let command: CreateCard.Command
         do {
             command = .init(
+                id: try body.id.map { CardID(raw: try Self.uuid($0, field: "id")) },
                 playerID: PlayerID(raw: try Self.uuid(body.playerId, field: "playerId")),
                 matchID: MatchID(raw: try Self.uuid(body.matchId, field: "matchId")),
                 teamID: TeamID(raw: try Self.uuid(body.teamId, field: "teamId")),
@@ -65,10 +66,12 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let (clock, ids) = (self.clock, self.ids)
-        let card = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await CreateCard(repositories: Self.cardRepositories(r), clock: clock, ids: ids).execute(command)
+        let recorded = try await unitOfWork.withRepositories(actor: actor) { r in
+            try await CreateCard(repositories: Self.cardRepositories(r), clock: clock, ids: ids).record(command)
         }
-        return .created(.init(body: .json(card.toResponse())))
+        // El reenvío del móvil, con un id ya apuntado: 200 con la que había (D-165).
+        guard recorded.created else { return .ok(.init(body: .json(recorded.value.toResponse()))) }
+        return .created(.init(body: .json(recorded.value.toResponse())))
     }
 
     public func updateCard(_ input: Operations.updateCard.Input) async throws -> Operations.updateCard.Output {

@@ -3093,6 +3093,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateAppearanceRequest'
       responses:
+        '200':
+          description: Ya había la convocatoria con ese `id` del móvil (D-165), y es lo que se devuelve; no se ha creado nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppearanceResponse'
         '201':
           description: Convocatoria registrada.
           content:
@@ -3325,6 +3331,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateCardRequest'
       responses:
+        '200':
+          description: Ya había la tarjeta con ese `id` del móvil (D-165), y es lo que se devuelve; no se ha creado nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
         '201':
           description: Tarjeta registrada.
           content:
@@ -3731,6 +3743,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateGoalRequest'
       responses:
+        '200':
+          description: Ya había el gol con ese `id` del móvil (D-165), y es lo que se devuelve; no se ha creado nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalResponse'
         '201':
           description: Gol registrado.
           content:
@@ -7664,6 +7682,13 @@ components:
       additionalProperties: false
       required: [playerId, matchId, teamId, status]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una convocatoria con él,
+            también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
+            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -7821,6 +7846,13 @@ components:
       additionalProperties: false
       required: [playerId, matchId, teamId, type]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una tarjeta con él,
+            también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
+            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -8058,6 +8090,13 @@ components:
       additionalProperties: false
       required: [matchId, scoringTeamId]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay un gol con él,
+            también borrado, no se crea otro y se responde **200** con el que hay: un reenvío sin
+            cobertura no lo duplica. Sin él, lo pone el servidor, como siempre.
         matchId:
           type: string
           format: uuid
