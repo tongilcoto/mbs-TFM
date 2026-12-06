@@ -1,0 +1,9 @@
+<svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- El banderín de córner, provisional (dibujado en la R10.14, sin Figma): el palo y la bandera. Un solo color,
+     `currentColor`, que pone la web. Dibujado para la esquina izquierda; la derecha es el mismo, volteado. -->
+<g id="banderin">
+<path d="M40 116V14" stroke-width="7" stroke="currentColor" stroke-linecap="round"/>
+<path d="M44 16L96 34L44 54Z" fill="currentColor"/>
+<path d="M24 116H56" stroke-width="6" stroke="currentColor" stroke-linecap="round"/>
+</g>
+</svg>

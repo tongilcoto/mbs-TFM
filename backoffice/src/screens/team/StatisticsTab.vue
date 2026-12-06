@@ -1,8 +1,9 @@
 <!-- La pestaña Estadísticas de la ficha del equipo (plan R10, §3 y decisión 3), entre Resultados y Plantilla. De
      arriba abajo: los goleadores del equipo y los de la liga, en dos columnas (una en pantallas estrechas); y el
-     rendimiento en total, en casa y fuera, con la racha. El desglose de goles llega en R10.14. Todo de la temporada;
+     rendimiento en total, en casa y fuera, con la racha; y el desglose de los goles marcados y los encajados, cada
+     uno a todo el ancho, en dibujo (decisión 2; GoalBreakdownBlock.vue). Todo de la temporada;
      los goleadores de la liga, de la competición que se ve en la cabecera. Las cuentas las hace el servidor
-     (`getTeamPerformance`, `listTeamPlayerStats`, `listLeagueScorers`); esta pestaña las pide y las pinta
+     (`getTeamPerformance`, `getTeamGoalBreakdown`, `listTeamPlayerStats`, `listLeagueScorers`); esta pestaña las pide y las pinta
      (statistics.ts). Sin partidos jugados, un texto en vez de los bloques vacíos. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -10,14 +11,17 @@ import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
 import { asResult, type Result } from '../../api/result'
 import type { components } from '../../api/schema'
+import GoalBreakdownBlock from '../../components/GoalBreakdownBlock.vue'
 import LoadError from '../../components/LoadError.vue'
 import StreakBoxes from '../../components/StreakBoxes.vue'
 import { reportTarget, type StreakBox, type StreakTarget } from '../../components/streak'
 import type { Season } from '../home/seasons'
+import { breakdownView } from './breakdown'
 import { competitionPath, matchPath, playerPath } from './header'
 import { hasPlayed, leagueBox, needsMorePages, performanceRows, teamScorers } from './statistics'
 
 type Performance = components['schemas']['TeamPerformanceResponse']
+type Breakdown = components['schemas']['TeamGoalBreakdownResponse']
 type PlayerStats = components['schemas']['TeamPlayerStatsResponse']
 type Player = components['schemas']['PlayerResponse']
 type LeagueScorer = components['schemas']['LeagueScorerResponse']
@@ -31,7 +35,7 @@ const props = defineProps<{
   refreshCount: number
 }>()
 
-type Data = { performance: Performance; stats: PlayerStats[]; players: Player[]; ranking: LeagueScorer[] }
+type Data = { performance: Performance; breakdown: Breakdown; stats: PlayerStats[]; players: Player[]; ranking: LeagueScorer[] }
 type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | ({ kind: 'ready' } & Data)
 
 const state = ref<State>({ kind: 'loading' })
@@ -47,6 +51,11 @@ const league = computed(() =>
   state.value.kind === 'ready' ? leagueBox(state.value.ranking, new Set(state.value.stats.map((row) => row.playerId))) : undefined,
 )
 const performance = computed(() => (state.value.kind === 'ready' ? performanceRows(state.value.performance) : []))
+const breakdowns = computed(() =>
+  state.value.kind === 'ready'
+    ? [breakdownView(state.value.breakdown.scored, 'Goles marcados', 'scored'), breakdownView(state.value.breakdown.conceded, 'Goles encajados', 'conceded')]
+    : [],
+)
 // Cada cuadro de la racha lleva a su acta; el descanso, a su jornada de la competición que se ve (DW-45).
 const streakLink = computed(() => {
   const competitionId = props.competitionId
@@ -73,17 +82,19 @@ async function fetchRanking(teamPlayerIds: Set<string>, signal: AbortSignal): Pr
 
 async function fetchAll(signal: AbortSignal): Promise<Result<Data>> {
   const path = { teamId: props.teamId, seasonId: props.season.id }
-  const [performance, stats, players] = await Promise.all([
+  const [performance, breakdown, stats, players] = await Promise.all([
     asResult(api.GET('/teams/{teamId}/registrations/{seasonId}/performance', { params: { path }, signal })),
+    asResult(api.GET('/teams/{teamId}/registrations/{seasonId}/goal-breakdown', { params: { path }, signal })),
     asResult(api.GET('/teams/{teamId}/registrations/{seasonId}/player-stats', { params: { path }, signal })),
     asResult(api.GET('/players', { params: { query: { teamId: props.teamId, seasonId: props.season.id } }, signal })),
   ])
   if (!performance.ok) return performance
+  if (!breakdown.ok) return breakdown
   if (!stats.ok) return stats
   if (!players.ok) return players
   const ranking = await fetchRanking(new Set(stats.data.map((row) => row.playerId)), signal)
   if (!ranking.ok) return ranking
-  return { ok: true, data: { performance: performance.data, stats: stats.data, players: players.data, ranking: ranking.data } }
+  return { ok: true, data: { performance: performance.data, breakdown: breakdown.data, stats: stats.data, players: players.data, ranking: ranking.data } }
 }
 
 // Al abrir y con *Reintentar*, con «Cargando estadísticas…»; en el refresco (`quiet`), sin él, y si falla se deja
@@ -317,6 +328,12 @@ onBeforeUnmount(() => pending?.abort())
           </table>
         </div>
       </section>
+
+      <GoalBreakdownBlock
+        v-for="view in breakdowns"
+        :key="view.tone"
+        :view="view"
+      />
     </template>
   </section>
 </template>

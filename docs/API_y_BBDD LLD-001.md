@@ -362,7 +362,7 @@ Calculadas por consulta o vistas materializadas:
 - **Composición de la competición** (qué equipos la forman) — `DISTINCT` de `home_team_id` ∪ `away_team_id` en los `Match` de esa competición. **No es tabla** ([D-27]): la ingesta descubre los equipos *desde* el calendario, así que `Match` ya los contiene todos. `StandingRow` ofrece una segunda derivación equivalente cuando la clasificación está disponible. De aquí sale el filtro `?seasonId=` de `GET /v1/teams` (§5) **para los equipos rivales**; los **propios** salen de `TeamRegistration`, porque en junio todavía no hay `Match` del que derivarlos ([D-68]). **Y la inscripción trae su competición**, que es lo que permite servir la portada del backoffice —la lista *(equipo, competición)*— **sin tocar `Match`** y desde el instante del enganche, antes de la primera pasada ([D-68] enmienda, §9.12). La derivación **no se sustituye**: se le añade un segundo sumando, y los dos conjuntos son disjuntos por construcción.
 - **Rendimiento de equipo por temporada** (Total/Local/Visitante): J, G, E, P, GF, GC, PTS — desde `Match`.
 - **Desglose de goles del equipo** (marcados/recibidos por dimensión) — desde `Goal`, filtrando directamente por `scoring_team_id = :id_del_equipo` (marcados) o `conceding_team_id = :id_del_equipo` (recibidos); **sin join** a `Match`.
-- **Estadísticas de jugador por temporada** — goles, asistencias, participaciones por estado, tarjetas — desde eventos. Qué cuenta cada cifra: [D-156]; los goles encajados, por «nuestro portero» ([D-153]).
+- **Estadísticas de jugador por temporada** — goles, asistencias, participaciones por estado, tarjetas — desde eventos. Qué cuenta cada cifra: [D-156]; las casillas del área, cada zona por el lado del remate ([D-163]); los goles encajados, por «nuestro portero» ([D-153]).
 - **Amarillas pendientes de sanción** (por jugador) — según los *brackets* de la competición (`CompetitionSanctionBracket`): distancia al siguiente `yellow_to`. Reinicio de ciclo tras cumplir sanción: es pasar al tramo siguiente, y pasado el último se repite su anchura ([D-155]).
 - **Avisos de sanción** (por partido o por jugador) — una tarjeta que provoca sanción y aún no tiene una `Absence` ligada ([D-154], [D-155]).
 - **Racha (forma)** — últimas **5** jornadas por equipo, **desde `Match`** (no desde los *snapshots*, [D-34]), con la de descanso como una más ([D-114]). No se sirve como recurso propio: **viaja embebida en la clasificación** (§5.1), que es donde la pide la pantalla, y en el resumen de la inscripción ([D-113]).
@@ -3019,6 +3019,7 @@ Los dos niveles inferiores son **muchos, rápidos y deterministas** (los puertos
 [D-154]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-155]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-156]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-163]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-157]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-64]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-65]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

@@ -92,6 +92,9 @@ extension GoalBreakdown {
                             otro: bodyPart.otro.toContract()),
             assisted: assisted,
             playsBySide: .init(izquierda: playsBySide.izquierda.toContract(),
-                               centro: playsBySide.centro.toContract(), derecha: playsBySide.derecha.toContract()))
+                               centro: playsBySide.centro.toContract(), derecha: playsBySide.derecha.toContract()),
+            zoneByShotSide: .init(areaChica: zoneByShotSide.areaChica.toContract(),
+                                  areaPenalti: zoneByShotSide.areaPenalti.toContract(),
+                                  fueraArea: zoneByShotSide.fueraArea.toContract()))
     }
 }

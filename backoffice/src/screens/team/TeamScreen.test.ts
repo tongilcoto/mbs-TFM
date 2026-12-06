@@ -98,6 +98,7 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
       return server.reinforcements instanceof Response ? server.reinforcements : Response.json(server.reinforcements)
     // La pestaña Estadísticas (plan R10): el rendimiento, las cifras de cada jugador y los goleadores de la liga.
     if (path.endsWith('/performance')) return Response.json(server.performance)
+    if (path.endsWith('/goal-breakdown')) return Response.json({ scored: emptyBreakdown(3), conceded: emptyBreakdown(1) })
     if (path.endsWith('/player-stats')) return Response.json(server.playerStats)
     if (path === '/league-scorers') {
       const page = Number(url.searchParams.get('page'))
@@ -219,6 +220,26 @@ function performance(played: number) {
     form: Array.from({ length: Math.min(n, 5) }, (_, i) => ({ roundNumber: n - i, outcome: 'victoria', matchId: `p${n - i}` })),
   })
   return { total: line(played), home: line(Math.ceil(played / 2)), away: line(Math.floor(played / 2)) }
+}
+
+// Un desglose de goles sin ningún gol completado.
+function emptyBreakdown(total: number) {
+  const c = { goals: 0, ownGoals: 0 }
+  const sides = { izquierda: c, centro: c, derecha: c }
+  const plays = { juegoAbierto: 0, faltaDirecta: 0, trasFalta: 0, trasCorner: 0 }
+  return {
+    total,
+    completed: 0,
+    ownGoals: 0,
+    zone: { areaChica: c, areaPenalti: c, penalti: c, fueraArea: c },
+    playType: { juegoAbierto: c, faltaDirecta: c, trasFalta: c, trasCorner: c, penalti: c },
+    attackSide: sides,
+    shotSide: sides,
+    bodyPart: { pieIzquierdo: c, pieDerecho: c, cabeza: c, otro: c },
+    assisted: 0,
+    playsBySide: { izquierda: plays, centro: plays, derecha: plays },
+    zoneByShotSide: { areaChica: sides, areaPenalti: sides, fueraArea: sides },
+  }
 }
 
 // Las cifras de un jugador con el equipo.
@@ -1289,6 +1310,15 @@ describe('la pestaña Estadísticas (plan R10, §3 y decisión 3)', () => {
     )
   })
 
+  test('el desglose: los goles marcados y los encajados, cada uno con cuántos están completados', async () => {
+    const server = fakeServer()
+    await openTeam(estadisticas)
+
+    expect(await region('Goles marcados')).toHaveTextContent('Completados: 0 de 3')
+    expect(screen.getByRole('region', { name: 'Goles encajados' })).toHaveTextContent('Completados: 0 de 1')
+    expect(server.asked).toContain(`GET /teams/${TEAM}/registrations/id-2026/goal-breakdown`)
+  })
+
   test('sin goleadores de la federación, no hay recuadro Liga (D-48)', async () => {
     fakeServer()
     await openTeam(estadisticas)
@@ -1319,5 +1349,6 @@ describe('la pestaña Estadísticas (plan R10, §3 y decisión 3)', () => {
 
     expect(await screen.findByText('El equipo aún no ha jugado ningún partido esta temporada.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Rendimiento' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Goles marcados' })).not.toBeInTheDocument()
   })
 })

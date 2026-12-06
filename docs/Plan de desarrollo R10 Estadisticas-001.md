@@ -455,6 +455,29 @@ con su propio texto por nombre. *(Se vio también dejar el texto de hoy.)*
 
 Las tres, en `DW-45`.
 
+### Decisión 18 · El área, en nueve casillas por el lado del remate (enmienda a la decisión 2)
+
+*(Pedida por el desarrollador el 2026-12-06, al ver la `R10.14`.)* El icono de jugada va a ser «jugada + tiro fuera
+del área», pero un gol de jugada puede acabar en el área pequeña, en la grande o fuera; y la portería partida en tres
+no dice desde dónde se remató, que es lo que sirve al entrenador.
+
+**Decidido.**
+
+- **La portería, sin cifras**: dónde entra el balón en la portería es para estadísticas avanzadas del jugador. Queda
+  solo dibujada.
+- **Cada zona, partida en tres columnas por el lado del remate**: nueve casillas (área pequeña, área grande y fuera
+  del área, por izquierda, centro y derecha), cada una con su cifra y su color. El penalti, aparte, en su punto.
+- **Un solo icono de jugada** por lado del ataque, como estaba. Los iconos dicen por dónde se atacó; las casillas,
+  desde dónde se remató. Un gol de jugada que ataca por la derecha y remata por la izquierda desde fuera del área
+  suma en el icono de la derecha y en la casilla «izquierda, fuera del área».
+- **Las casillas cuentan todos los goles con zona y lado del remate, menos las faltas directas** (su icono ya lo dice
+  todo: no hay más remate) **y los penaltis** (su punto). Tras un córner, el lado del ataque es el del córner y el
+  remate se cuenta; tras una falta, igual, desde donde se saca. *(Se vieron también: todos los goles, o solo los de
+  jugada.)*
+- **El texto de la derecha no cambia**: «Zona» sigue contando todos los goles, con el penalti aparte.
+
+En el servidor, `D-163`.
+
 ### Ya decidido antes: la doble amarilla no suma para el ciclo
 
 La pregunta de si la primera amarilla de una doble amarilla suma para el ciclo la respondió `D-45`: la doble amarilla
@@ -583,6 +606,7 @@ fase D.
 | **R10.13b** | ✅ 2026-12-05 | Pedida por el desarrollador al ver la `R10.13`: la portada lleva al acta, que es donde trabaja el entrenador y lo que hace falta para ir a producción. Tres decisiones, una a una (15 a 17 en §4): el descanso, a su jornada; la racha de Estadísticas, también al acta; y «· ver el acta» en el texto de cada cuadro. En `DW-45`. Encontrado al mirarlo: el último y el próximo ya traen su partido, la racha no; de ahí la `R10.13c` en el servidor |
 | **R10.13c** | ✅ 2026-12-05 | Cada cuadro de la racha lleva su partido (`D-162`): `matchId` en `FormEntry`, obligatorio, en el dominio (`Form.of`, también el descanso) y en el catálogo; las tres respuestas que la llevan (clasificación, portada y rendimiento), con un solo mapeo. Las pruebas que cuentan jornadas y resultados los comparan sin el partido (`Streak`, en las pruebas); una nueva comprueba el partido de cada cuadro, y la del rendimiento por HTTP, el del suyo. **1475 tests**, censo en `0`. En la web, el typecheck falla hasta la `R10.13d` (pruebas que construyen rachas sin el partido). **Hay que relanzar el servidor** |
 | **R10.13d** | ✅ 2026-12-06 | En la portada, cada cuadro de la racha, el último partido (entero, con su texto por nombre) y el próximo llevan al acta; el descanso, de la racha o «Descansa · jornada N», a su jornada (`DW-45`). La racha de «Rendimiento», igual. `StreakBoxes` recibe adónde lleva cada cuadro y qué dice (`reportTarget`, en `components/streak.ts`): «Victoria en la jornada 7 · ver el acta». La clasificación, sin enlaces. En `portada-resumen.feature`, «abre su jornada» pasa a «abre su acta» (la racha y el próximo) y se añaden el último y el cuadro del descanso. **911 pruebas de piezas**; los escenarios de la portada (34) y de la ficha y la jornada (36), en verde. Visto en el navegador con los datos del desarrollador. Encontrado al pasarlos: `npm run e2e -- <fichero>` **suma** el fichero a todos los de la configuración, no los sustituye (aviso de Cucumber); para pasar unos pocos, una configuración aparte con `-c` |
+| **R10.14** | ✅ 2026-12-06 | Los dibujos y el desglose. En `components/goal-drawings/`, con su README (los ficheros, los nombres que busca la web y cómo probar un cambio): **tres iconos del desarrollador**, hechos con la IA de Figma (tras falta, falta directa y jugada), sin su fondo y con `currentColor`; y provisionales, dibujados aquí, el banderín, el campo y la figura (de espaldas, para que su izquierda sea la del dibujo). **Al ver los iconos, el desarrollador pensó en un cuarto, «jugada + tiro», aparte de «jugada + centro»**; se vio que distinguirlos pedía la asistencia o un tipo de jugada nuevo, y se quedó en tres: el de jugada será «jugada + tiro», como decía la decisión 6, y hasta que llegue va «jugada + centro». La web lee cada dibujo, pasa sus `id` a `data-name` (el mismo dibujo sale dos veces), colorea las zonas (más goles, más intenso; sin goles, gris) y pone cifras e iconos en sus huecos (`drawing.ts`); el bloque (`GoalBreakdownBlock.vue`) con la cabecera, el área y la figura, cada uno con sus cifras en texto, que es lo que lee el lector. Al verlo: los iconos sin goles, en un gris más claro que el campo, y el punto de penalti con borde. Los nombres de las jugadas, los del catálogo («Tras una falta»). **Al ver el área, la decisión 18** (`D-163`): la portería sin cifras y cada zona en tres casillas por el lado del remate, sin faltas directas ni penaltis; en el servidor, `zoneByShotSide` en el desglose, con su prueba de dominio (el ejemplo del desarrollador) y la de HTTP; en el dibujo, las nueve casillas a trazos, y en cada lado la falta directa, la última de los tres iconos. **933 pruebas de piezas**, entre ellas que los ficheros tienen todos los nombres del README. **Hay que relanzar el servidor** |
 
 ---
 

@@ -128,4 +128,28 @@ struct TeamStatisticsTests {
         #expect(b.playsBySide.centro == PlaysBySide(juegoAbierto: 0, faltaDirecta: 0, trasFalta: 0, trasCorner: 0))
         #expect(b.playType.trasFalta.goals == 2)
     }
+
+    @Test("las casillas del área: la zona por lado del remate, sin penaltis ni faltas directas (D-163)")
+    func zoneByShotSide() {
+        // De jugada, atacando por la derecha y rematando por la izquierda desde fuera del área: suma en el icono
+        // de la derecha y en la casilla de la izquierda.
+        let b = GoalBreakdown.of([
+            Self.goal(zone: .fueraArea, attack: .derecha, shot: .izquierda, play: .juegoAbierto),
+            Self.goal(zone: .areaChica, attack: .izquierda, shot: .centro, play: .trasCorner, ownGoal: true),
+            Self.goal(zone: .areaPenalti, shot: .derecha, play: .trasFalta),
+            Self.goal(zone: .fueraArea, shot: .centro, play: .faltaDirecta),
+            Self.goal(zone: .areaPenalti, shot: .izquierda, play: .penalti),
+            Self.goal(zone: .areaChica),
+        ])
+        #expect(b.playsBySide.derecha.juegoAbierto == 1)
+        #expect(b.zoneByShotSide.fueraArea.izquierda == BreakdownCount(goals: 1, ownGoals: 0))
+        #expect(b.zoneByShotSide.areaChica.centro == BreakdownCount(goals: 1, ownGoals: 1))
+        #expect(b.zoneByShotSide.areaPenalti.derecha.goals == 1)
+        // La falta directa, el penalti y el gol sin lado del remate no entran en ninguna casilla.
+        #expect(b.zoneByShotSide.fueraArea.centro.goals == 0)
+        #expect(b.zoneByShotSide.areaPenalti.izquierda.goals == 0)
+        let all = [b.zoneByShotSide.areaChica, b.zoneByShotSide.areaPenalti, b.zoneByShotSide.fueraArea]
+            .flatMap { [$0.izquierda, $0.centro, $0.derecha] }.map(\.goals).reduce(0, +)
+        #expect(all == 3)
+    }
 }

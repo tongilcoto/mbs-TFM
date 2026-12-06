@@ -6851,6 +6851,21 @@ rendimiento, así que va en las tres; la web la usa en la portada y en el rendim
 
 **Lo que se asume a cambio.** Un campo más por cuadro: cinco identificadores por fila de clasificación.
 
+### D-163 · El desglose cuenta cada zona por el lado del remate
+
+**Lo que lo obligó a decidirse** (2026-12-06, rebanada 10, al ver el dibujo del área; decisión 18 del plan). El dibujo
+partía la portería en tres por el lado del remate, y una sola cifra por zona. Al entrenador le sirve desde dónde se
+remató, no por dónde entró el balón; y el desglose ([D-156]) daba la zona y el lado del remate por separado, no
+juntos.
+
+**Decisión** (el desarrollador): **`GoalBreakdown` lleva `zoneByShotSide`**, obligatorio: el área pequeña, el área
+grande y fuera del área, cada una por izquierda, centro y derecha (`BreakdownSides`, con su propia puerta). Cuenta los
+goles con zona y lado del remate, **menos las faltas directas** (su tipo de jugada ya lo dice todo) **y los
+penaltis** (van en su punto, `zone.penalti`). `shotSide` y `zone` siguen como estaban, para el texto.
+
+**Lo que se asume a cambio.** Las nueve cifras no suman lo mismo que `zone`: les faltan las faltas directas y los
+goles sin lado del remate.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -7053,3 +7068,4 @@ rendimiento, así que va en las tres; la web la usa en la portada y en el rendim
 [D-160]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-161]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-162]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-163]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

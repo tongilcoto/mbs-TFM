@@ -1,0 +1,15 @@
+<svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Conducción · centro al área">
+<g id="Frame">
+<g id="trajectory">
+<path id="Vector" d="M44 77C56 59 76 43 98 39" stroke-width="6" stroke="currentColor"/>
+<path id="Vector_2" d="M85 32L98 39L89 51" stroke-width="6" stroke="currentColor"/>
+</g>
+<g id="landing-target">
+<path id="Vector_3" d="M118 35C118 37.7614 115.761 40 113 40C110.239 40 108 37.7614 108 35C108 32.2386 110.239 30 113 30C115.761 30 118 32.2386 118 35Z" stroke-width="5" stroke="currentColor"/>
+</g>
+<path id="Conducción · línea ondulada" d="M30.9282 121C6.9282 114 54.9282 106 30.9282 99C6.9282 92 54.9282 84 30.9282 77" stroke-width="6" stroke="currentColor"/>
+<circle id="Punto de centro" cx="31" cy="77" r="5" fill="currentColor"/>
+</g>
+</g>
+</svg>

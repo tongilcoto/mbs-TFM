@@ -8233,7 +8233,7 @@ components:
         El desglose de un conjunto de goles (D-156): los marcados o los encajados de un equipo, o los de un
         jugador. **Cada cifra cuenta solo los goles que tienen ese dato**; `completed` dice cuántos tienen
         alguno. Los goles en propia puerta van dentro y se cuentan también aparte (D-152).
-      required: [total, completed, ownGoals, zone, playType, attackSide, shotSide, bodyPart, assisted, playsBySide]
+      required: [total, completed, ownGoals, zone, playType, attackSide, shotSide, bodyPart, assisted, playsBySide, zoneByShotSide]
       properties:
         total:
           type: integer
@@ -8308,6 +8308,18 @@ components:
             izquierda: { $ref: '#/components/schemas/BreakdownPlaysBySide' }
             centro: { $ref: '#/components/schemas/BreakdownPlaysBySide' }
             derecha: { $ref: '#/components/schemas/BreakdownPlaysBySide' }
+        zoneByShotSide:
+          type: object
+          readOnly: true
+          description: |
+            Las casillas del dibujo del área (D-163): cada zona partida en tres por el lado del remate. Cuenta
+            los goles con zona y lado del remate, **menos los penaltis** (van en su punto) **y las faltas
+            directas** (su icono ya lo dice todo).
+          required: [areaChica, areaPenalti, fueraArea]
+          properties:
+            areaChica: { $ref: '#/components/schemas/BreakdownSides' }
+            areaPenalti: { $ref: '#/components/schemas/BreakdownSides' }
+            fueraArea: { $ref: '#/components/schemas/BreakdownSides' }
 
     TeamGoalBreakdownResponse:
       type: object
