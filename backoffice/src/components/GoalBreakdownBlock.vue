@@ -4,16 +4,16 @@
      figura del jugador (la parte del cuerpo). En pantallas estrechas, el texto va debajo del dibujo. Verde en los
      marcados y rojo en los encajados; el campo, gris oscuro, para no confundir el césped con los goles. -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useId } from 'vue'
 import GoalFigure from './GoalFigure.vue'
 import GoalPitch from './GoalPitch.vue'
-import type { BreakdownView, FigureGroup } from './goalBreakdown'
+import type { BreakdownView } from './goalBreakdown'
 
-const props = defineProps<{ view: BreakdownView }>()
+defineProps<{ view: BreakdownView }>()
 
-const titleId = computed(() => `breakdown-${props.view.tone}`)
+// Único en la página: la ficha del jugador lleva dos bloques en rojo (encajados y en propia puerta).
+const titleId = useId()
 const share = (count: number, of: number) => (of > 0 ? `${Math.round((100 * count) / of)}%` : '0%')
-const groups = computed<FigureGroup[]>(() => props.view.pitchGroups)
 </script>
 
 <template>
@@ -46,7 +46,7 @@ const groups = computed<FigureGroup[]>(() => props.view.pitchGroups)
       />
       <div class="figures">
         <section
-          v-for="group in groups"
+          v-for="group in view.pitchGroups"
           :key="group.title"
           class="group"
         >

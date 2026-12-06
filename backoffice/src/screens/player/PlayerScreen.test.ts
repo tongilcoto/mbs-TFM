@@ -37,10 +37,37 @@ function player(fields: Record<string, unknown> = {}) {
 }
 
 const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', modality: 'futbol_11', isOwn: true, clubName: 'Celtic', displayName: 'Celtic Cadete A', createdAt: 'x', updatedAt: 'x' }
+// Sus cifras de la temporada (plan R10, decisión 7): por omisión, con un equipo, 2 goles marcados y ninguno encajado
+// ni en propia puerta.
+const count = (goals: number) => ({ goals, ownGoals: 0 })
+const threeSides = (n: number) => ({ izquierda: count(n), centro: count(0), derecha: count(0) })
+const noPlays = { juegoAbierto: 0, faltaDirecta: 0, trasFalta: 0, trasCorner: 0 }
+function goalBreakdown(total: number) {
+  return {
+    total, completed: total, ownGoals: 0,
+    zone: { areaChica: count(total), areaPenalti: count(0), penalti: count(0), fueraArea: count(0) },
+    playType: { juegoAbierto: count(total), faltaDirecta: count(0), trasFalta: count(0), trasCorner: count(0), penalti: count(0) },
+    attackSide: threeSides(total), shotSide: threeSides(total),
+    bodyPart: { pieIzquierdo: count(0), pieDerecho: count(total), cabeza: count(0), otro: count(0) },
+    assisted: 0,
+    playsBySide: { izquierda: noPlays, centro: noPlays, derecha: noPlays },
+    zoneByShotSide: { areaChica: threeSides(total), areaPenalti: threeSides(0), fueraArea: threeSides(0) },
+  }
+}
+const statsLine = { played: 6, benchOnly: 4, minutes: 160, matchesWithMinutes: 2, goals: 2, ownGoals: 0, conceded: 0, everGoalkeeper: false, assists: 1, yellowCards: 1, redCards: 0 }
+const teamRef = (name: string) => ({ teamId: name, displayName: name, shortDisplayName: name, nameWithLetter: name, isOwn: true })
+function playerStats(fields: Record<string, unknown> = {}) {
+  return {
+    playerId: PLAYER, total: statsLine, byTeam: [{ team: teamRef('Celtic Cadete A'), isOwnTeam: true, stats: statsLine }],
+    sanction: { hasBrackets: true, yellowsLeft: 1 },
+    scored: goalBreakdown(2), conceded: goalBreakdown(0), ownGoals: goalBreakdown(0), ...fields,
+  }
+}
+
 const problem = (status: number, code: string) => Response.json({ type: 'about:blank', title: 'x', status, code }, { status })
 
 function fakeServer(
-  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean } = {},
+  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean; stats?: Response } = {},
 ) {
   const server = { asked: [] as string[], player: player(fields.player) as Record<string, unknown> }
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -53,6 +80,7 @@ function fakeServer(
       server.player = { ...server.player, photoUrl: request.method === 'PUT' ? '/api/v1/player-photos/nueva.jpg' : null }
       return new Response(null, { status: 204 })
     }
+    if (path === `/players/${PLAYER}/stats`) return fields.stats ?? Response.json(playerStats())
     if (path === `/players/${PLAYER}` && request.method === 'DELETE') return new Response(null, { status: 204 })
     if (path === `/players/${PLAYER}`) return Response.json(server.player)
     if (path.startsWith('/players/')) return problem(404, 'PLAYER_NOT_FOUND')
@@ -150,6 +178,60 @@ describe('la ficha', () => {
     await openSheet('/temporadas/2026-27/jugadores/44444444-4444-4444-8444-444444444444')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha encontrado el jugador')
+  })
+})
+
+describe('sus cifras y sus goles (plan R10, decisión 7; DW-43)', () => {
+  const boxValue = (section: HTMLElement, label: string) => within(section).getByText(label).parentElement!.querySelector('.value')!.textContent?.trim()
+
+  test('con un equipo, una sección en recuadros, con «Sanción a» en ámbar', async () => {
+    fakeServer()
+    await openSheet()
+
+    const section = await screen.findByRole('region', { name: 'Cifras de la temporada' })
+    expect(boxValue(section, 'Jugados')).toBe('6')
+    expect(within(section).getByText('apuntados en 2 de 6 partidos')).toBeInTheDocument()
+    expect(within(section).getByText('0,33 por partido')).toBeInTheDocument()
+    expect(boxValue(section, 'Encajados')).toBe('—')
+    expect(within(section).getByText('1 amarilla').closest('.box')).toHaveClass('urgent')
+  })
+
+  test('con más de un equipo, el total y una por equipo', async () => {
+    fakeServer({
+      stats: Response.json(playerStats({
+        byTeam: [
+          { team: teamRef('Celtic Cadete A'), isOwnTeam: true, stats: statsLine },
+          { team: teamRef('Celtic Juvenil A'), isOwnTeam: false, stats: { ...statsLine, played: 1 } },
+        ],
+      })),
+    })
+    await openSheet()
+
+    expect(await screen.findByRole('region', { name: 'Total de la temporada' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Con el Celtic Cadete A (su equipo)' })).toBeInTheDocument()
+    expect(boxValue(screen.getByRole('region', { name: 'Con el Celtic Juvenil A (de refuerzo)' }), 'Jugados')).toBe('1')
+  })
+
+  test('sus goles en tres bloques; uno sin goles dice solo «Ninguno»', async () => {
+    fakeServer()
+    await openSheet()
+
+    const scored = await screen.findByRole('region', { name: 'Goles marcados' })
+    expect(scored).toHaveTextContent('Completados: 2 de 2')
+    expect(scored.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2)
+    for (const name of ['Goles encajados', 'Goles en propia puerta']) {
+      const empty = screen.getByRole('region', { name })
+      expect(empty).toHaveTextContent('Ninguno')
+      expect(empty.querySelector('svg')).toBeNull()
+    }
+  })
+
+  test('si no se pueden pedir, la ficha se queda y un aviso lo dice', async () => {
+    fakeServer({ stats: problem(503, 'DATABASE_UNAVAILABLE') })
+    await openSheet()
+
+    expect(await screen.findByText(/No se han podido pedir sus cifras/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Juan Carlos García de la Fuente' })).toBeInTheDocument()
   })
 })
 

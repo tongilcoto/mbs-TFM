@@ -3,7 +3,8 @@
      Enseña el nombre y el año de su perfil, y el dorsal, la demarcación y la foto de su fila; nunca lo que el perfil
      guarda como ayuda (D-122). Desde aquí: corregir y dar de baja (los mismos diálogos que en la fila), y poner,
      cambiar o quitar la foto, que se guarda en cuanto se elige (decisión 7). Una temporada pasada o archivada se ve,
-     pero no se cambia (R6.3; decisión 4 de R6.14). Si la temporada del camino no es la del jugador, «No se ha encontrado el jugador». -->
+     pero no se cambia (R6.3; decisión 4 de R6.14). Si la temporada del camino no es la del jugador, «No se ha encontrado el jugador».
+     Entre los datos y las ausencias, sus cifras y sus goles (plan R10, decisión 7; PlayerStatsSection). -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -11,6 +12,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
 import ArchiveStamp from '../../components/ArchiveStamp.vue'
 import AbsencesSection from './AbsencesSection.vue'
+import PlayerStatsSection from './PlayerStatsSection.vue'
 import { madridToday } from './absences'
 import { useArchiveTone } from '../../theme/archive'
 import type { ShownError } from '../../api/errors'
@@ -281,6 +283,8 @@ async function changePhoto(file?: File) {
         @click="dialog = 'remove'"
       />
     </p>
+
+    <PlayerStatsSection :player-id="state.player.id" />
 
     <AbsencesSection
       :player-id="state.player.id"
