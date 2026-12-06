@@ -24,8 +24,9 @@ struct TeamStatisticsTests {
     static let rounds = (1...10).map { _ in RoundID(raw: UUID()) }
     static func round(_ day: Int) -> RoundID { rounds[day - 1] }
     static let numbers = Dictionary(uniqueKeysWithValues: rounds.enumerated().map { ($1, $0 + 1) })
-    static func of(_ matches: [Match]) -> TeamPerformance {
-        TeamPerformance.of(us, matches: matches, roundNumbers: numbers)
+    /// Hoy, por defecto, después de todos los partidos de las pruebas.
+    static func of(_ matches: [Match], today: Date = epoch.addingTimeInterval(30 * 86_400)) -> TeamPerformance {
+        TeamPerformance.of(us, matches: matches, roundNumbers: numbers, today: today)
     }
     static func form(_ entries: (Int, TeamOutcome)...) -> [Streak] {
         entries.map { Streak(roundNumber: $0.0, outcome: $0.1) }
@@ -62,6 +63,17 @@ struct TeamStatisticsTests {
         let p = Self.of(matches)
         #expect(p.total.form.map(\.streak) == Self.form((8, .rest), (7, .draw), (6, .win), (5, .draw), (4, .win)))
         #expect(p.home.form.map(\.streak) == Self.form((7, .draw), (6, .win), (5, .draw), (4, .win), (3, .draw)))
+    }
+
+    @Test("un descanso que aún no ha llegado no entra en la racha; el que ya pasó, sí")
+    func futureRestIsLeftOut() throws {
+        let matches = try (1...7).map { try Self.match(day: $0, home: true, $0 % 2 == 0 ? 1 : 0, 0) }
+            + [try Self.match(day: 8, home: true, nil, nil, rest: true),
+               try Self.match(day: 10, home: true, nil, nil, rest: true)]
+        let p = Self.of(matches, today: Self.epoch.addingTimeInterval(9 * 86_400))
+        #expect(p.total.form.map(\.streak) == Self.form((8, .rest), (7, .draw), (6, .win), (5, .draw), (4, .win)))
+        let before = Self.of(matches, today: Self.epoch.addingTimeInterval(7.5 * 86_400))
+        #expect(before.total.form.map(\.streak) == Self.form((7, .draw), (6, .win), (5, .draw), (4, .win), (3, .draw)))
     }
 
     @Test("sin partidos con marcador, todo a cero y la racha vacía")

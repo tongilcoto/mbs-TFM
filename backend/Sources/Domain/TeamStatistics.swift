@@ -42,8 +42,12 @@ public struct TeamPerformance: Equatable, Sendable {
     /// **Solo los partidos con marcador** del equipo cuentan en las cifras. **La racha es
     /// `Form`, la de la clasificación y la portada**, con el número de cada jornada: la
     /// total cuenta el descanso como una más (`D-114`); la de casa y la de fuera, solo
-    /// sus partidos.
-    public static func of(_ team: TeamID, matches: [Match], roundNumbers: [RoundID: Int]) -> TeamPerformance {
+    /// sus partidos. **La racha llega hasta lo ya pasado**: la última jornada con marcador
+    /// del equipo, o la de un descanso cuya fecha ya llegó (`today`). Un descanso por
+    /// venir no entra (el «21» del alevín, visto en la `R10.14`).
+    public static func of(_ team: TeamID, matches: [Match], roundNumbers: [RoundID: Int], today: Date)
+        -> TeamPerformance
+    {
         let played: [(home: Bool, scored: Int, conceded: Int, date: Date)] = matches.compactMap { match in
             guard !match.isRestDay, let result = match.result else { return nil }
             switch team {
@@ -52,6 +56,11 @@ public struct TeamPerformance: Equatable, Sendable {
             default: return nil
             }
         }
+        let reached = matches.compactMap { match -> Int? in
+            guard match.homeTeamID == team || match.awayTeamID == team else { return nil }
+            let past = match.isRestDay ? match.kickoff.date <= today : match.result != nil
+            return past ? roundNumbers[match.roundID] : nil
+        }.max() ?? 0
         func line(_ rows: [(home: Bool, scored: Int, conceded: Int, date: Date)], form: [Match]) -> PerformanceLine {
             func outcome(_ row: (home: Bool, scored: Int, conceded: Int, date: Date)) -> TeamOutcome {
                 row.scored > row.conceded ? .win : row.scored == row.conceded ? .draw : .loss
@@ -62,7 +71,7 @@ public struct TeamPerformance: Equatable, Sendable {
                 played: rows.count, won: won, drawn: drawn, lost: rows.count - won - drawn,
                 goalsFor: rows.reduce(0) { $0 + $1.scored }, goalsAgainst: rows.reduce(0) { $0 + $1.conceded },
                 points: won * 3 + drawn,
-                form: Form.of(team, upTo: Int.max, matches: form, roundNumbers: roundNumbers))
+                form: Form.of(team, upTo: reached, matches: form, roundNumbers: roundNumbers))
         }
         let notRest = matches.filter { !$0.isRestDay }
         return TeamPerformance(

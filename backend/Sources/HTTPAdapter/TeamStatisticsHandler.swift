@@ -18,7 +18,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let performance = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetTeamPerformance(repositories: Self.teamStatisticsRepositories(r))
+            try await GetTeamPerformance(repositories: Self.teamStatisticsRepositories(r), clock: clock)
                 .execute(teamID: teamID, seasonID: seasonID)
         }
         return .ok(.init(body: .json(.init(
