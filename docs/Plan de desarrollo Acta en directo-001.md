@@ -17,8 +17,9 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: decisiones cerradas el 2026-12-06** (`AD.0`). Siguiente: la fase B, el servidor, en
-> `feature/acta-en-directo-backend-1`.
+> **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
+> `feature/acta-en-directo-backend-1`). Siguiente: la fase C, la web, que empieza por la de «Duraciones del partido»
+> (`AD.7`).
 
 ---
 
@@ -307,6 +308,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.4b` | **Los minutos al terminar** (`D-169`): `Lineup.minutesPlayed` suma los tramos de cada jugador (entra, sale, vuelve; la roja cierra; el descuento no cuenta; 0 es 1) y `LiveMinutes` los escribe en su «Jugado» al pulsar «Fin partido», y de nuevo al apuntar, corregir o deshacer un cambio con el partido terminado. Sin línea de duración, nada; con el acta cargada en una categoría con «sí», nada (`D-147`). Pruebas: el dominio (seis casos), los casos de uso y por HTTP (el recorrido entero: cambio, cuatro marcas y minutos en la convocatoria). **Mutación 13/13** (`Tools/Mutate/Catalogs/AD-4.json`). La batería entera en verde: **1538** (1535 + 3 omitidos); censo en verde; la web compila | — |
 | `AD.5` | **Casar los goles del acta con margen** (`D-167`): `MatchReportRules.goalMinutesMargin` (3, fijo en el código) y `goalMinuteDistance`; la carga del acta casa cada gol con el del club del mismo equipo, el mismo goleador (sin mirarlo en un gol que suma al rival) y el minuto a ±3, **el más cercano**; manda el minuto y el goleador del acta. La prueba de «otro minuto», con 36 frente a 40. Pruebas: el dominio y cinco de la carga (dentro y fuera del margen, el más cercano, otro goleador, la propia puerta del directo como «Jugador rival»). **Mutación 7/7** (`Tools/Mutate/Catalogs/AD-5.json`). La batería entera en verde: **1544** (1541 + 3 omitidos); censo en verde. **Tras fusionar, reinstalar la ingesta** (`Tools/Deploy/install.sh main`) | — |
 | — | **El empate**, a pregunta del desarrollador: a igual distancia gana el gol del club de minuto más bajo (`D-167`, punto 2). Una prueba de la carga y su mutación: **8/8** | — |
+| `AD.6` | **El cierre de la fase B.** **Mutación 31/31**: `AD-1-3` (10, nuevo: el margen de dos horas, el reloj y el reenvío), `AD-4` (13) y `AD-5` (8). **1545 tests** leídos del XML (1542 + 3 omitidos), censo en `0`; en la web, compila y pasan sus **984** pruebas de piezas. Los escenarios de la web no se han pasado: van con la fase E (`AD.14`). `AGENTS.md` y este plan al día. **Tras fusionar**: `swift run Run migrate-tenants` (migraciones 32ª y 33ª) y reinstalar la ingesta (`Tools/Deploy/install.sh main`), que casa los goles con margen | — |
 
 ---
 
