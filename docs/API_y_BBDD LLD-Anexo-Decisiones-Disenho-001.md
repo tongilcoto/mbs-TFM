@@ -7019,6 +7019,21 @@ el resto se quedan los del directo.
 **Lo que se asume a cambio.** Para calcularlos hay que saber los cambios del partido (quién sale y quién entra, y
 cuándo), que hoy no se guardan: cómo se guardan, al construir.
 
+**Cómo se guardan los cambios** (`AD.4a`, 2026-12-06, visto con el desarrollador):
+
+- **Una tabla nueva, `substitutions`**: una fila por cada «Cambio» del móvil, con el minuto y **dos listas sin
+  emparejar**, los que salen y los que entran, tantos como salen. No encaja en las tablas que hay: en la convocatoria
+  habría que guardar varios «entró y salió» por jugador, y deshacer un cambio de tres tocaría tres filas sin saber que
+  iban juntas.
+- **Un jugador puede salir y volver a entrar** (en fútbol base se puede). La regla de [D-147], una entrada y una
+  salida, no basta: los minutos del directo suman tramos (`AD.4b`).
+- **Titular es quien tiene «Jugado» y su primer movimiento no es una entrada**: sin marca nueva. Los que salen tienen
+  que estar en el campo en ese minuto, y los que entran, convocados y fuera; la roja saca del campo.
+- **El descuento se guarda como el último minuto de la parte** (30+2' → 30'): la 2ª parte sigue la cuenta ([D-161])
+  y no puede repetirse, y así el descuento no suma minutos, como en la carga del acta.
+- El que entra pasa a «Jugado»; **deshacer** quita el cambio entero, y el que entró vuelve a «Convocado sin minutos»
+  si no tiene otro movimiento. **El minuto se corrige** desde la web normal (`PUT`), y los minutos se recalculan.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

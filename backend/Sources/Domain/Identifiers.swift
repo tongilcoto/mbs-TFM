@@ -145,3 +145,9 @@ public struct CardID: TypedIdentifier {
     public let raw: UUID
     public init(raw: UUID) { self.raw = raw }
 }
+
+/// Un cambio del directo (`AD.4a`): el `substitutionId` del catálogo, que pone el móvil (`D-165`).
+public struct SubstitutionID: TypedIdentifier {
+    public let raw: UUID
+    public init(raw: UUID) { self.raw = raw }
+}

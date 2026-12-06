@@ -162,6 +162,9 @@ public enum TenantMigrations {
             // AD.2: el reloj del directo ([D-166]), cuatro columnas en `matches`,
             // ya aplicada: al final ([D-90]).
             AddMatchClockColumns(),
+            // AD.4a: los cambios del directo ([D-169]). Sus FK, `Match` y `Team`,
+            // están ya aplicadas: al final ([D-90]).
+            CreateSubstitutions(),
         ]
     }
 }

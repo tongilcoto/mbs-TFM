@@ -199,7 +199,8 @@ añade casos a la carga del calendario).
 | El detalle del partido dice desde cuándo se apunta, `reportOpensAt` (`D-164`) | `AD.1b` |
 | Guardar la hora real de cada «Comienzo» y «Fin» de las dos partes, con el primero que llega como bueno (`D-166`, `D-168`), y devolverla en el detalle del partido | `AD.2` |
 | Que un reenvío no grabe dos veces el mismo gol, tarjeta, cambio o «Comienzo» (`D-165`) | `AD.3` |
-| Los minutos de cada jugador al pulsar «Fin partido» (`D-169`) | `AD.4` |
+| Los cambios del partido, con quién sale y quién entra (`D-169`) | `AD.4a` |
+| Los minutos de cada jugador al pulsar «Fin partido» (`D-169`) | `AD.4b` |
 | En la carga del acta, casar los goles con el margen de minutos (`D-167`), fijo en el código | `AD.5` |
 
 **Lo que se decide al construir**, con la regla de siempre de encajar en las tablas que hay antes que crear una
@@ -259,7 +260,8 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.1b` | El detalle del partido dice desde cuándo se apunta (`reportOpensAt`), para que la web no repita la regla |
 | `AD.2` | El reloj (`D-166`, `D-168`): guardar y leer la hora real de cada «Comienzo» y «Fin»; catálogo, censo y README del backend. Diseño visto con el desarrollador: cuatro columnas en `matches`, `PUT …/clock/{mark}` con la hora del móvil, vale la primera |
 | `AD.3` | El reenvío sin repetir (`D-165`) en goles, tarjetas, convocatoria y reloj. Diseño visto con el desarrollador: el móvil pone el id, y un reenvío devuelve el que hay |
-| `AD.4` | Los minutos al pulsar «Fin partido» (`D-169`), con `D-147` en juvenil y senior. **El minuto de un cambio se corrige desde la web normal, y los minutos del jugador se recalculan** (pedido al construir `AD.2`). Mutación del cálculo |
+| `AD.4a` | **Guardar los cambios** (`D-169`): la tabla `substitutions`, con quién sale y quién entra sin emparejar; apuntar, listar, corregir el minuto (desde la web normal, pedido al construir `AD.2`) y deshacer |
+| `AD.4b` | Los minutos al pulsar «Fin partido» (`D-169`), sumando los tramos de cada jugador (puede volver a entrar), con `D-147` en juvenil y senior; y de nuevo al corregir el minuto de un cambio. Mutación del cálculo |
 | `AD.5` | El casado de los goles en la carga del acta (`D-167`). Mutación del casado |
 | `AD.6` | El cierre de la fase B: mutación, tests y censo |
 
@@ -300,6 +302,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.1b` | **El detalle del partido dice desde cuándo se apunta**: `reportOpensAt`, obligatorio (`D-164`), con `Kickoff.reportOpensAt` (con hora, dos horas antes; sin hora, las 00:00 de Madrid del día siguiente), para que la web no repita la regla; la web lo usará en `AD.7`. Pruebas: el dominio, el caso de uso y por HTTP. La batería entera en verde: **1482** (1479 + 3 omitidos); censo en verde; la web compila y sus pruebas del acta pasan | — |
 | `AD.2` | **El reloj del directo** (`D-166`, `D-168`): `MatchClock` en el dominio (cuatro marcas en orden; vale la primera); **la migración 32ª**, cuatro columnas en `matches` (`first_half_started_at`…), con un `CHECK` de orden, escritas con `COALESCE` para que no se pisen; `PUT /v1/matches/{id}/clock/{mark}` (`recordClockMark`) con la hora del móvil, y `clock` en el detalle del partido. Como un gol: partido del club, temporada sin archivar, acta abierta a esa hora y sin cargar; una marca ya apuntada responde 200 como estaba, también tras cargarse el acta. Pruebas: el dominio, el caso de uso y por HTTP (las cuatro marcas, el reenvío, fuera de orden, antes de abrirse, entre rivales); las de integridad, con 32 migraciones y 55 `CHECK`. La batería entera en verde: **1498** (1495 + 3 omitidos); censo en verde | — |
 | `AD.3` | **El reenvío sin repetir** (`D-165`): **el móvil pone el id** de cada gol, tarjeta o convocatoria, en un campo `id` opcional del alta; si ya hay uno con él, también borrado, no se crea otro y se responde **200** con el que hay (201 la primera vez). `Recorded` en la aplicación y `findIncludingDeleted` en los tres repositorios. La web normal no manda `id`. Corregir (`PUT`, `PATCH`) ya deja lo mismo, un `DELETE` repetido da 404, y el reloj ya lo cumplía (`AD.2`). Pruebas: los tres casos de uso (el reenvío, y el de uno ya deshecho) y los tres por HTTP. La batería entera en verde: **1506** (1503 + 3 omitidos); censo en verde; la web compila y sus pruebas del acta pasan | — |
+| `AD.4a` | **Los cambios del directo** (`D-169`): `Substitution` en el dominio (salen y entran sin emparejar, tantos como salen) y `Lineup`, quién está en el campo (titular es quien tiene «Jugado» y su primer movimiento no es una entrada; la roja saca); **la migración 33ª**, la tabla `substitutions` con dos listas `uuid[]`; `GET`, `POST`, `PUT` (el minuto) y `DELETE` de `/v1/substitutions`, con el `id` del móvil (`D-165`) y `SUBSTITUTION_NOT_FOUND`. El que entra pasa a «Jugado»; al deshacer, vuelve a «Convocado sin minutos» si no tiene otro movimiento. En la web, el mensaje del código nuevo (`errors.ts`), para que compile. Pruebas: el dominio, los casos de uso y por HTTP; integridad con 33 migraciones y 57 `CHECK`. La batería entera en verde: **1527** (1524 + 3 omitidos); censo en verde (los dos sellos de tiempo, a su lista); en la web, **984** pruebas de piezas | — |
 
 ---
 

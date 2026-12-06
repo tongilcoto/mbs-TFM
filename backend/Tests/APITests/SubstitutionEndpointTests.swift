@@ -1,0 +1,125 @@
+import APIContract
+import Application
+import Domain
+import Fluent
+import Foundation
+import SQLKit
+import Testing
+import Vapor
+import VaporTesting
+@testable import App
+import TestSupport
+@testable import Tenancy
+
+/// Nivel 4 (§8.1): los cambios del directo (AD.4a, D-169). Los casos de uso están probados en el nivel 2; aquí, **el
+/// borde**, contra Postgres: cada ruta, cada campo de la respuesta y cada error con su estado y su código. El club es el
+/// de `AppearanceEndpointTests`, en su propio *schema*: Juan titular con «Jugado», Pedro en el banquillo.
+@Suite("Substitutions · AD.4a · los cambios del directo, por HTTP",
+       .serialized,
+       .enabled(if: DatabaseAvailability.isReachable, "\(DatabaseAvailability.skipReason)"))
+struct SubstitutionEndpointTests {
+    typealias A = AppearanceEndpointTests
+    static let slug = "cambiosclub"
+
+    static func send(
+        _ app: Application, _ method: HTTPMethod, _ path: String, json: String? = nil,
+        _ check: @escaping @Sendable (TestingHTTPResponse) async throws -> Void
+    ) async throws {
+        try await A.send(app, method, path, json: json, slug: slug, check)
+    }
+
+    /// Juan, «Jugado»; Pedro, «Convocado sin minutos».
+    static func lineup(_ app: Application, _ s: A.Seeded) async throws {
+        for (player, status) in [(s.juan, "jugado"), (s.pedro, "convocado_sin_minutos")] {
+            try await send(app, .POST, "/v1/appearances",
+                           json: A.appearanceJSON(player: player, match: s.played, team: s.cadeteA, status: status)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .created)
+            }
+        }
+    }
+
+    static func changeJSON(_ s: A.Seeded, id: String? = nil, minute: Int = 27,
+                           out: PlayerID? = nil, in player: PlayerID? = nil) -> String {
+        let idField = id.map { #""id": "\#($0)", "# } ?? ""
+        return "{" + idField + #""matchId": "\#(s.played)", "teamId": "\#(s.cadeteA)", "minute": \#(minute), "#
+            + #""playersOut": ["\#(out ?? s.juan)"], "playersIn": ["\#(player ?? s.pedro)"]}"#
+    }
+
+    @Test("POST apunta el cambio con el id del móvil (201, y 200 al reenviarlo); GET lo lista; el que entra, «Jugado»")
+    func createAndList() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            try await Self.lineup(app, s)
+            let id = UUID().uuidString.lowercased()
+            for expected in [HTTPStatus.created, .ok] {
+                try await Self.send(app, .POST, "/v1/substitutions", json: Self.changeJSON(s, id: id)) {
+                    (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == expected)
+                    let change = try A.decode(Components.Schemas.SubstitutionResponse.self, response)
+                    #expect(change.id.lowercased() == id)
+                    #expect(change.matchId == "\(s.played)")
+                    #expect(change.teamId == "\(s.cadeteA)")
+                    #expect(change.minute == 27)
+                    #expect(change.playersOut == ["\(s.juan)"])
+                    #expect(change.playersIn == ["\(s.pedro)"])
+                }
+            }
+            try await Self.send(app, .GET, "/v1/substitutions?matchId=\(s.played)") {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
+                #expect(try A.decode([Components.Schemas.SubstitutionResponse].self, response).count == 1)
+            }
+            try await Self.send(app, .GET, "/v1/appearances?matchId=\(s.played)") {
+                (response: TestingHTTPResponse) async throws in
+                let rows = try A.decode([Components.Schemas.AppearanceResponse].self, response)
+                #expect(rows.first { $0.playerId == "\(s.pedro)" }?.status == .jugado)
+            }
+        }
+    }
+
+    @Test("PUT corrige el minuto; DELETE lo deshace (204), y otra vez es 404 SUBSTITUTION_NOT_FOUND")
+    func correctAndUndo() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            try await Self.lineup(app, s)
+            let id = UUID().uuidString.lowercased()
+            try await Self.send(app, .POST, "/v1/substitutions", json: Self.changeJSON(s, id: id)) { _ in }
+            try await Self.send(app, .PUT, "/v1/substitutions/\(id)", json: #"{"minute": 29}"#) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
+                #expect(try A.decode(Components.Schemas.SubstitutionResponse.self, response).minute == 29)
+            }
+            try await Self.send(app, .DELETE, "/v1/substitutions/\(id)") { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .noContent)
+            }
+            for path in ["/v1/substitutions/\(id)", "/v1/substitutions/x"] {
+                try await Self.send(app, .DELETE, path) { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == .notFound)
+                    #expect(try A.code(response) == "SUBSTITUTION_NOT_FOUND")
+                }
+            }
+        }
+    }
+
+    @Test("el que sale tiene que estar en el campo: 422 INVALID_VALUE")
+    func whoLeavesMustBeOnTheField() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            try await Self.lineup(app, s)
+            try await Self.send(app, .POST, "/v1/substitutions", json: Self.changeJSON(s, out: s.pedro, in: s.juan)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try A.code(response) == "INVALID_VALUE")
+            }
+        }
+    }
+
+    @Test("los cambios de un partido entre rivales: 404 MATCH_NOT_FOUND (D-130)")
+    func listOfARivalsMatch() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            try await Self.send(app, .GET, "/v1/substitutions?matchId=\(s.rivals)") {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .notFound)
+                #expect(try A.code(response) == "MATCH_NOT_FOUND")
+            }
+        }
+    }
+}

@@ -52,4 +52,6 @@ public protocol Repositories: Sendable {
     var absences: any AbsenceRepository { get }
     /// R9.7: los tramos de sanción de cada competición.
     var sanctionBrackets: any SanctionBracketRepository { get }
+    /// AD.4a: los cambios del directo.
+    var substitutions: any SubstitutionRepository { get }
 }

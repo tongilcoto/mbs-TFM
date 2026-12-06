@@ -64,6 +64,7 @@ const messages: Record<ProblemCode, string> = {
   APPEARANCE_NOT_FOUND: 'Ese jugador ya no está en la convocatoria. Recarga la página.',
   GOAL_NOT_FOUND: 'Ese gol ya no está en el acta. Recarga la página.',
   CARD_NOT_FOUND: 'Esa tarjeta ya no está en el acta. Recarga la página.',
+  SUBSTITUTION_NOT_FOUND: 'Ese cambio ya no está en el acta. Recarga la página.',
   // Lo que ya está apuntado.
   PLAYER_ALREADY_CONVOKED: 'Ese jugador ya está en la convocatoria de este partido.',
   CARD_ALREADY_RECORDED: 'Ese jugador ya tiene una tarjeta de ese tipo en este partido.',

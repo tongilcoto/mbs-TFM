@@ -68,6 +68,8 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `POST /v1/goals` · `PUT /v1/goals/{id}` · `DELETE /v1/goals/{id}`                      | Backoffice R7.7: desde la hora y sin el acta cargada; en uno del acta, lo de la federación queda fijo (`D-135`, `D-137`). R10.5: «en propia puerta» es la marca `ownGoal`, aparte del tipo (`D-152`), y «nuestro portero», `goalkeeperPlayerId`, en los goles que encaja el club (`D-153`). Acta en directo AD.1: desde dos horas antes de la hora de comienzo (`D-164`); AD.3: con el `id` del móvil, un reenvío devuelve 200 con el que hay (`D-165`) |
 | `GET /v1/cards?matchId=` \| `?playerId=` · `GET /v1/cards/{id}`                       | Backoffice R7.8: las tarjetas de un partido, de un jugador o de los dos (`D-47`) |
 | `POST /v1/cards` · `PUT /v1/cards/{id}` · `DELETE /v1/cards/{id}`                      | Backoffice R7.8: con el equipo del partido (`D-128`); la segunda amarilla, una roja (`D-45`); en una del acta, solo el comentario (`D-136`). Acta en directo AD.1: desde dos horas antes de la hora de comienzo (`D-164`); AD.3: con el `id` del móvil, un reenvío devuelve 200 con el que hay (`D-165`) |
+| `GET /v1/substitutions?matchId=` · `POST /v1/substitutions`                            | Acta en directo AD.4a: los cambios, sin emparejar; con el `id` del móvil (`D-165`, `D-169`) |
+| `PUT /v1/substitutions/{id}` · `DELETE /v1/substitutions/{id}`                         | Acta en directo AD.4a: corregir el minuto desde la web normal; deshacer el cambio entero (`DW-48`) |
 | `GET /v1/teams/{id}/registrations/{seasonId}/reinforcements`                          | Backoffice R7.9: los refuerzos de la plantilla, ya contados (`D-128`, la operación 89) |
 | `GET /v1/absences/{id}` · `POST /v1/absences`                                        | Backoffice R8.6: una ausencia, con `isActive` según el día de hoy (`D-38`, `D-142`); una sin vuelta de cada tipo (`D-39`); en la temporada pasada sí y en la archivada no (`D-140`). R10.6: una sanción guarda la tarjeta que la provocó, `cardId`, del mismo jugador (`D-154`) |
 | `GET /v1/absences?playerId=` \| `?teamId=&seasonId=`                                 | Backoffice R8.7: las de un jugador o las de una plantilla, en una consulta; por inicio, con `active` y `type` (`D-38`, `D-40`) |
@@ -682,7 +684,7 @@ curl -s "http://atleti.localhost:8080/v1/matches?roundId=<id de la jornada>" | j
 ## 5. Los tests
 
 ```sh
-REQUIRE_DB=1 swift test                 # 1506 tests, ~1 min — la forma recomendada
+REQUIRE_DB=1 swift test                 # 1527 tests, ~1 min — la forma recomendada
 swift test                              # igual, pero se SALTA los de BD si Docker está parado
 swift test --filter DomainTests         # nivel 1 · sin Docker
 swift test --filter ApplicationTests    # nivel 2 · sin Docker

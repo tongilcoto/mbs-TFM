@@ -450,6 +450,11 @@ public struct ProblemMiddleware: AsyncMiddleware {
                                title: "Tarjeta desconocida", detail: id,
                                base: typeBaseURI, slug: "card-not-found")
 
+            case .substitutionNotFound(let id):
+                return Problem(status: .notFound, code: "SUBSTITUTION_NOT_FOUND",
+                               title: "Cambio desconocido", detail: id,
+                               base: typeBaseURI, slug: "substitution-not-found")
+
             case .absenceNotFound(let id):
                 return Problem(status: .notFound, code: "ABSENCE_NOT_FOUND",
                                title: "Ausencia desconocida", detail: id,

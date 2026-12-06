@@ -116,4 +116,5 @@ struct FluentRepositories: Repositories {
     var sanctionBrackets: any SanctionBracketRepository {
         FluentSanctionBracketRepository(database: database)
     }
+    var substitutions: any SubstitutionRepository { FluentSubstitutionRepository(database: database) }
 }
