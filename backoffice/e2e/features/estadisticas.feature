@@ -130,4 +130,4 @@ Feature: Las estadísticas de un equipo
     Given un equipo de mi club ha marcado en la temporada en curso un solo gol, tras falta y sin lado del ataque
     When abro la pestaña Estadísticas de la ficha del equipo, en la temporada en curso
     Then el dibujo del área del bloque de goles marcados no tiene ningún gol tras falta en ningún lado
-    And la cifra "Tras falta" del bloque de goles marcados es 1
+    And la cifra "Tras una falta" del bloque de goles marcados es 1
