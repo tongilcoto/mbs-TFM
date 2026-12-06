@@ -306,6 +306,18 @@ describe('el resumen de cada competición (plan R5, §3)', () => {
     expect(rowTexts()[0]!.slice(4, 6)).toEqual(['V En casa 2 - 1 RAYO SUR B', 'Dom 20 sept, hora por fijar En casa RACING CENTRO A'])
   })
 
+  test('el próximo con su acta abierta lleva «▶ Directo» a su directo (DW-54)', () => {
+    renderTable(cadete({ ...played, next: { ...played.next!, live: true } as CompetitionCell['summary']['next'] }), '2026/27', '2026-27')
+
+    expect(screen.getByRole('link', { name: '▶ Directo' })).toHaveAttribute('href', '/temporadas/2026-27/partidos/p30/directo')
+  })
+
+  test('sin el acta abierta, sin «▶ Directo»', () => {
+    renderTable(cadete(played), '2026/27', '2026-27')
+
+    expect(screen.queryByRole('link', { name: '▶ Directo' })).not.toBeInTheDocument()
+  })
+
   test('si el próximo es el descanso, «Descansa · jornada N»', () => {
     renderTable(cadete({ ...played, next: { kind: 'rest', round: 30 } }), '2026/27', '2026-27')
 

@@ -1220,6 +1220,11 @@ una temporada archivada. **Lleva a los titulares si el reloj aún no ha empezado
 
 **Lo que se asume a cambio.** Dos botones más; la dirección se puede guardar igualmente como marcador.
 
+**Enmienda** (2026-12-07, al pasar los escenarios de `AD.8`, el desarrollador): **solo hasta el final del día del
+partido**, en Madrid. Un partido de hace un mes sin acta (la Federación tarda, o se aplazó) salía con «▶ Directo» en
+la portada. Pasado su día, lo que falte se completa en el acta; el servidor sigue aceptando lo que llegue tarde sin
+cobertura (`D-165`).
+
 ### DW-55 · El móvil pide lo que ya hay, una vez al entrar
 
 **Qué hay que decidir** (2026-12-06, decisión 3 de la ficha). Qué pide el directo al servidor.

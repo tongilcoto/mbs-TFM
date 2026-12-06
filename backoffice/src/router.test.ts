@@ -35,3 +35,14 @@ test('jornada y clasificación de una competición, con la temporada en el camin
   expect(router.currentRoute.value.meta.title).toBe('Jornada y clasificación')
   expect(router.currentRoute.value.query).toEqual({ jornada: '5' })
 })
+
+test('el directo y sus titulares cuelgan del acta, sin el marco (DW-53)', async () => {
+  await router.push('/temporadas/2026-27/partidos/a1b2/directo')
+  expect(router.currentRoute.value.meta).toMatchObject({ title: 'Directo', bare: true })
+
+  await router.push('/temporadas/2026-27/partidos/a1b2/directo/titulares')
+  expect(router.currentRoute.value.meta).toMatchObject({ title: 'Titulares', bare: true })
+
+  await router.push('/temporadas/2026-27/partidos/a1b2')
+  expect(router.currentRoute.value.meta.bare).toBeUndefined()
+})

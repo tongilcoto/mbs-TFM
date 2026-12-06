@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { primeVueOptions } from '../../theme/primevue'
 import MatchScreen from './MatchScreen.vue'
+import { madridNow } from './report'
 
 // La pantalla del acta, de solo lectura (plan R7, §3 y decisiones 4, 5, 8 y 11; R7.14).
 
@@ -217,6 +218,7 @@ async function openReport(address = `/temporadas/2026-27/partidos/${MATCH}`) {
       { path: '/temporadas/:temporada/equipos/:id/resultados', component: landing('Resultados') },
       { path: '/temporadas/:temporada/competiciones/:id', component: landing('Competición') },
       { path: '/temporadas/:temporada/partidos/:id', component: MatchScreen },
+      { path: '/temporadas/:temporada/partidos/:id/directo', component: landing('Directo') },
     ],
   })
   await router.push(address)
@@ -355,6 +357,36 @@ describe('el aviso de los minutos (DW-35)', () => {
     await title()
 
     expect(screen.queryByTestId('minutos')).not.toBeInTheDocument()
+  })
+})
+
+describe('«▶ Directo» (DW-54)', () => {
+  // El de hoy, con el acta ya abierta: el directo solo se ve el día del partido.
+  const today = { matchDate: madridNow(new Date()).slice(0, 10), reportOpensAt: '2020-01-01T00:00:00Z', kickoffTime: '23:59' }
+
+  test('el día del partido, con el acta abierta y sin cargar, lleva al directo', async () => {
+    fakeServer({ match: today })
+    const router = await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('link', { name: '▶ Directo' }))
+    await waitFor(() => expect(router.currentRoute.value.path).toBe(`/temporadas/2026-27/partidos/${MATCH}/directo`))
+  })
+
+  test('antes de abrirse el acta, con ella cargada, en una temporada archivada o pasado el día, no sale', async () => {
+    for (const fake of [
+      { match: notPlayed },
+      { match: { ...today, reportLoadedAt: '2020-11-22T22:30:00Z' } },
+      { match: today, archived: true },
+      // Pasado el día del partido (DW-54).
+      {},
+    ]) {
+      fakeServer(fake)
+      await openReport()
+      await title()
+      expect(screen.queryByRole('link', { name: '▶ Directo' })).not.toBeInTheDocument()
+      cleanup()
+    }
   })
 })
 
