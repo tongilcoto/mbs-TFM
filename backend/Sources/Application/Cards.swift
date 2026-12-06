@@ -152,7 +152,7 @@ public struct CreateCard: Sendable {
         try MatchReportRules.requirePlayer(player.id, inSeason: player.seasonID, matchSeason: context.season.id)
         let now = clock.now()
         try MatchReportRules.requireCanAddEntry(
-            started: context.match.kickoff.hasStarted(on: now),
+            started: context.match.kickoff.reportIsOpen(on: now),
             reportLoaded: try await r.matches.reportCopies(of: [command.matchID])[command.matchID] != nil)
 
         let card = Card(

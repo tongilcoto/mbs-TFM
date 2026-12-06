@@ -116,9 +116,29 @@ extension Kickoff {
     /// hora, desde esa hora de Madrid; **sin hora, desde el final del día**. Antes,
     /// el acta solo apunta la convocatoria, y la ingesta no pregunta por ella.
     public func hasStarted(on instant: Date) -> Bool {
-        guard let time else {
+        guard let start = startInstant else {
             return MadridDay.of(instant) > date
         }
+        return instant >= start
+    }
+
+    /// Cuántos minutos antes de la hora de comienzo se abre el acta (`D-164`): dos horas, para que el entrenador
+    /// prepare los titulares desde casa o en el campo. Fijo aquí: casi nunca cambiará.
+    public static let reportOpensMinutesEarly = 120
+
+    /// **Si ya se puede apuntar el partido** en ese instante (`D-164`, enmienda a `D-133`): la convocatoria con
+    /// «Jugado», los goles y las tarjetas. Con hora, desde `reportOpensMinutesEarly` antes; **sin hora, sin margen**:
+    /// desde el final del día, como `hasStarted`. La ingesta sigue preguntando por el acta con `hasStarted`.
+    public func reportIsOpen(on instant: Date) -> Bool {
+        guard let start = startInstant else {
+            return hasStarted(on: instant)
+        }
+        return instant >= start.addingTimeInterval(-Double(Self.reportOpensMinutesEarly) * 60)
+    }
+
+    /// El instante de la hora de comienzo, en Madrid; `nil` sin hora.
+    private var startInstant: Date? {
+        guard let time else { return nil }
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!
         var madrid = Calendar(identifier: .gregorian)
@@ -128,7 +148,7 @@ extension Kickoff {
         start.minute = time.minute
         // Inalcanzable: la fecha existe y la hora es de un reloj de 24 h. En el
         // cambio de hora de marzo, una hora que no existe se corre a la siguiente.
-        return instant >= madrid.date(from: start)!
+        return madrid.date(from: start)!
     }
 }
 
@@ -385,7 +405,8 @@ public enum MatchReportRules {
 
     // La convocatoria (D-133, D-134)
 
-    /// Apuntar a alguien con un estado: «Jugado», solo desde la hora de comienzo.
+    /// Apuntar a alguien con un estado: «Jugado», solo con el acta abierta, dos horas
+    /// antes de la hora de comienzo (`D-164`; `started`, de `Kickoff.reportIsOpen`).
     public static func requireCanRecord(_ status: AppearanceStatus, started: Bool) throws {
         guard status != .jugado || started else { throw DomainError.matchNotStarted }
     }
@@ -432,8 +453,8 @@ public enum MatchReportRules {
 
     // Goles y tarjetas (D-133, D-137)
 
-    /// Añadir un gol o una tarjeta: **desde la hora de comienzo, y sin el acta
-    /// cargada**; con ella, son los del acta.
+    /// Añadir un gol o una tarjeta: **con el acta abierta, dos horas antes de la hora
+    /// de comienzo (`D-164`), y sin el acta cargada**; con ella, son los del acta.
     public static func requireCanAddEntry(started: Bool, reportLoaded: Bool) throws {
         guard started else { throw DomainError.matchNotStarted }
         guard !reportLoaded else { throw DomainError.matchReportLoaded }

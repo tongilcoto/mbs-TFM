@@ -17,8 +17,10 @@ struct AppearanceUseCaseTests {
     static let actor = ListSeasonRegistrationsTests.actor
     static let club = ListSeasonRegistrationsTests.club
     static func instant(_ iso: String) -> Date { try! Date(iso, strategy: .iso8601) }
-    /// El partido es el 4 de octubre a las 18:00 de Madrid (16:00 UTC).
-    static let before = instant("2025-10-04T15:00:00Z")
+    /// El partido es el 4 de octubre a las 18:00 de Madrid (16:00 UTC). `before`, a las 15:59 de Madrid: un minuto
+    /// antes de que se abra el acta, dos horas antes de la hora (`D-164`); `opening`, justo cuando se abre.
+    static let before = instant("2025-10-04T13:59:00Z")
+    static let opening = instant("2025-10-04T14:00:00Z")
     static let after = instant("2025-10-04T17:00:00Z")
 
     struct Seeded {
@@ -155,6 +157,14 @@ struct AppearanceUseCaseTests {
             try await Self.create(s, at: Self.before).execute(.init(
                 playerID: s.pedro.id, matchID: s.match.id, teamID: s.cadeteA.id, status: .jugado))
         }
+    }
+
+    @Test("dos horas antes de la hora ya se apunta «Jugado» (D-164)")
+    func playedFromTwoHoursBefore() async throws {
+        let s = try await Self.seed()
+        let line = try await Self.create(s, at: Self.opening).execute(.init(
+            playerID: s.juan.id, matchID: s.match.id, teamID: s.cadeteA.id, status: .jugado))
+        #expect(line.appearance.status == .jugado)
     }
 
     @Test("un refuerzo de otro equipo del club se apunta con el equipo del partido (D-128)")

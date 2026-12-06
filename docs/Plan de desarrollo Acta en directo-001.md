@@ -45,7 +45,7 @@ hoy los minutos de cada jugador se ponen a mano. Con el directo, salen solos.
 | Qué | Dónde se describe |
 |---|---|
 | Las cinco pantallas de la maqueta, en el móvil, contra el servidor: titulares, la principal con el reloj, gol, tarjeta y cambio | Decisiones 2, 6, 7 y 9; `DW-46`, `DW-48`, `DW-49` |
-| Se puede apuntar el partido desde una hora antes de su hora de comienzo | Decisión 1; `D-164` |
+| Se puede apuntar el partido desde dos horas antes de su hora de comienzo | Decisión 1; `D-164` |
 | Sin cobertura, lo apuntado se guarda en el móvil y se envía solo; un reenvío no repite nada | Decisión 3; `D-165`, `DW-47` |
 | El reloj guarda la hora real de cada «Comienzo» y «Fin»: aguanta si se bloquea el móvil o se recarga la página | Decisión 4; `D-166` |
 | Al cargar el acta, los goles del directo se casan con los del acta aunque el minuto no coincida | Decisión 5; `D-167` |
@@ -93,13 +93,14 @@ tarjeta deja elegir al cuerpo técnico, que el servidor no guarda (`D-136`; deci
 
 *(Revisadas una a una con el desarrollador el 2026-12-06.)*
 
-### Decisión 1 · Se puede apuntar desde una hora antes de la hora de comienzo (`D-164`, enmienda a `D-133`)
+### Decisión 1 · Se puede apuntar desde dos horas antes de la hora de comienzo (`D-164`, enmienda a `D-133`)
 
-**Decidido**: el partido se puede apuntar (titulares con «Jugado», goles y tarjetas) **desde una hora antes** de su
-hora de comienzo. Así los titulares se preparan en el mismo campo; los convocados ya estarán, o se marcan allí con la
+**Decidido**: el partido se puede apuntar (titulares con «Jugado», goles y tarjetas) **desde dos horas antes** de su
+hora de comienzo. Así el entrenador prepara los titulares desde casa o en el campo; los convocados ya estarán, o se marcan allí con la
 web normal. La regla está en el servidor, así que vale también para la web normal. Lo de «con el acta de la
-Federación cargada ya no se añade nada» no cambia. **La hora de margen va en la configuración leída en caliente**, como
-la duración de las partes. Descartado: que lo abra el botón «▶ Comienzo» (depende de que alguien lo pulse) o dejar la
+Federación cargada ya no se añade nada» no cambia. **El margen va fijo en el código**: casi nunca cambiará, y un fichero
+para un número sería excesivo. *(Al construir `AD.1`, el desarrollador subió el margen de una hora a dos, y lo dejó
+fijo en el código en vez de en la configuración.)* Descartado: que lo abra el botón «▶ Comienzo» (depende de que alguien lo pulse) o dejar la
 regla de la hora exacta (el partido que empieza antes de lo apuntado rechazaría sus primeros goles).
 
 ### Decisión 2 · El partido sin hora no tiene trato especial (`D-164`, punto 3; `DW-46`)
@@ -135,7 +136,7 @@ en ±3 como mucho**. En los goles del rival no se mira el goleador. Al casarlos,
 nombre del goleador rival, y lo que el club apuntó de más (tipo de jugada, zona, asistencia…) se queda. Con ello:
 
 - cada gol se casa con uno solo, el de minuto más cercano: dos goles del mismo jugador en el 30' y el 32' no se cruzan;
-- el margen va en la configuración leída en caliente;
+- el margen va fijo en el código, como el de la decisión 1;
 - el gol en propia puerta se casa igual, por el equipo al que se le suma;
 - lo que no case se queda como hoy: el gol del acta se crea y el del club se mantiene, para revisarlo en la oficina.
 
@@ -194,11 +195,11 @@ añade casos a la carga del calendario).
 
 | Qué | Paso |
 |---|---|
-| El margen de una hora antes de la hora de comienzo, para la convocatoria con «Jugado», los goles y las tarjetas (`D-164`), leído de la configuración en caliente | `AD.1` |
+| El margen de dos horas antes de la hora de comienzo, para la convocatoria con «Jugado», los goles y las tarjetas (`D-164`), fijo en el código | `AD.1` |
 | Guardar la hora real de cada «Comienzo» y «Fin» de las dos partes, con el primero que llega como bueno (`D-166`, `D-168`), y devolverla en el detalle del partido | `AD.2` |
 | Que un reenvío no grabe dos veces el mismo gol, tarjeta, cambio o «Comienzo» (`D-165`) | `AD.3` |
 | Los minutos de cada jugador al pulsar «Fin partido» (`D-169`) | `AD.4` |
-| En la carga del acta, casar los goles con el margen de minutos (`D-167`), leído de la configuración en caliente | `AD.5` |
+| En la carga del acta, casar los goles con el margen de minutos (`D-167`), fijo en el código | `AD.5` |
 
 **Lo que se decide al construir**, con la regla de siempre de encajar en las tablas que hay antes que crear una
 nueva: dónde se guardan las horas del reloj, cómo reconoce el servidor un reenvío, y si los cambios (quién sale y
@@ -215,7 +216,7 @@ los minutos de cada jugador, y para calcularlos al final y para «Deshacer» hay
 Se decide al escribir la ficha de las pantallas, al empezar la fase C, con la maqueta delante:
 
 - **dónde vive la web del móvil**: la propuesta es dentro de la misma web, con su propio camino y sin el menú lateral;
-- **por dónde se entra**: la propuesta es un botón «Directo» en el acta del partido, visible desde una hora antes;
+- **por dónde se entra**: la propuesta es un botón «Directo» en el acta del partido, visible desde dos horas antes;
 - **qué pide al servidor**: la duración de la parte, el número de partes y una petición más ligera para el móvil, si
   hace falta (`D-161`).
 
@@ -234,7 +235,7 @@ escribirlos.)*
 |---|---|
 | Nuevo, el directo | Los titulares; el reloj por sus fases y el descuento; gol nuestro, del rival y en propia puerta; «Siguiente» graba; la tarjeta y la segunda amarilla; los cambios de varios a la vez; «Deshacer»; lo pendiente con ⏳ y su envío; el aviso del partido sin hora |
 | Los del aviso de los minutos, ya escritos | Otra vez en verde, con `minutesFromReport` (`AD.7`) |
-| Añadidos a `acta-*.feature` | Apuntar una hora antes de la hora de comienzo, y no antes; el marcador provisional «sin confirmar» y el oficial cuando llega; los goles del directo casados con los del acta, con el minuto dentro y fuera del margen; los minutos del directo, y los del acta en juvenil y senior |
+| Añadidos a `acta-*.feature` | Apuntar dos horas antes de la hora de comienzo, y no antes; el marcador provisional «sin confirmar» y el oficial cuando llega; los goles del directo casados con los del acta, con el minuto dentro y fuera del margen; los minutos del directo, y los del acta en juvenil y senior |
 
 **Lo que no tiene escenario**: el cálculo de los minutos caso a caso y el casado de los goles caso a caso (pruebas del
 servidor); el guardado en el móvil sin red (pruebas de piezas).
@@ -253,7 +254,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 
 | Paso | Qué |
 |---|---|
-| `AD.1` | El margen de una hora (`D-164`): la regla en el dominio y la configuración en caliente. Pruebas primero |
+| `AD.1` | El margen de dos horas (`D-164`): la regla en el dominio, fija en el código. Pruebas primero |
 | `AD.2` | El reloj (`D-166`, `D-168`): guardar y leer la hora real de cada «Comienzo» y «Fin»; catálogo, censo y README del backend |
 | `AD.3` | El reenvío sin repetir (`D-165`) en goles, tarjetas, convocatoria y reloj |
 | `AD.4` | Los minutos al pulsar «Fin partido» (`D-169`), con `D-147` en juvenil y senior. Mutación del cálculo |
@@ -292,7 +293,8 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | Paso | Qué | Commit |
 |------|-----|--------|
 | `AD.0` | Las once decisiones, este plan y las bitácoras (`D-164` a `D-169`, `DW-46` a `DW-50`); el directo en el mapa de pantallas | `e8e1faa` |
-| — | La web de «Duraciones del partido» entra en esta fase (`AD.7`), a petición del desarrollador; sus tipos ya compilan | — |
+| — | La web de «Duraciones del partido» entra en esta fase (`AD.7`), a petición del desarrollador; sus tipos ya compilan | `70b2e1a` |
+| `AD.1` | **El acta se abre dos horas antes de la hora de comienzo** (`D-164`): `Kickoff.reportIsOpen`, con `reportOpensMinutesEarly = 120` fijo en el código; sin hora, sin margen. La convocatoria con «Jugado», los goles y las tarjetas la usan; la ingesta sigue preguntando por el acta con `hasStarted`. El 422 `MATCH_NOT_STARTED` dice «Aún no se puede apuntar el partido», y el catálogo, las dos horas. Pruebas: el dominio (el margen, con hora y sin ella) y los tres casos de uso dos horas antes; el «antes» de las pruebas pasa a 2 h 01 min antes. La batería entera en verde: **1480** en el XML (1477 + 3 omitidos) | — |
 
 ---
 

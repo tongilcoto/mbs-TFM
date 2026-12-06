@@ -3017,9 +3017,9 @@ paths:
         convocatoria entera se registra repitiendo la llamada por cada jugador (D-44) — no hay alta masiva,
         y el porqué está en esa decisión. **«No convocado» no se apunta**: es no tener fila (D-134).
 
-        **Qué estado se puede apuntar depende de la hora de comienzo** (D-133, punto 4; D-134, punto 3):
-        antes, `convocado_sin_minutos`, `baja_medica` o `sancionado`; desde la hora de comienzo, también
-        `jugado`. Sin hora, cuenta el final del día.
+        **Qué estado se puede apuntar depende de la hora de comienzo** (D-133, punto 4; D-134, punto 3;
+        D-164): antes, `convocado_sin_minutos`, `baja_medica` o `sancionado`; desde dos horas antes de la
+        hora de comienzo, también `jugado`. Sin hora, cuenta el final del día, sin margen.
 
         **`minutes` solo se admite con `status = jugado`** (D-42), y de 1 a 120 (D-134). Un jugador que no
         jugó no jugó cero minutos: no jugó, y el promedio se calcula sobre los partidos jugados.
@@ -3064,7 +3064,7 @@ paths:
             - la temporada está **archivada** (`SEASON_ARCHIVED`);
             - **el equipo del apunte no es propio o no disputa ese partido** (`TEAM_NOT_IN_MATCH`, D-128);
             - **el jugador no es del club en esa temporada** (`PLAYER_NOT_IN_SEASON`, D-128);
-            - `jugado` **antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133);
+            - `jugado` **más de dos horas antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133, D-164);
             - `minutes` con un `status` distinto de `jugado` (D-42), o fuera de 1 a 120 (D-134); o el dorsal
               fuera de 1 a 99 (`INVALID_VALUE`, con el campo).
 
@@ -3109,7 +3109,7 @@ paths:
         la unicidad *(jugador, partido)*.
 
         **Qué cambios de estado valen** (D-134, punto 3; 422 `STATUS_CHANGE_NOT_ALLOWED` si no): solo
-        `convocado_sin_minutos` ↔ `jugado`, y solo desde la hora de comienzo. Pasar entre `baja_medica`,
+        `convocado_sin_minutos` ↔ `jugado`, y solo desde dos horas antes de la hora de comienzo. Pasar entre `baja_medica`,
         `sancionado` y los otros dos es borrar la fila y volver a apuntarla.
 
         **Pasar de `jugado` a `convocado_sin_minutos` borra los minutos** (R7.3, P4): el estado nuevo no los
@@ -3259,8 +3259,8 @@ paths:
 
         **No exige que exista la convocatoria** del jugador en ese partido (D-46).
 
-        **Desde la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137): con ella cargada
-        las tarjetas son las de la federación, y no se añaden.
+        **Desde dos horas antes de la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137,
+        D-164): con ella cargada las tarjetas son las de la federación, y no se añaden.
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -3296,7 +3296,7 @@ paths:
               (`SEASON_ARCHIVED`);
             - el equipo de la tarjeta no es propio o no disputa el partido (`TEAM_NOT_IN_MATCH`), o el
               jugador no es del club en esa temporada (`PLAYER_NOT_IN_SEASON`, D-128);
-            - antes de la **hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4), o con el **acta
+            - **más de dos horas antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4; D-164), o con el **acta
               cargada** (`MATCH_REPORT_LOADED`, D-137);
             - `isSecondYellow` sin `roja`, o con una amarilla suelta ya registrada, que queda absorbida por
               la expulsión (`LOOSE_YELLOW_EXISTS`, D-45);
@@ -3662,8 +3662,8 @@ paths:
         **Solo es obligatorio el equipo que marca** (D-135, punto 7): nada obligatorio que la federación
         pueda no traer. Un gol con `matchId` y `scoringTeamId` es una fila válida.
 
-        **Desde la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137): con ella
-        cargada, los goles son los de la federación, y no se añaden.
+        **Desde dos horas antes de la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137,
+        D-164): con ella cargada, los goles son los de la federación, y no se añaden.
 
         **No se valida contra el marcador** (D-53): el resultado es de la federación y estos goles son
         entrada manual y parcial. Que no cuadren es lo normal, no un error.
@@ -3693,7 +3693,7 @@ paths:
               **archivada** (`SEASON_ARCHIVED`);
             - `scoringTeamId` **no es uno de los dos equipos** del partido, o **ninguno de los dos es
               propio** — el detalle manual solo existe donde juega el club (`TEAM_NOT_IN_MATCH`, §3.7);
-            - antes de la **hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4), o con el **acta
+            - **más de dos horas antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4; D-164), o con el **acta
               cargada** (`MATCH_REPORT_LOADED`, D-137);
             - el **goleador o el asistente no son del club en esa temporada** (`PLAYER_NOT_IN_SEASON`,
               D-128); o hay goleador **del lado que no es del club** (`INVALID_VALUE` en `scorerPlayerId`, o
@@ -5292,7 +5292,7 @@ components:
         - **`convocado_sin_minutos`**: estuvo en la convocatoria y no consta que jugara. La web lo rotula
           «Convocado» antes de la hora de comienzo y «Convocado sin minutos» después (D-134, punto 2): es un
           solo valor. Es lo que pone la carga del acta al suplente sin cambio (D-132).
-        - **`jugado`**: jugó; solo desde la hora de comienzo, y el único que admite minutos (D-42).
+        - **`jugado`**: jugó; solo desde dos horas antes de la hora de comienzo (D-164), y el único que admite minutos (D-42).
         - **`baja_medica`** y **`sancionado`**: no pudo ir.
 
         **«No convocado» no es un valor: es no tener fila** (D-134, punto 1). Con el acta cargada sola, las

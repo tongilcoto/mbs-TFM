@@ -45,8 +45,9 @@ public enum DomainError: Error, Equatable, Sendable {
     /// partido** (`D-128`). **422** con `PLAYER_NOT_IN_SEASON`.
     case playerNotInSeason(player: String)
 
-    /// Algo que solo se apunta **desde la hora de comienzo**: «Jugado», un gol o una
-    /// tarjeta (`D-133`, punto 4). **422** con `MATCH_NOT_STARTED`.
+    /// Algo que solo se apunta **desde dos horas antes de la hora de comienzo**:
+    /// «Jugado», un gol o una tarjeta (`D-133`, punto 4; `D-164`). **422** con
+    /// `MATCH_NOT_STARTED`.
     case matchNotStarted
 
     /// Un gol o una tarjeta nuevos **con el acta ya cargada**: son los que trajo

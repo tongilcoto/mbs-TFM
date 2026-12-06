@@ -36,6 +36,31 @@ struct MatchReportTests {
         #expect(kickoff.hasStarted(on: Self.instant(iso)) == started)
     }
 
+    // ── Desde cuándo se apunta el acta (D-164) ──────────────────────────────
+
+    @Test("el acta se abre dos horas antes de la hora de comienzo")
+    func reportOpensTwoHoursEarly() {
+        #expect(Kickoff.reportOpensMinutesEarly == 120)
+    }
+
+    @Test("con hora, se apunta desde dos horas antes, en Madrid", arguments: [
+        ("2026-05-18T07:59:59Z", false),  // 09:59:59 en Madrid (CEST), con el partido a las 12:00
+        ("2026-05-18T08:00:00Z", true),   // 10:00
+    ])
+    func withTimeOpensTwoHoursEarly(_ iso: String, _ open: Bool) {
+        let kickoff = Kickoff(date: Self.may18, time: WallClockTime(hour: 12, minute: 0))
+        #expect(kickoff.reportIsOpen(on: Self.instant(iso)) == open)
+    }
+
+    @Test("sin hora, sin margen: desde el final del día de Madrid", arguments: [
+        ("2026-05-18T21:59:59Z", false),  // 23:59:59 en Madrid
+        ("2026-05-18T22:00:00Z", true),   // las 00:00 del día siguiente
+    ])
+    func withoutTimeOpensAtTheEndOfTheDay(_ iso: String, _ open: Bool) {
+        let kickoff = Kickoff(date: Self.may18)
+        #expect(kickoff.reportIsOpen(on: Self.instant(iso)) == open)
+    }
+
     // ── Los minutos jugados, el minuto y el comentario ──────────────────────
 
     @Test("los minutos jugados van de 1 a 120 (D-134)", arguments: [1, 70, 120])

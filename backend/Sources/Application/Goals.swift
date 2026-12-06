@@ -190,7 +190,7 @@ public struct CreateGoal: Sendable {
         try RosterRules.requireNotArchived(context.season)
         let now = clock.now()
         try MatchReportRules.requireCanAddEntry(
-            started: match.kickoff.hasStarted(on: now),
+            started: match.kickoff.reportIsOpen(on: now),
             reportLoaded: try await r.matches.reportCopies(of: [matchID])[matchID] != nil)
 
         let blank = Goal(

@@ -6103,7 +6103,7 @@ carga: queda a la vista con la marca, y el club lo anula. Lo que queda pendiente
 de las actas con los cambios apuntados (la duración por categoría y federación, y cómo se sabe qué actas los traen),
 que cambiaría [D-132].
 
-**Enmendada por [D-164]** (2026-12-06, fase «Acta en directo»), en el punto 4: todo se apunta **desde una hora antes**
+**Enmendada por [D-164]** (2026-12-06, fase «Acta en directo»), en el punto 4: todo se apunta **desde dos horas antes**
 de la hora de comienzo, también «Jugado», los goles y las tarjetas. **Y por [D-167]**, en el punto 5: un gol del club
 es el mismo que uno del acta con el minuto a ±3 como mucho, y en los del rival sin mirar el goleador.
 
@@ -6873,7 +6873,7 @@ penaltis** (van en su punto, `zone.penalti`). `shotSide` y `zone` siguen como es
 **Lo que se asume a cambio.** Las nueve cifras no suman lo mismo que `zone`: les faltan las faltas directas y los
 goles sin lado del remate.
 
-### D-164 · Se puede apuntar el partido desde una hora antes de su hora de comienzo (enmienda a [D-133])
+### D-164 · Se puede apuntar el partido desde dos horas antes de su hora de comienzo (enmienda a [D-133])
 
 **Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisiones 1 y 2 del plan). Con el directo, los
 titulares se marcan en el campo antes de empezar, y el partido puede empezar antes de lo apuntado. Hoy, antes de la
@@ -6882,9 +6882,11 @@ hora de comienzo solo se apunta la convocatoria sin «Jugado», y los goles y la
 
 **Decisión** (el desarrollador):
 
-1. **Desde una hora antes de la hora de comienzo** se apunta todo: la convocatoria con «Jugado», los goles y las
+1. **Desde dos horas antes de la hora de comienzo** se apunta todo: la convocatoria con «Jugado», los goles y las
    tarjetas. La regla es del servidor, así que vale para el directo y para la web normal.
-2. **La hora de margen**, en la configuración leída en caliente.
+2. **El margen, fijo en el código** (`Kickoff.reportOpensMinutesEarly`, 120): casi nunca cambiará, y un fichero
+   para un número sería excesivo. *(Al construir `AD.1`, el desarrollador lo subió de una hora a dos, para que el
+   entrenador prepare los titulares desde casa, y lo sacó de la configuración.)*
 3. **Sin hora, la regla de siempre**: cuenta como que empieza a las 24:00. El día del partido la hora siempre se sabe;
    si falta, la web del directo lo avisa (`DW-46`).
 4. Con el acta de la Federación cargada, nada nuevo, como antes.
@@ -6895,7 +6897,7 @@ hora de comienzo solo se apunta la convocatoria sin «Jugado», y los goles y la
 | La hora exacta, como hasta ahora | El partido que empieza antes de lo apuntado rechazaría sus primeros goles |
 | Sin hora, abrir todo el día | No pasa: el día del partido la hora se sabe |
 
-**Lo que se asume a cambio.** La web normal también deja apuntar goles una hora antes.
+**Lo que se asume a cambio.** La web normal también deja apuntar goles dos horas antes.
 
 ### D-165 · Un reenvío del directo no graba dos veces lo mismo
 
@@ -6948,7 +6950,7 @@ goleador.
 2. **Cada gol se casa con uno solo, el de minuto más cercano.**
 3. **Al casarlos, manda el acta** en el minuto y en el goleador del rival; lo que el club apuntó de más (tipo de
    jugada, zona, asistencia, parte del cuerpo…) se queda.
-4. **El margen**, en la configuración leída en caliente.
+4. **El margen, fijo en el código**, como el de [D-164].
 5. Lo que no case, como hasta ahora: el gol del acta se crea y el del club se queda, para que lo revise.
 
 | Opción | Por qué se descarta |

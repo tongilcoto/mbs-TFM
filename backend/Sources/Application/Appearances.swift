@@ -296,7 +296,7 @@ public struct CreateAppearance: Sendable {
         try MatchReportRules.requirePlayer(player.id, inSeason: player.seasonID, matchSeason: context.season.id)
 
         let now = clock.now()
-        try MatchReportRules.requireCanRecord(command.status, started: context.match.kickoff.hasStarted(on: now))
+        try MatchReportRules.requireCanRecord(command.status, started: context.match.kickoff.reportIsOpen(on: now))
         let shirt = try command.shirtNumber.map(ShirtNumber.init)
         let minutes = try command.minutes.map(MinutesPlayed.init)
         try MatchReportRules.requireMinutes(minutes, for: command.status)
@@ -353,7 +353,7 @@ public struct UpdateAppearance: Sendable {
         let now = clock.now()
         let status = command.status ?? row.status
         try MatchReportRules.requireChange(
-            from: row.status, to: status, started: context.match.kickoff.hasStarted(on: now))
+            from: row.status, to: status, started: context.match.kickoff.reportIsOpen(on: now))
         // Lo que trajo el acta no baja (enmienda a `D-134`, R7.16).
         try MatchReportRules.requireKeepsReport(status, reportStatus: try await r.reportStatus(of: row))
         // Unos minutos que llegan con un estado que no es «Jugado» no se tiran

@@ -142,6 +142,12 @@ struct GoalUseCaseTests {
         }
     }
 
+    @Test("dos horas antes de la hora ya se apunta (D-164)")
+    func fromTwoHoursBefore() async throws {
+        let s = try await A.seed()
+        _ = try await Self.create(s, at: A.opening).execute(matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields())
+    }
+
     @Test("un equipo que no juega el partido, o un partido entre rivales, no valen")
     func teamAndMatchMustFit() async throws {
         let s = try await A.seed()

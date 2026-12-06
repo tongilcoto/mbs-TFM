@@ -68,6 +68,12 @@ struct CardUseCaseTests {
         }
     }
 
+    @Test("dos horas antes de la hora ya se apunta (D-164)")
+    func fromTwoHoursBefore() async throws {
+        let s = try await A.seed()
+        _ = try await Self.create(s, at: A.opening).execute(Self.command(s, .amarilla))
+    }
+
     @Test("una de cada tipo: la amarilla repetida es un 409, y la roja convive con ella")
     func oneOfEachType() async throws {
         let s = try await A.seed()

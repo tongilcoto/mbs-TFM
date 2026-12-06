@@ -196,7 +196,7 @@ flowchart TB
     R -->|"☰ de cada partido, o la competición de la cabecera"| J
     PL --> JUG
     E --> JUG
-    ACTA -.->|"«Directo», desde una hora antes (por decidir)"| DIR
+    ACTA -.->|"«Directo», desde dos horas antes (por decidir)"| DIR
     NF --> P
 
     classDef hecha fill:#1f6f43,stroke:#5bd38a,color:#fff
