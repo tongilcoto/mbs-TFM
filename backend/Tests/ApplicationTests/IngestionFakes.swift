@@ -40,6 +40,8 @@ actor IngestionStore {
     var appearances: [Appearance] = []
     var deletedAppearances: [Appearance] = []
     var reportCopies: [MatchID: MatchReportCopy] = [:]
+    /// El reloj del directo de cada partido (`D-166`); sin entrada, vacío.
+    var clocks: [MatchID: MatchClock] = [:]
     /// R7.7: los goles, y los borrados aparte.
     var goals: [Goal] = []
     var deletedGoals: [Goal] = []
@@ -104,6 +106,10 @@ actor IngestionStore {
     func saveReportCopy(_ copy: MatchReportCopy, for match: MatchID) {
         writes += 1
         reportCopies[match] = copy
+    }
+    func saveClock(_ clock: MatchClock, for match: MatchID) {
+        writes += 1
+        clocks[match] = clock
     }
     func save(_ value: Goal) { upsert(&goals, value) { $0.id == value.id } }
     func save(_ value: Card) { upsert(&cards, value) { $0.id == value.id } }
@@ -344,6 +350,8 @@ struct FakeMatchRepository: MatchRepository {
     func saveReportCopy(_ copy: MatchReportCopy, for match: MatchID) async throws {
         await store.saveReportCopy(copy, for: match)
     }
+    func clock(of match: MatchID) async throws -> MatchClock { await store.clocks[match] ?? .empty }
+    func saveClock(_ clock: MatchClock, for match: MatchID) async throws { await store.saveClock(clock, for: match) }
 }
 
 /// La convocatoria (R7.6). En el orden del adaptador: por dorsal, los que no tienen

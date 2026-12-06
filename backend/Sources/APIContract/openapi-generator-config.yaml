@@ -64,6 +64,7 @@ filter:
     - deletePlayerPhoto       # R6.9 — quitar la foto de la fila y del perfil; el fichero, si ya no lo usa nadie
     - getPlayerPhotoFile      # R6.9 — el fichero, si el enlace firmado vale (D-117); solo con la carpeta del disco
     - syncTeamRoster          # R6.14 — sincronizar la plantilla con la federación: solo añade, solo en la en curso (D-120)
+    - recordClockMark         # AD.2 — una marca del reloj del directo, con la hora del móvil; vale la primera (D-166, D-168)
     - getMatch                # R7.6 — la cabecera del acta: el partido, la fecha de la carga y los que el club ha quitado (D-134)
     - listAppearances         # R7.6 — la convocatoria de un partido o el historial de un jugador; sin fila, «no convocado» (D-134)
     - getAppearance           # R7.6 — una convocatoria, con si ha cambiado respecto al acta
@@ -112,3 +113,4 @@ filter:
     - IngestionSkipReason
     - NamesDictionarySkipReason
     - SanctionReason
+    - ClockMark

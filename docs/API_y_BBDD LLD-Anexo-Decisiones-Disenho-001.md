@@ -6938,6 +6938,20 @@ aguantar si se bloquea el móvil o se recarga la página, y el minuto de cada ev
 **Lo que se asume a cambio.** Un «Comienzo» pulsado tarde deja los minutos de esa parte corridos, hasta que se
 corrigen en la oficina.
 
+**Cómo quedó al construirlo** (`AD.2`, 2026-12-06, visto con el desarrollador):
+
+- **Las cuentas no usan el reloj, sino el minuto de cada evento**, que el móvil calcula con el reloj al tocar y se
+  guarda con el evento. Los minutos de cada jugador ([D-169]) y el casado de los goles ([D-167]) salen de esos
+  minutos. Por eso **corregir es corregir el evento** en la web normal (goles, tarjetas y minutos jugados ya se
+  corrigen; el minuto de un cambio, desde `AD.4`), y tocar después las horas del reloj no arreglaría nada.
+- **Cuatro columnas en `matches`** (`first_half_started_at`, `first_half_ended_at`, `second_half_started_at`,
+  `second_half_ended_at`), como la copia del acta: `save` no las toca, y la ingesta del calendario no las pisa. Se
+  escriben con `COALESCE`: una que ya tiene hora no cambia, tampoco con dos móviles a la vez ([D-168]).
+- **`PUT /v1/matches/{id}/clock/{mark}`** con la hora del toque (`at`). Como un gol: partido del club, temporada sin
+  archivar, acta abierta a esa hora ([D-164]) y sin cargar; fuera de orden, `INVALID_VALUE`. Una marca ya apuntada
+  responde 200 como estaba, también si entretanto se cargó el acta ([D-165]).
+- **El detalle del partido lleva `clock`**, y la web normal lo enseña de solo lectura (`DW-51`).
+
 ### D-167 · Al cargar el acta, un gol del club se casa con el suyo con un margen de minutos (enmienda a [D-133])
 
 **Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 5 del plan). La carga da un gol por ya

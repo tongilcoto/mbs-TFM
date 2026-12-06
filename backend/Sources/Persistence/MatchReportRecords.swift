@@ -476,6 +476,71 @@ extension FluentMatchRepository {
     }
 }
 
+extension FluentMatchRepository {
+    /// Con SQL y no con el modelo, como la copia del acta: `MatchRecord` no lleva las cuatro columnas del reloj, para
+    /// que `save` —la ingesta del calendario— no pueda pisarlas.
+    public func clock(of match: MatchID) async throws -> MatchClock {
+        guard let sql = database as? any SQLDatabase else {
+            throw PersistenceError.schemaHelperNeedsSQL(helper: "clock", object: MatchRecord.schema)
+        }
+        guard let row = try await sql.raw("""
+            SELECT first_half_started_at, first_half_ended_at, second_half_started_at, second_half_ended_at
+            FROM \(ident: MatchRecord.schema) WHERE id = \(bind: match.raw)
+            """).first() else { return .empty }
+        return MatchClock(
+            firstHalfStart: try row.decode(column: "first_half_started_at", as: Date?.self),
+            firstHalfEnd: try row.decode(column: "first_half_ended_at", as: Date?.self),
+            secondHalfStart: try row.decode(column: "second_half_started_at", as: Date?.self),
+            secondHalfEnd: try row.decode(column: "second_half_ended_at", as: Date?.self))
+    }
+
+    /// **`COALESCE`: una columna que ya tiene hora se queda** (`D-168`), también si dos móviles escriben a la vez.
+    public func saveClock(_ clock: MatchClock, for match: MatchID) async throws {
+        guard let sql = database as? any SQLDatabase else {
+            throw PersistenceError.schemaHelperNeedsSQL(helper: "saveClock", object: MatchRecord.schema)
+        }
+        try await sql.raw("""
+            UPDATE \(ident: MatchRecord.schema) SET
+                first_half_started_at = COALESCE(first_half_started_at, \(bind: clock.firstHalfStart)),
+                first_half_ended_at = COALESCE(first_half_ended_at, \(bind: clock.firstHalfEnd)),
+                second_half_started_at = COALESCE(second_half_started_at, \(bind: clock.secondHalfStart)),
+                second_half_ended_at = COALESCE(second_half_ended_at, \(bind: clock.secondHalfEnd))
+            WHERE id = \(bind: match.raw)
+            """).run()
+    }
+}
+
+/// **La migración 32ª** (`AD.2`): el reloj del directo ([D-166]), cuatro columnas en `matches`, anulables: «sin
+/// pulsar» es nulo. Las escribe solo `saveClock`. Cada marca pide la anterior, como en el dominio.
+public struct AddMatchClockColumns: AsyncMigration {
+    public init() {}
+
+    public func prepare(on database: any Database) async throws {
+        try await database.schema(MatchRecord.schema)
+            .field("first_half_started_at", .datetime)
+            .field("first_half_ended_at", .datetime)
+            .field("second_half_started_at", .datetime)
+            .field("second_half_ended_at", .datetime)
+            .update()
+        try await database.checkConstraint(
+            table: MatchRecord.schema, name: "chk_matches_clock_in_order",
+            expression: """
+                (first_half_ended_at IS NULL OR first_half_started_at IS NOT NULL) \
+                AND (second_half_started_at IS NULL OR first_half_ended_at IS NOT NULL) \
+                AND (second_half_ended_at IS NULL OR second_half_started_at IS NOT NULL)
+                """)
+    }
+
+    public func revert(on database: any Database) async throws {
+        try await database.schema(MatchRecord.schema)
+            .deleteField("second_half_ended_at")
+            .deleteField("second_half_started_at")
+            .deleteField("first_half_ended_at")
+            .deleteField("first_half_started_at")
+            .update()
+    }
+}
+
 // ── Los goles (R7.7) ─────────────────────────────────────────────────────────
 
 /// Un enumerado guardado, vuelto a leer: uno que no es del catálogo es la base

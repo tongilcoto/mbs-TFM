@@ -2048,6 +2048,61 @@ paths:
 
     # Sin PATCH ni DELETE: lo que aporta el club son los HIJOS del partido, no sus campos (D-21).
 
+  /matches/{matchId}/clock/{mark}:
+    parameters:
+      - $ref: '#/components/parameters/MatchId'
+      - name: mark
+        in: path
+        required: true
+        description: La marca del reloj del directo que se apunta, en el orden en que se pulsan.
+        schema:
+          $ref: '#/components/schemas/ClockMark'
+
+    put:
+      tags: [Matches]
+      operationId: recordClockMark
+      summary: Apunta una marca del reloj del directo
+      description: |
+        **El reloj del directo** (AD.2, D-166): la hora real de cada «Comienzo» y «Fin» de las dos partes,
+        **la del toque en el móvil** (`at`), que puede llegar tarde si no había cobertura (D-165). El minuto de
+        cada gol, tarjeta o cambio lo pone el móvil con este reloj; las cuentas usan el minuto de cada evento, no
+        estas horas.
+
+        **Vale la primera** (D-168): si la marca ya tiene hora, no cambia, y se responde 200 con el reloj como
+        está. Un reenvío o un segundo móvil no son un error. **No se corrige** (D-166).
+
+        Como un gol o una tarjeta: solo en un partido del club (entre rivales, 404 `MATCH_NOT_FOUND`, D-130), con
+        el acta abierta **a la hora `at`** (dos horas antes de la hora de comienzo, D-164) y sin el acta cargada.
+
+        Requiere **rol elevado** (§7.3).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordClockMarkRequest'
+      responses:
+        '200':
+          description: El reloj del partido, con la marca apuntada, o como estaba si ya la tenía.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchClock'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: |
+            `at` es de antes de abrirse el acta (`MATCH_NOT_STARTED`, D-164); el acta ya está cargada
+            (`MATCH_REPORT_LOADED`, D-137); la temporada está archivada (`SEASON_ARCHIVED`); o la marca va fuera
+            de orden: falta la anterior, o `at` es anterior a ella (`INVALID_VALUE`, con el campo `mark` o `at`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
   # ──────────────────────────── Standings (§5.1) ────────────────────────────
   /standings:
     get:
@@ -6626,7 +6681,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/MatchResponse'
         - type: object
-          required: [removedFromReport, matchDurationMinutes, minutesFromReport, reportOpensAt]
+          required: [removedFromReport, matchDurationMinutes, minutesFromReport, reportOpensAt, clock]
           properties:
             removedFromReport:
               type: array
@@ -6667,6 +6722,55 @@ components:
                 siguiente**. Antes, esas operaciones dan 422 `MATCH_NOT_STARTED`. La web lo usa para no repetir la
                 regla.
               examples: ['2025-10-04T14:00:00Z']
+            clock:
+              $ref: '#/components/schemas/MatchClock'
+
+    ClockMark:
+      type: string
+      enum: [first_half_start, first_half_end, second_half_start, second_half_end]
+      x-enum-names:
+        first_half_start: Comienzo de la 1ª parte
+        first_half_end: Fin de la 1ª parte
+        second_half_start: Comienzo de la 2ª parte
+        second_half_end: Fin del partido
+      description: |
+        **Las cuatro marcas del reloj del directo** (D-166), en el orden en que se pulsan: comienzo y fin de la
+        1ª parte, comienzo y fin de la 2ª. Cada una pide la anterior.
+
+    RecordClockMarkRequest:
+      type: object
+      additionalProperties: false
+      required: [at]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: La hora del toque en el móvil, no la de llegada (D-165).
+          examples: ['2025-10-04T16:02:31Z']
+
+    MatchClock:
+      type: object
+      description: |
+        **El reloj del directo** de un partido (D-166): la hora de cada marca, tomada en el móvil; nula mientras
+        no se haya pulsado. La web normal lo enseña de solo lectura.
+      required: [firstHalfStartedAt, firstHalfEndedAt, secondHalfStartedAt, secondHalfEndedAt]
+      properties:
+        firstHalfStartedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
+        firstHalfEndedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
+        secondHalfStartedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
+        secondHalfEndedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
 
     ReportLineupEntry:
       type: object

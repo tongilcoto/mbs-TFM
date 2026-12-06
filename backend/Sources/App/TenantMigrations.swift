@@ -159,6 +159,9 @@ public enum TenantMigrations {
             // ([D-154]). Altera `absences` con una FK a `cards`, las dos ya
             // aplicadas: al final ([D-90]).
             AddCardToAbsences(),
+            // AD.2: el reloj del directo ([D-166]), cuatro columnas en `matches`,
+            // ya aplicada: al final ([D-90]).
+            AddMatchClockColumns(),
         ]
     }
 }

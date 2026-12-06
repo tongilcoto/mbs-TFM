@@ -32,7 +32,34 @@ extension APIHandler {
             value2: .init(removedFromReport: detail.removedFromReport.map { $0.toResponse() },
                           matchDurationMinutes: detail.matchDurationMinutes,
                           minutesFromReport: detail.minutesFromReport,
-                          reportOpensAt: detail.reportOpensAt)))))
+                          reportOpensAt: detail.reportOpensAt,
+                          clock: detail.clock.toResponse())))))
+    }
+
+    /// `PUT /v1/matches/{id}/clock/{mark}` (AD.2): una marca del reloj del directo (`D-166`). Un id que no es UUID no
+    /// es de ningún partido: 404, como en `getMatch`.
+    public func recordClockMark(_ input: Operations.recordClockMark.Input) async throws
+        -> Operations.recordClockMark.Output
+    {
+        let actor = try actors.currentActor()
+        let id: MatchID
+        do {
+            id = MatchID(raw: try Self.uuid(input.path.matchId, field: "matchId"))
+        } catch let error as InvalidUUID {
+            return .notFound(.init(body: .application_problem_plus_json(
+                Self.problem(status: 404, code: .MATCH_NOT_FOUND, title: "Partido desconocido",
+                             detail: error.value))))
+        }
+        let at: Date
+        switch input.body {
+        case .json(let json): at = json.at
+        }
+        let mark = input.path.mark.toDomain()
+        let clock = try await unitOfWork.withRepositories(actor: actor) { r in
+            try await RecordClockMark(matches: r.matches, competitions: r.competitions, seasons: r.seasons,
+                                      teams: r.teams).execute(matchID: id, mark: mark, at: at)
+        }
+        return .ok(.init(body: .json(clock.toResponse())))
     }
 
     public func listAppearances(_ input: Operations.listAppearances.Input) async throws
@@ -205,6 +232,24 @@ extension Components.Schemas.AppearanceStatus {
         case .jugado: .jugado
         case .baja_medica: .bajaMedica
         case .sancionado: .sancionado
+        }
+    }
+}
+
+extension MatchClock {
+    func toResponse() -> Components.Schemas.MatchClock {
+        .init(firstHalfStartedAt: firstHalfStart, firstHalfEndedAt: firstHalfEnd,
+              secondHalfStartedAt: secondHalfStart, secondHalfEndedAt: secondHalfEnd)
+    }
+}
+
+extension Components.Schemas.ClockMark {
+    func toDomain() -> MatchClock.Mark {
+        switch self {
+        case .first_half_start: .firstHalfStart
+        case .first_half_end: .firstHalfEnd
+        case .second_half_start: .secondHalfStart
+        case .second_half_end: .secondHalfEnd
         }
     }
 }

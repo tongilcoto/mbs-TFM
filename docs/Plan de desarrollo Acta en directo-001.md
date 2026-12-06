@@ -257,9 +257,9 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 |---|---|
 | `AD.1` | El margen de dos horas (`D-164`): la regla en el dominio, fija en el código. Pruebas primero |
 | `AD.1b` | El detalle del partido dice desde cuándo se apunta (`reportOpensAt`), para que la web no repita la regla |
-| `AD.2` | El reloj (`D-166`, `D-168`): guardar y leer la hora real de cada «Comienzo» y «Fin»; catálogo, censo y README del backend |
+| `AD.2` | El reloj (`D-166`, `D-168`): guardar y leer la hora real de cada «Comienzo» y «Fin»; catálogo, censo y README del backend. Diseño visto con el desarrollador: cuatro columnas en `matches`, `PUT …/clock/{mark}` con la hora del móvil, vale la primera |
 | `AD.3` | El reenvío sin repetir (`D-165`) en goles, tarjetas, convocatoria y reloj |
-| `AD.4` | Los minutos al pulsar «Fin partido» (`D-169`), con `D-147` en juvenil y senior. Mutación del cálculo |
+| `AD.4` | Los minutos al pulsar «Fin partido» (`D-169`), con `D-147` en juvenil y senior. **El minuto de un cambio se corrige desde la web normal, y los minutos del jugador se recalculan** (pedido al construir `AD.2`). Mutación del cálculo |
 | `AD.5` | El casado de los goles en la carga del acta (`D-167`). Mutación del casado |
 | `AD.6` | El cierre de la fase B: mutación, tests y censo |
 
@@ -267,7 +267,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 
 | Paso | Qué |
 |---|---|
-| `AD.7` | **La web de «Duraciones del partido»** (su §7): el aviso de los minutos con `minutesFromReport` (`MatchScreen.vue`, `minutesNotice`), sus pruebas de piezas, sus escenarios otra vez en verde y `DW-35` al día. Y **la web normal deja de calcular cuándo se abre el acta**: usa `reportOpensAt` (`report.ts`, `hasStarted`) |
+| `AD.7` | **La web de «Duraciones del partido»** (su §7): el aviso de los minutos con `minutesFromReport` (`MatchScreen.vue`, `minutesNotice`), sus pruebas de piezas, sus escenarios otra vez en verde y `DW-35` al día. Y **la web normal deja de calcular cuándo se abre el acta**: usa `reportOpensAt` (`report.ts`, `hasStarted`); y **el reloj en el acta, de solo lectura**, con la nota de que se tomó desde el móvil (`DW-51`) |
 | — | La ficha de las pantallas del móvil, con lo de §6 |
 | `AD.8` | Por dónde se entra, y los titulares |
 | `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
@@ -298,6 +298,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | — | La web de «Duraciones del partido» entra en esta fase (`AD.7`), a petición del desarrollador; sus tipos ya compilan | `70b2e1a` |
 | `AD.1` | **El acta se abre dos horas antes de la hora de comienzo** (`D-164`): `Kickoff.reportIsOpen`, con `reportOpensMinutesEarly = 120` fijo en el código; sin hora, sin margen. La convocatoria con «Jugado», los goles y las tarjetas la usan; la ingesta sigue preguntando por el acta con `hasStarted`. El 422 `MATCH_NOT_STARTED` dice «Aún no se puede apuntar el partido», y el catálogo, las dos horas. Pruebas: el dominio (el margen, con hora y sin ella) y los tres casos de uso dos horas antes; el «antes» de las pruebas pasa a 2 h 01 min antes. La batería entera en verde: **1480** en el XML (1477 + 3 omitidos) | — |
 | `AD.1b` | **El detalle del partido dice desde cuándo se apunta**: `reportOpensAt`, obligatorio (`D-164`), con `Kickoff.reportOpensAt` (con hora, dos horas antes; sin hora, las 00:00 de Madrid del día siguiente), para que la web no repita la regla; la web lo usará en `AD.7`. Pruebas: el dominio, el caso de uso y por HTTP. La batería entera en verde: **1482** (1479 + 3 omitidos); censo en verde; la web compila y sus pruebas del acta pasan | — |
+| `AD.2` | **El reloj del directo** (`D-166`, `D-168`): `MatchClock` en el dominio (cuatro marcas en orden; vale la primera); **la migración 32ª**, cuatro columnas en `matches` (`first_half_started_at`…), con un `CHECK` de orden, escritas con `COALESCE` para que no se pisen; `PUT /v1/matches/{id}/clock/{mark}` (`recordClockMark`) con la hora del móvil, y `clock` en el detalle del partido. Como un gol: partido del club, temporada sin archivar, acta abierta a esa hora y sin cargar; una marca ya apuntada responde 200 como estaba, también tras cargarse el acta. Pruebas: el dominio, el caso de uso y por HTTP (las cuatro marcas, el reenvío, fuera de orden, antes de abrirse, entre rivales); las de integridad, con 32 migraciones y 55 `CHECK`. La batería entera en verde: **1498** (1495 + 3 omitidos); censo en verde | — |
 
 ---
 

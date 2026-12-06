@@ -192,6 +192,8 @@ struct AppearanceEndpointTests {
                 #expect(detail.value2.minutesFromReport == false, "cadete: su federación no apunta los cambios (D-160)")
                 // El 4 de octubre a las 18:00 de Madrid (16:00 UTC): se abre dos horas antes (D-164).
                 #expect(detail.value2.reportOpensAt == (try Date("2025-10-04T14:00:00Z", strategy: .iso8601)))
+                #expect(detail.value2.clock.firstHalfStartedAt == nil, "sin marcas, el reloj vacío (D-166)")
+                #expect(detail.value2.clock.secondHalfEndedAt == nil)
             }
         }
     }
@@ -455,6 +457,72 @@ struct AppearanceEndpointTests {
             try await Self.send(app, .DELETE, "/v1/appearances/\(id)") { (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .notFound)
                 #expect(try Self.code(response) == "APPEARANCE_NOT_FOUND")
+            }
+        }
+    }
+
+    // ── El reloj del directo (AD.2) ─────────────────────────────────────────
+
+    @Test("PUT de una marca la apunta con la hora del móvil, y getMatch la lleva (D-166)")
+    func recordClockMark() async throws {
+        try await Self.withSeededClub { app, s in
+            try await Self.send(app, .PUT, "/v1/matches/\(s.played)/clock/first_half_start",
+                                json: #"{"at": "2025-10-04T16:02:00Z"}"#) { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
+                let clock = try Self.decode(Components.Schemas.MatchClock.self, response)
+                #expect(clock.firstHalfStartedAt == (try Date("2025-10-04T16:02:00Z", strategy: .iso8601)))
+                #expect(clock.firstHalfEndedAt == nil)
+            }
+            // Otra vez, con otra hora: vale la primera, y no es un error (D-168).
+            try await Self.send(app, .PUT, "/v1/matches/\(s.played)/clock/first_half_start",
+                                json: #"{"at": "2025-10-04T16:09:00Z"}"#) { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
+                let clock = try Self.decode(Components.Schemas.MatchClock.self, response)
+                #expect(clock.firstHalfStartedAt == (try Date("2025-10-04T16:02:00Z", strategy: .iso8601)))
+            }
+            // Las otras tres, en orden.
+            for (mark, at) in [("first_half_end", "16:38"), ("second_half_start", "16:52"), ("second_half_end", "17:29")] {
+                try await Self.send(app, .PUT, "/v1/matches/\(s.played)/clock/\(mark)",
+                                    json: #"{"at": "2025-10-04T\#(at):00Z"}"#) { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == .ok, "\(mark)")
+                }
+            }
+            try await Self.send(app, .GET, "/v1/matches/\(s.played)") { (response: TestingHTTPResponse) async throws in
+                let detail = try Self.decode(Components.Schemas.MatchDetailResponse.self, response)
+                let clock = detail.value2.clock
+                #expect(clock.firstHalfStartedAt == (try Date("2025-10-04T16:02:00Z", strategy: .iso8601)))
+                #expect(clock.firstHalfEndedAt == (try Date("2025-10-04T16:38:00Z", strategy: .iso8601)))
+                #expect(clock.secondHalfStartedAt == (try Date("2025-10-04T16:52:00Z", strategy: .iso8601)))
+                #expect(clock.secondHalfEndedAt == (try Date("2025-10-04T17:29:00Z", strategy: .iso8601)))
+            }
+        }
+    }
+
+    @Test("lo que el reloj no admite es 422, con su código", arguments: [
+        ("fuera de orden", "INVALID_VALUE"),
+        ("antes de abrirse el acta", "MATCH_NOT_STARTED"),
+    ])
+    func recordClockMarkRejections(_ case: String, _ code: String) async throws {
+        try await Self.withSeededClub { app, s in
+            let (mark, at) = `case` == "fuera de orden"
+                ? ("second_half_start", "2025-10-04T17:00:00Z") : ("first_half_start", "2025-10-04T13:59:00Z")
+            try await Self.send(app, .PUT, "/v1/matches/\(s.played)/clock/\(mark)",
+                                json: #"{"at": "\#(at)"}"#) { (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try Self.code(response) == code)
+            }
+        }
+    }
+
+    @Test("el reloj de un partido entre rivales, o de un id que no es UUID, es 404 MATCH_NOT_FOUND (D-130)")
+    func recordClockMarkNotFound() async throws {
+        try await Self.withSeededClub { app, s in
+            for id in ["\(s.rivals)", "x"] {
+                try await Self.send(app, .PUT, "/v1/matches/\(id)/clock/first_half_start",
+                                    json: #"{"at": "2025-10-04T16:02:00Z"}"#) { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == .notFound)
+                    #expect(try Self.code(response) == "MATCH_NOT_FOUND")
+                }
             }
         }
     }

@@ -1165,6 +1165,17 @@ contando los goles apuntados**, con la marca «sin confirmar»; con él, el ofic
 
 **Lo que se asume a cambio.** Si en el directo se olvida un gol, el provisional sale mal hasta que llega el oficial.
 
+### DW-51 · En el acta, el reloj del directo, de solo lectura
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», al diseñar `AD.2`). El servidor guarda la hora de cada
+«Comienzo» y «Fin» del directo (`D-166`). ¿La ve la web normal, y se corrige?
+
+**Decisión** (el desarrollador): **la página del acta enseña las cuatro horas, de solo lectura, diciendo que se han
+tomado desde el móvil**. De momento no se corrigen: las cuentas usan el minuto de cada evento, y es el evento lo que se
+corrige.
+
+**Lo que se asume a cambio.** Un «Comienzo» pulsado tarde se ve en el acta, pero se arregla evento a evento.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1196,3 +1207,4 @@ contando los goles apuntados**, con la marca «sin confirmar»; con él, el ofic
 [DW-48]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-49]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-50]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-51]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

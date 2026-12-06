@@ -136,6 +136,14 @@ public protocol MatchRepository: Sendable {
     /// **Escribe la copia del acta** en el partido (R7.12, `D-133` punto 3): con ella queda marcado como cargado, y
     /// la pasada de actas ya no lo vuelve a pedir. Solo la escribe la carga.
     func saveReportCopy(_ copy: MatchReportCopy, for match: MatchID) async throws
+
+    /// **El reloj del directo** del partido (`D-166`), vacío si no tiene ninguna marca. Como la copia del acta, `save`
+    /// no lo toca: la ingesta del calendario no lo pisa.
+    func clock(of match: MatchID) async throws -> MatchClock
+
+    /// Escribe el reloj del partido. **Una marca que ya tiene hora no se pisa** (`D-168`), tampoco si dos móviles
+    /// llegan a la vez.
+    func saveClock(_ clock: MatchClock, for match: MatchID) async throws
 }
 
 /// Puerto de salida de `IngestionRun` (§4.3): **el registro de las pasadas**.

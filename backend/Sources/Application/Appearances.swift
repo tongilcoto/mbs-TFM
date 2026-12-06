@@ -102,6 +102,8 @@ public struct GetMatch: Sendable {
         public let minutesFromReport: Bool
         /// Desde cuándo se puede apuntar el partido (`D-164`): la web no repite la regla.
         public let reportOpensAt: Date
+        /// El reloj del directo (`D-166`): la hora de cada «Comienzo» y «Fin», tomada en el móvil.
+        public let clock: MatchClock
     }
 
     public func execute(actor: ActorContext, id: MatchID) async throws -> Detail {
@@ -123,15 +125,16 @@ public struct GetMatch: Sendable {
             throw ApplicationError.matchNotFound(id: "\(id)")
         }
         let duration = try await duration(of: match)
+        let clock = try await matches.clock(of: id)
         guard let copy = try await matches.reportCopies(of: [id])[id] else {
             return Detail(line: line, reportLoadedAt: nil, removedFromReport: [],
                           matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
-                          reportOpensAt: match.kickoff.reportOpensAt)
+                          reportOpensAt: match.kickoff.reportOpensAt, clock: clock)
         }
         let rows = try await appearances.list(matchID: id, teamID: nil)
         return Detail(line: line, reportLoadedAt: copy.loadedAt, removedFromReport: copy.removed(keeping: rows),
                       matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
-                      reportOpensAt: match.kickoff.reportOpensAt)
+                      reportOpensAt: match.kickoff.reportOpensAt, clock: clock)
     }
 
     /// Por la federación del club, la modalidad y la categoría de la competición (`D-145`, `D-160`).
