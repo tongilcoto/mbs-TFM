@@ -580,7 +580,19 @@ fase D.
 
 ### D · Los escenarios en verde y el cierre (`feature/r10-estadisticas-tests-1`)
 
-*(Se apuntan al cerrar la fase C.)*
+*(Apuntados el 2026-12-06, al cerrar la fase C, que se fusionó en el PR #68.)* Faltan por definir 161 pasos de 59
+escenarios (con los ejemplos). Uno por fichero, de menos a más. Los datos de antes de cada escenario, por la API; lo
+que la API no deja, por los comandos; SQL, lo último. Un desajuste entre los escenarios y la web que salga al definir
+los pasos, se plantea en su paso.
+
+| Paso | Qué |
+|---|---|
+| `R10.18` | **`acta-goles.feature` en verde**: los 6 que faltan, «En propia puerta» con su jugada y «Nuestro portero» |
+| `R10.19` | **`estadisticas.feature` en verde** (16 con los ejemplos), con axe en los dos modos. «Tras falta» pasa a «Tras una falta», el nombre del catálogo; y lo que el área haya cambiado con la decisión 18 (la portería sin cifras, las nueve casillas) |
+| `R10.20` | **`plantilla.feature` en verde**: los 10 de las cifras, el ⚠ y «Sanción a» |
+| `R10.21` | **`jugador.feature` en verde**: los 8 de las cifras y los goles de la ficha |
+| `R10.22` | **`sanciones.feature` en verde** (19 con los ejemplos), con axe en los dos modos: los avisos, «Apuntar sanción», la sanción abierta (decisiones 13 y 14) y el ⚠ de las ausencias |
+| `R10.23` | **El cierre**: la pasada entera, en segundo plano; el mapa de pantallas de 🚧 R10 a ✅ R10; la fila de la R10 en el plan del backoffice; `AGENTS.md`; el estado de este plan; y la descripción del PR |
 
 ---
 
