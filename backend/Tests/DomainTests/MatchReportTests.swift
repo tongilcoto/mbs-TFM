@@ -36,6 +36,56 @@ struct MatchReportTests {
         #expect(kickoff.hasStarted(on: Self.instant(iso)) == started)
     }
 
+    // ── Desde cuándo se apunta el acta (D-164) ──────────────────────────────
+
+    @Test("el acta se abre dos horas antes de la hora de comienzo")
+    func reportOpensTwoHoursEarly() {
+        #expect(Kickoff.reportOpensMinutesEarly == 120)
+    }
+
+    @Test("con hora, se apunta desde dos horas antes, en Madrid", arguments: [
+        ("2026-05-18T07:59:59Z", false),  // 09:59:59 en Madrid (CEST), con el partido a las 12:00
+        ("2026-05-18T08:00:00Z", true),   // 10:00
+    ])
+    func withTimeOpensTwoHoursEarly(_ iso: String, _ open: Bool) {
+        let kickoff = Kickoff(date: Self.may18, time: WallClockTime(hour: 12, minute: 0))
+        #expect(kickoff.reportIsOpen(on: Self.instant(iso)) == open)
+    }
+
+    @Test("sin hora, sin margen: desde el final del día de Madrid", arguments: [
+        ("2026-05-18T21:59:59Z", false),  // 23:59:59 en Madrid
+        ("2026-05-18T22:00:00Z", true),   // las 00:00 del día siguiente
+    ])
+    func withoutTimeOpensAtTheEndOfTheDay(_ iso: String, _ open: Bool) {
+        let kickoff = Kickoff(date: Self.may18)
+        #expect(kickoff.reportIsOpen(on: Self.instant(iso)) == open)
+    }
+
+    @Test("el instante en que se abre: con hora, dos horas antes; sin hora, el final del día de Madrid")
+    func reportOpensAt() {
+        let withTime = Kickoff(date: Self.may18, time: WallClockTime(hour: 12, minute: 0))
+        #expect(withTime.reportOpensAt == Self.instant("2026-05-18T08:00:00Z"))
+        #expect(Kickoff(date: Self.may18).reportOpensAt == Self.instant("2026-05-18T22:00:00Z"))
+    }
+
+    // ── Casar un gol del club con el del acta (D-167) ───────────────────────
+
+    @Test("el margen es de 3 minutos; sin minuto los dos, son iguales; con uno solo, no", arguments: [
+        (40, 37, 3), (40, 40, 0), (37, 40, 3),
+    ])
+    func goalMinuteDistanceWithinTheMargin(_ club: Int, _ report: Int, _ distance: Int) throws {
+        #expect(MatchReportRules.goalMinutesMargin == 3)
+        #expect(MatchReportRules.goalMinuteDistance(try MatchMinute(club), try MatchMinute(report)) == distance)
+        #expect(MatchReportRules.goalMinuteDistance(nil, nil) == 0)
+    }
+
+    @Test("a más de 3, o con un solo minuto, no caben")
+    func goalMinuteDistanceOutsideTheMargin() throws {
+        #expect(MatchReportRules.goalMinuteDistance(try MatchMinute(36), try MatchMinute(40)) == nil)
+        #expect(MatchReportRules.goalMinuteDistance(nil, try MatchMinute(40)) == nil)
+        #expect(MatchReportRules.goalMinuteDistance(try MatchMinute(40), nil) == nil)
+    }
+
     // ── Los minutos jugados, el minuto y el comentario ──────────────────────
 
     @Test("los minutos jugados van de 1 a 120 (D-134)", arguments: [1, 70, 120])

@@ -64,6 +64,7 @@ filter:
     - deletePlayerPhoto       # R6.9 — quitar la foto de la fila y del perfil; el fichero, si ya no lo usa nadie
     - getPlayerPhotoFile      # R6.9 — el fichero, si el enlace firmado vale (D-117); solo con la carpeta del disco
     - syncTeamRoster          # R6.14 — sincronizar la plantilla con la federación: solo añade, solo en la en curso (D-120)
+    - recordClockMark         # AD.2 — una marca del reloj del directo, con la hora del móvil; vale la primera (D-166, D-168)
     - getMatch                # R7.6 — la cabecera del acta: el partido, la fecha de la carga y los que el club ha quitado (D-134)
     - listAppearances         # R7.6 — la convocatoria de un partido o el historial de un jugador; sin fila, «no convocado» (D-134)
     - getAppearance           # R7.6 — una convocatoria, con si ha cambiado respecto al acta
@@ -79,6 +80,10 @@ filter:
     - getCard                 # R7.8 — una tarjeta
     - createCard              # R7.8 — apuntar una tarjeta con el equipo del partido (D-128); la segunda amarilla, una roja (D-45)
     - updateCard              # R7.8 — corregir; en una del acta, solo el comentario (D-136)
+    - listSubstitutions       # AD.4a — los cambios del directo de un partido, por minuto (D-169)
+    - createSubstitution      # AD.4a — un cambio: salen y entran sin emparejar; con el id del móvil (D-165, D-169)
+    - updateSubstitution      # AD.4a — corregir el minuto de un cambio, desde la web normal
+    - deleteSubstitution      # AD.4a — deshacer un cambio entero (DW-48)
     - deleteCard              # R7.8 — borrar una tarjeta del club; una del acta no se borra (D-137)
     - listTeamReinforcements  # R7.9 — los refuerzos de la plantilla, ya contados: la operación 89 (D-128)
     - listAbsences            # R8.7 — las de un jugador o las de una plantilla, por inicio, con los filtros active y type
@@ -112,3 +117,4 @@ filter:
     - IngestionSkipReason
     - NamesDictionarySkipReason
     - SanctionReason
+    - ClockMark

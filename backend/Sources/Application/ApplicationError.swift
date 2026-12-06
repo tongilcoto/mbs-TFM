@@ -100,6 +100,9 @@ public enum ApplicationError: Error, Equatable, Sendable {
     /// La tarjeta que designa la ruta no existe, o está borrada (R7.8). 404.
     case cardNotFound(id: String)
 
+    /// El cambio del directo que designa la ruta no existe, o está deshecho (AD.4a). 404.
+    case substitutionNotFound(id: String)
+
     /// La ausencia que designa la ruta no existe, o está borrada (R8.6). 404.
     case absenceNotFound(id: String)
 

@@ -4,6 +4,9 @@ public import Domain
 public protocol CardRepository: Sendable {
     func find(_ id: CardID) async throws -> Card?
 
+    /// Por su id, **también si está borrada** (`D-165`): el reenvío de una tarjeta ya deshecha no la vuelve a crear.
+    func findIncludingDeleted(_ id: CardID) async throws -> Card?
+
     /// Las de un partido, acotadas al equipo si se pide, y al jugador si se pide (las
     /// dos puertas se combinan, `D-47`). **Por minuto**, las que no tienen al final.
     func list(matchID: MatchID, teamID: TeamID?, playerID: PlayerID?) async throws -> [Card]

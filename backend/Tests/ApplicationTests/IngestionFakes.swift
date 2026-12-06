@@ -40,12 +40,17 @@ actor IngestionStore {
     var appearances: [Appearance] = []
     var deletedAppearances: [Appearance] = []
     var reportCopies: [MatchID: MatchReportCopy] = [:]
+    /// El reloj del directo de cada partido (`D-166`); sin entrada, vacío.
+    var clocks: [MatchID: MatchClock] = [:]
     /// R7.7: los goles, y los borrados aparte.
     var goals: [Goal] = []
     var deletedGoals: [Goal] = []
     /// R7.8: las tarjetas, y las borradas aparte.
     var cards: [Card] = []
     var deletedCards: [Card] = []
+    /// AD.4a: los cambios del directo, y los deshechos.
+    var substitutions: [Substitution] = []
+    var deletedSubstitutions: [Substitution] = []
 
     /// **Cuántas escrituras ha recibido el almacén**, sea cual sea la tabla.
     ///
@@ -105,8 +110,18 @@ actor IngestionStore {
         writes += 1
         reportCopies[match] = copy
     }
+    func saveClock(_ clock: MatchClock, for match: MatchID) {
+        writes += 1
+        clocks[match] = clock
+    }
     func save(_ value: Goal) { upsert(&goals, value) { $0.id == value.id } }
     func save(_ value: Card) { upsert(&cards, value) { $0.id == value.id } }
+    func save(_ value: Substitution) { upsert(&substitutions, value) { $0.id == value.id } }
+    func deleteSubstitution(_ id: SubstitutionID) {
+        guard let index = substitutions.firstIndex(where: { $0.id == id }) else { return }
+        writes += 1
+        deletedSubstitutions.append(substitutions.remove(at: index))
+    }
     func deleteCard(_ id: CardID) {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
         writes += 1
@@ -344,6 +359,8 @@ struct FakeMatchRepository: MatchRepository {
     func saveReportCopy(_ copy: MatchReportCopy, for match: MatchID) async throws {
         await store.saveReportCopy(copy, for: match)
     }
+    func clock(of match: MatchID) async throws -> MatchClock { await store.clocks[match] ?? .empty }
+    func saveClock(_ clock: MatchClock, for match: MatchID) async throws { await store.saveClock(clock, for: match) }
 }
 
 /// La convocatoria (R7.6). En el orden del adaptador: por dorsal, los que no tienen
@@ -355,6 +372,9 @@ struct FakeMatchRepository: MatchRepository {
 struct FakeGoalRepository: GoalRepository {
     let store: IngestionStore
     func find(_ id: GoalID) async throws -> Goal? { await store.goals.first { $0.id == id } }
+    func findIncludingDeleted(_ id: GoalID) async throws -> Goal? {
+        await (store.goals + store.deletedGoals).first { $0.id == id }
+    }
     func list(_ filter: GoalFilter, page: Int, perPage: Int) async throws -> (goals: [Goal], total: Int) {
         let rows = await store.goals.filter { goal in
             (filter.matchID == nil || goal.matchID == filter.matchID)
@@ -379,6 +399,9 @@ struct FakeGoalRepository: GoalRepository {
 struct FakeCardRepository: CardRepository {
     let store: IngestionStore
     func find(_ id: CardID) async throws -> Card? { await store.cards.first { $0.id == id } }
+    func findIncludingDeleted(_ id: CardID) async throws -> Card? {
+        await (store.cards + store.deletedCards).first { $0.id == id }
+    }
     func list(matchID: MatchID, teamID: TeamID?, playerID: PlayerID?) async throws -> [Card] {
         await store.cards
             .filter { $0.matchID == matchID && (teamID == nil || $0.teamID == teamID)
@@ -390,9 +413,30 @@ struct FakeCardRepository: CardRepository {
     func delete(_ id: CardID) async throws { await store.deleteCard(id) }
 }
 
+/// Los cambios del directo (AD.4a), por minuto y en el orden en que se guardaron, como el adaptador.
+struct FakeSubstitutionRepository: SubstitutionRepository {
+    let store: IngestionStore
+    func find(_ id: SubstitutionID) async throws -> Substitution? { await store.substitutions.first { $0.id == id } }
+    func findIncludingDeleted(_ id: SubstitutionID) async throws -> Substitution? {
+        await (store.substitutions + store.deletedSubstitutions).first { $0.id == id }
+    }
+    func list(matchID: MatchID, teamID: TeamID?) async throws -> [Substitution] {
+        await store.substitutions
+            .filter { $0.matchID == matchID && (teamID == nil || $0.teamID == teamID) }
+            .enumerated()
+            .sorted { ($0.element.minute.value, $0.offset) < ($1.element.minute.value, $1.offset) }
+            .map(\.element)
+    }
+    func save(_ substitution: Substitution) async throws { await store.save(substitution) }
+    func delete(_ id: SubstitutionID) async throws { await store.deleteSubstitution(id) }
+}
+
 struct FakeAppearanceRepository: AppearanceRepository {
     let store: IngestionStore
     func find(_ id: AppearanceID) async throws -> Appearance? { await store.appearances.first { $0.id == id } }
+    func findIncludingDeleted(_ id: AppearanceID) async throws -> Appearance? {
+        await (store.appearances + store.deletedAppearances).first { $0.id == id }
+    }
     func list(matchID: MatchID, teamID: TeamID?) async throws -> [Appearance] {
         await store.appearances
             .filter { $0.matchID == matchID && (teamID == nil || $0.teamID == teamID) }
@@ -537,6 +581,7 @@ struct FakeRepositories: Repositories {
     var cards: any CardRepository { FakeCardRepository(store: store) }
     var absences: any AbsenceRepository { FakeAbsenceRepository() }
     var sanctionBrackets: any SanctionBracketRepository { FakeSanctionBracketRepository() }
+    var substitutions: any SubstitutionRepository { FakeSubstitutionRepository(store: store) }
 }
 
 /// **Ordena igual que el adaptador Fluent**, y por lo mismo que su hermano de

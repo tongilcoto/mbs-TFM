@@ -446,8 +446,6 @@ struct IngestMatchReportsLoadTests {
         #expect(goals.allSatisfy { $0.fromReport })
     }
 
-    /// Con otro minuto no es el mismo: se queda repetido y lo borra el club, que puede porque no es del acta
-    /// (`D-133`, lo que se asume; `D-137`, punto 3).
     /// `D-131`: el acta solo dice si es penalti o en propia puerta. Si no dice nada, el tipo que puso el club se queda.
     @Test("el gol que ya apuntó el club, sin tipo en el acta, conserva el tipo del club")
     func clubGoalKeepsItsPlayType() async throws {
@@ -469,16 +467,44 @@ struct IngestMatchReportsLoadTests {
         #expect(kept.fromReport && kept.playType == .trasCorner)
     }
 
-    @Test("con otro minuto, el del club se queda como del club, y el del acta entra aparte")
-    func otherMinuteIsAnotherGoal() async throws {
+    // ── El margen de minutos (D-167, AD.5) ──────────────────────────────────
+
+    /// Un gol del club ya guardado, para casarlo con el del acta.
+    static func clubGoal(_ f: T.Fixture, _ match: Match, team: Team, scorer: PlayerID?, minute: Int,
+                         zone: GoalZone? = nil) async throws -> Goal {
+        let goal = Goal(id: GoalID(raw: UUID()), matchID: match.id, scoringTeamID: team.id,
+                        concedingTeamID: team.id == f.cadeteA.id ? f.rival.id : f.cadeteA.id, scorer: scorer,
+                        minute: try MatchMinute(minute), zone: zone, createdAt: Self.now, updatedAt: Self.now)
+        await f.store.save(goal)
+        return goal
+    }
+
+    @Test("con el minuto a ±3, es el mismo gol: pasa a ser del acta, con el minuto del acta y el desglose del club (D-167)")
+    func withinTheMarginIsTheSameGoal() async throws {
         let f = try await T.seed()
         try await Self.markSynced(f, f.cadeteA)
         let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
         let match = try await T.match(f, code: "1")
-        let club = Goal(id: GoalID(raw: UUID()), matchID: match.id, scoringTeamID: f.cadeteA.id,
-                        concedingTeamID: f.rival.id, scorer: juan.row?.id, minute: try MatchMinute(39),
-                        createdAt: Self.now, updatedAt: Self.now)
-        await f.store.save(club)
+        let club = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 37, zone: .areaChica)
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([Self.player(.home, "11", "GARCÍA, JUAN")],
+                                                   goals: [Self.goal(.home, "11", minute: 40)]))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let goals = await f.store.goals
+        #expect(goals.count == 1)
+        let kept = try #require(goals.first)
+        #expect(kept.id == club.id && kept.fromReport && kept.minute?.value == 40 && kept.zone == .areaChica)
+    }
+
+    @Test("a más de 3 minutos no es el mismo: el del club se queda como del club, y el del acta entra aparte")
+    func outsideTheMarginIsAnotherGoal() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
+        let match = try await T.match(f, code: "1")
+        let club = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 36)
         let client = T.ReportClient()
         client.reports["1"] = .success(Self.report([Self.player(.home, "11", "GARCÍA, JUAN")],
                                                    goals: [Self.goal(.home, "11", minute: 40)]))
@@ -488,6 +514,83 @@ struct IngestMatchReportsLoadTests {
         let goals = await f.store.goals
         #expect(goals.count == 2)
         #expect(goals.first { $0.id == club.id }?.fromReport == false)
+    }
+
+    @Test("cada gol del acta se casa con el del club de minuto más cercano; los dos de 30 y 33 no se cruzan")
+    func theClosestOneWins() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
+        let match = try await T.match(f, code: "1")
+        let early = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 30)
+        let late = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 33)
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([Self.player(.home, "11", "GARCÍA, JUAN")],
+                                                   goals: [Self.goal(.home, "11", minute: 32), Self.goal(.home, "11", minute: 31)]))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let goals = await f.store.goals
+        #expect(goals.count == 2)
+        #expect(goals.first { $0.id == late.id }?.minute?.value == 32)
+        #expect(goals.first { $0.id == early.id }?.minute?.value == 31)
+    }
+
+    @Test("en empate de distancia gana el de minuto más bajo: el 32 del acta se casa con el 30, no con el 34")
+    func aTieGoesToTheEarlierMinute() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
+        let match = try await T.match(f, code: "1")
+        let late = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 34)
+        let early = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 30)
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([Self.player(.home, "11", "GARCÍA, JUAN")],
+                                                   goals: [Self.goal(.home, "11", minute: 32)]))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let goals = await f.store.goals
+        let kept = try #require(goals.first { $0.id == early.id })
+        #expect(kept.fromReport && kept.minute?.value == 32)
+        #expect(goals.first { $0.id == late.id }?.fromReport == false)
+    }
+
+    @Test("con otro goleador, aunque sea el mismo minuto, no es el mismo gol")
+    func anotherScorerIsAnotherGoal() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
+        _ = try await Self.profile(f, "Luis López", code: "12", team: f.cadeteA)
+        let match = try await T.match(f, code: "1")
+        _ = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 40)
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report(
+            [Self.player(.home, "11", "GARCÍA, JUAN"), Self.player(.home, "12", "LÓPEZ, LUIS")],
+            goals: [Self.goal(.home, "12", minute: 40)]))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        #expect(await f.store.goals.count == 2)
+    }
+
+    @Test("en un gol del rival no se mira el goleador: el «Jugador rival» del directo es la propia puerta del acta, a nombre de Juan")
+    func aRivalGoalIgnoresTheScorer() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
+        let match = try await T.match(f, code: "1")
+        let club = try await Self.clubGoal(f, match, team: f.rival, scorer: nil, minute: 20)
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([Self.player(.home, "11", "GARCÍA, JUAN")],
+                                                   goals: [Self.goal(.away, "11", minute: 22, ownGoal: true)]))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let goals = await f.store.goals
+        #expect(goals.count == 1)
+        let kept = try #require(goals.first)
+        #expect(kept.id == club.id && kept.scorer == juan.row?.id && kept.ownGoal && kept.minute?.value == 22)
     }
 
     /// `D-138`, punto 4: el gol del jugador que no se cargó entra sin goleador.

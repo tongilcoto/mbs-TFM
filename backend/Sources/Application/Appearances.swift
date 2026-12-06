@@ -100,6 +100,10 @@ public struct GetMatch: Sendable {
         /// Si la carga del acta calcula los minutos de cada jugador: su línea dice «sí» (`D-158`, `D-160`). Si no,
         /// se apuntan a mano, y la web lo avisa (`DW-35`).
         public let minutesFromReport: Bool
+        /// Desde cuándo se puede apuntar el partido (`D-164`): la web no repite la regla.
+        public let reportOpensAt: Date
+        /// El reloj del directo (`D-166`): la hora de cada «Comienzo» y «Fin», tomada en el móvil.
+        public let clock: MatchClock
     }
 
     public func execute(actor: ActorContext, id: MatchID) async throws -> Detail {
@@ -121,13 +125,16 @@ public struct GetMatch: Sendable {
             throw ApplicationError.matchNotFound(id: "\(id)")
         }
         let duration = try await duration(of: match)
+        let clock = try await matches.clock(of: id)
         guard let copy = try await matches.reportCopies(of: [id])[id] else {
             return Detail(line: line, reportLoadedAt: nil, removedFromReport: [],
-                          matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport)
+                          matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
+                          reportOpensAt: match.kickoff.reportOpensAt, clock: clock)
         }
         let rows = try await appearances.list(matchID: id, teamID: nil)
         return Detail(line: line, reportLoadedAt: copy.loadedAt, removedFromReport: copy.removed(keeping: rows),
-                      matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport)
+                      matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
+                      reportOpensAt: match.kickoff.reportOpensAt, clock: clock)
     }
 
     /// Por la federación del club, la modalidad y la categoría de la competición (`D-145`, `D-160`).
@@ -260,6 +267,8 @@ public struct CreateAppearance: Sendable {
     }
 
     public struct Command: Sendable {
+        /// El que pone el móvil (`D-165`); sin él, lo pone el servidor.
+        public let id: AppearanceID?
         public let playerID: PlayerID
         public let matchID: MatchID
         public let teamID: TeamID
@@ -267,8 +276,9 @@ public struct CreateAppearance: Sendable {
         public let shirtNumber: Int?
         public let minutes: Int?
 
-        public init(playerID: PlayerID, matchID: MatchID, teamID: TeamID, status: AppearanceStatus,
-                    shirtNumber: Int? = nil, minutes: Int? = nil) {
+        public init(id: AppearanceID? = nil, playerID: PlayerID, matchID: MatchID, teamID: TeamID,
+                    status: AppearanceStatus, shirtNumber: Int? = nil, minutes: Int? = nil) {
+            self.id = id
             self.playerID = playerID
             self.matchID = matchID
             self.teamID = teamID
@@ -279,6 +289,15 @@ public struct CreateAppearance: Sendable {
     }
 
     public func execute(_ command: Command) async throws -> AppearanceLine {
+        try await record(command).value
+    }
+
+    /// Con **el id que pone el móvil** (`D-165`): si ya hay una fila con él, también quitada, no se crea otra y se
+    /// devuelve la que hay, sin el 409 del jugador ya convocado.
+    public func record(_ command: Command) async throws -> Recorded<AppearanceLine> {
+        if let id = command.id, let existing = try await r.appearances.findIncludingDeleted(id) {
+            return Recorded(try await r.line(existing), created: false)
+        }
         // **422 y no 404**: el partido, el equipo y el jugador llegan en el cuerpo.
         let context = try await r.context(of: command.matchID) {
             .referenceNotFound(field: "matchId", id: "\($0)")
@@ -296,7 +315,7 @@ public struct CreateAppearance: Sendable {
         try MatchReportRules.requirePlayer(player.id, inSeason: player.seasonID, matchSeason: context.season.id)
 
         let now = clock.now()
-        try MatchReportRules.requireCanRecord(command.status, started: context.match.kickoff.hasStarted(on: now))
+        try MatchReportRules.requireCanRecord(command.status, started: context.match.kickoff.reportIsOpen(on: now))
         let shirt = try command.shirtNumber.map(ShirtNumber.init)
         let minutes = try command.minutes.map(MinutesPlayed.init)
         try MatchReportRules.requireMinutes(minutes, for: command.status)
@@ -307,11 +326,11 @@ public struct CreateAppearance: Sendable {
             throw ApplicationError.playerAlreadyConvoked(player: "\(player.id)", match: "\(command.matchID)")
         }
         let appearance = Appearance(
-            id: AppearanceID(raw: ids.next()), playerID: player.id, matchID: command.matchID,
+            id: command.id ?? AppearanceID(raw: ids.next()), playerID: player.id, matchID: command.matchID,
             teamID: command.teamID, status: command.status, shirtNumber: shirt, minutes: minutes,
             createdAt: now, updatedAt: now)
         try await r.appearances.save(appearance)
-        return try await r.line(appearance)
+        return Recorded(try await r.line(appearance), created: true)
     }
 }
 
@@ -353,7 +372,7 @@ public struct UpdateAppearance: Sendable {
         let now = clock.now()
         let status = command.status ?? row.status
         try MatchReportRules.requireChange(
-            from: row.status, to: status, started: context.match.kickoff.hasStarted(on: now))
+            from: row.status, to: status, started: context.match.kickoff.reportIsOpen(on: now))
         // Lo que trajo el acta no baja (enmienda a `D-134`, R7.16).
         try MatchReportRules.requireKeepsReport(status, reportStatus: try await r.reportStatus(of: row))
         // Unos minutos que llegan con un estado que no es «Jugado» no se tiran

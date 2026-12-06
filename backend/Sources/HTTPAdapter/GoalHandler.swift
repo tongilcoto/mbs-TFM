@@ -67,8 +67,9 @@ extension APIHandler {
         switch input.body {
         case .json(let json): body = json
         }
-        let (matchID, teamID, fields): (MatchID, TeamID, GoalFields)
+        let (goalID, matchID, teamID, fields): (GoalID?, MatchID, TeamID, GoalFields)
         do {
+            goalID = try body.id.map { GoalID(raw: try Self.uuid($0, field: "id")) }
             matchID = MatchID(raw: try Self.uuid(body.matchId, field: "matchId"))
             teamID = TeamID(raw: try Self.uuid(body.scoringTeamId, field: "scoringTeamId"))
             fields = try Self.goalFields(
@@ -80,11 +81,13 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let (clock, ids) = (self.clock, self.ids)
-        let goal = try await unitOfWork.withRepositories(actor: actor) { r in
+        let recorded = try await unitOfWork.withRepositories(actor: actor) { r in
             try await CreateGoal(repositories: Self.goalRepositories(r), clock: clock, ids: ids)
-                .execute(matchID: matchID, scoringTeamID: teamID, fields)
+                .record(id: goalID, matchID: matchID, scoringTeamID: teamID, fields)
         }
-        return .created(.init(body: .json(goal.toResponse())))
+        // El reenvío del móvil, con un id ya apuntado: 200 con el que había (D-165).
+        guard recorded.created else { return .ok(.init(body: .json(recorded.value.toResponse()))) }
+        return .created(.init(body: .json(recorded.value.toResponse())))
     }
 
     public func updateGoal(_ input: Operations.updateGoal.Input) async throws -> Operations.updateGoal.Output {

@@ -54,9 +54,10 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `PUT /v1/players/{id}/photo` · `DELETE /v1/players/{id}/photo`                        | Backoffice R6.9 |
 | `GET /v1/player-photos/{fichero}?expires=&signature=`                                 | Backoffice R6.9: la foto, por su enlace firmado (`D-117`) |
 | `POST /v1/teams/{id}/registrations/{seasonId}/roster-sync`                            | Backoffice R6.14: sincronizar la plantilla con la federación, solo en la temporada en curso (`D-120`) |
-| `GET /v1/matches/{id}`                                                                | Backoffice R7.6: la cabecera del acta, con la fecha de la carga y los que el club ha quitado (`D-134`) |
+| `GET /v1/matches/{id}`                                                                | Backoffice R7.6: la cabecera del acta, con la fecha de la carga y los que el club ha quitado (`D-134`). Acta en directo AD.1b: `reportOpensAt`, desde cuándo se apunta (`D-164`); AD.2: `clock`, el reloj del directo (`D-166`) |
+| `PUT /v1/matches/{id}/clock/{mark}`                                                   | Acta en directo AD.2: una marca del reloj del directo, con la hora del móvil; vale la primera (`D-166`, `D-168`) |
 | `GET /v1/appearances?matchId=` \| `?playerId=` · `GET /v1/appearances/{id}`           | Backoffice R7.6: la convocatoria; sin fila, «no convocado» (`D-134`) |
-| `POST /v1/appearances` · `PATCH /v1/appearances/{id}` · `DELETE /v1/appearances/{id}` | Backoffice R7.6: apuntar con el equipo del partido (`D-128`) y el estado según la hora (`D-133`); R7.16: lo que trajo el acta no se quita (enmienda a `D-134`) |
+| `POST /v1/appearances` · `PATCH /v1/appearances/{id}` · `DELETE /v1/appearances/{id}` | Backoffice R7.6: apuntar con el equipo del partido (`D-128`) y el estado según la hora (`D-133`); R7.16: lo que trajo el acta no se quita (enmienda a `D-134`). Acta en directo AD.1: desde dos horas antes de la hora de comienzo (`D-164`); AD.3: con el `id` del móvil, un reenvío devuelve 200 con el que hay (`D-165`) |
 | `GET /v1/teams/{id}/registrations/{season}/performance`                             | Backoffice R10.8: el rendimiento del equipo, total, en casa y fuera, con la racha de los 5 últimos partidos con marcador (`D-156`) |
 | `GET /v1/teams/{id}/registrations/{season}/goal-breakdown`                          | Backoffice R10.8: el desglose de los goles marcados y encajados; cada cifra cuenta los goles con ese dato, y cuántos fueron en propia puerta (`D-152`, `D-156`) |
 | `GET /v1/teams/{id}/registrations/{season}/player-stats`                            | Backoffice R10.9: las cifras de cada jugador de la plantilla, solo con este equipo; «Sanción a» con los tramos de hoy y los partidos en que marcó figurando «Convocado sin minutos» (`D-155`, `D-156`) |
@@ -64,9 +65,11 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `GET /v1/sanction-notices?matchId=` \| `?playerId=`                                  | Backoffice R10.10: los avisos de sanción de un partido o de un jugador: el umbral de amarillas, cada roja, sin las que ya tienen sanción ligada; proponen 1 partido (`D-154`, `D-155`). Y en cada ausencia ligada a su tarjeta, `cardCheck` |
 | `GET /v1/league-scorers?competitionId=`                                             | Backoffice R10.7: el ranking de goleadores, paginado; el puesto siempre, sacado de los goles si la federación no lo trae (`D-156`), y el jugador del club en las filas que el conector reconoce (`D-157`) |
 | `GET /v1/goals?…` · `GET /v1/goals/{id}`                                              | Backoffice R7.7: los goles de un partido, un equipo o un jugador, paginados (`D-47`, `D-49`) |
-| `POST /v1/goals` · `PUT /v1/goals/{id}` · `DELETE /v1/goals/{id}`                      | Backoffice R7.7: desde la hora y sin el acta cargada; en uno del acta, lo de la federación queda fijo (`D-135`, `D-137`). R10.5: «en propia puerta» es la marca `ownGoal`, aparte del tipo (`D-152`), y «nuestro portero», `goalkeeperPlayerId`, en los goles que encaja el club (`D-153`) |
+| `POST /v1/goals` · `PUT /v1/goals/{id}` · `DELETE /v1/goals/{id}`                      | Backoffice R7.7: desde la hora y sin el acta cargada; en uno del acta, lo de la federación queda fijo (`D-135`, `D-137`). R10.5: «en propia puerta» es la marca `ownGoal`, aparte del tipo (`D-152`), y «nuestro portero», `goalkeeperPlayerId`, en los goles que encaja el club (`D-153`). Acta en directo AD.1: desde dos horas antes de la hora de comienzo (`D-164`); AD.3: con el `id` del móvil, un reenvío devuelve 200 con el que hay (`D-165`) |
 | `GET /v1/cards?matchId=` \| `?playerId=` · `GET /v1/cards/{id}`                       | Backoffice R7.8: las tarjetas de un partido, de un jugador o de los dos (`D-47`) |
-| `POST /v1/cards` · `PUT /v1/cards/{id}` · `DELETE /v1/cards/{id}`                      | Backoffice R7.8: con el equipo del partido (`D-128`); la segunda amarilla, una roja (`D-45`); en una del acta, solo el comentario (`D-136`) |
+| `POST /v1/cards` · `PUT /v1/cards/{id}` · `DELETE /v1/cards/{id}`                      | Backoffice R7.8: con el equipo del partido (`D-128`); la segunda amarilla, una roja (`D-45`); en una del acta, solo el comentario (`D-136`). Acta en directo AD.1: desde dos horas antes de la hora de comienzo (`D-164`); AD.3: con el `id` del móvil, un reenvío devuelve 200 con el que hay (`D-165`) |
+| `GET /v1/substitutions?matchId=` · `POST /v1/substitutions`                            | Acta en directo AD.4a: los cambios, sin emparejar; con el `id` del móvil (`D-165`, `D-169`) |
+| `PUT /v1/substitutions/{id}` · `DELETE /v1/substitutions/{id}`                         | Acta en directo AD.4a: corregir el minuto desde la web normal; deshacer el cambio entero (`DW-48`) |
 | `GET /v1/teams/{id}/registrations/{seasonId}/reinforcements`                          | Backoffice R7.9: los refuerzos de la plantilla, ya contados (`D-128`, la operación 89) |
 | `GET /v1/absences/{id}` · `POST /v1/absences`                                        | Backoffice R8.6: una ausencia, con `isActive` según el día de hoy (`D-38`, `D-142`); una sin vuelta de cada tipo (`D-39`); en la temporada pasada sí y en la archivada no (`D-140`). R10.6: una sanción guarda la tarjeta que la provocó, `cardId`, del mismo jugador (`D-154`) |
 | `GET /v1/absences?playerId=` \| `?teamId=&seasonId=`                                 | Backoffice R8.7: las de un jugador o las de una plantilla, en una consulta; por inicio, con `active` y `type` (`D-38`, `D-40`) |
@@ -681,7 +684,7 @@ curl -s "http://atleti.localhost:8080/v1/matches?roundId=<id de la jornada>" | j
 ## 5. Los tests
 
 ```sh
-REQUIRE_DB=1 swift test                 # 1382 tests, ~1 min — la forma recomendada
+REQUIRE_DB=1 swift test                 # 1545 tests, ~1 min — la forma recomendada
 swift test                              # igual, pero se SALTA los de BD si Docker está parado
 swift test --filter DomainTests         # nivel 1 · sin Docker
 swift test --filter ApplicationTests    # nivel 2 · sin Docker

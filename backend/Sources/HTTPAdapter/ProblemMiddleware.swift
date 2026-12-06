@@ -150,8 +150,8 @@ public struct ProblemMiddleware: AsyncMiddleware {
 
             case .matchNotStarted:
                 return Problem(status: .unprocessableEntity, code: "MATCH_NOT_STARTED",
-                               title: "El partido no ha empezado",
-                               detail: "antes de la hora de comienzo solo se apunta la convocatoria, sin «Jugado»",
+                               title: "Aún no se puede apuntar el partido",
+                               detail: "hasta dos horas antes de la hora de comienzo solo se apunta la convocatoria, sin «Jugado»",
                                base: typeBaseURI, slug: "match-not-started")
 
             case .matchReportLoaded:
@@ -449,6 +449,11 @@ public struct ProblemMiddleware: AsyncMiddleware {
                 return Problem(status: .notFound, code: "CARD_NOT_FOUND",
                                title: "Tarjeta desconocida", detail: id,
                                base: typeBaseURI, slug: "card-not-found")
+
+            case .substitutionNotFound(let id):
+                return Problem(status: .notFound, code: "SUBSTITUTION_NOT_FOUND",
+                               title: "Cambio desconocido", detail: id,
+                               base: typeBaseURI, slug: "substitution-not-found")
 
             case .absenceNotFound(let id):
                 return Problem(status: .notFound, code: "ABSENCE_NOT_FOUND",

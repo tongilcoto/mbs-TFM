@@ -2048,6 +2048,61 @@ paths:
 
     # Sin PATCH ni DELETE: lo que aporta el club son los HIJOS del partido, no sus campos (D-21).
 
+  /matches/{matchId}/clock/{mark}:
+    parameters:
+      - $ref: '#/components/parameters/MatchId'
+      - name: mark
+        in: path
+        required: true
+        description: La marca del reloj del directo que se apunta, en el orden en que se pulsan.
+        schema:
+          $ref: '#/components/schemas/ClockMark'
+
+    put:
+      tags: [Matches]
+      operationId: recordClockMark
+      summary: Apunta una marca del reloj del directo
+      description: |
+        **El reloj del directo** (AD.2, D-166): la hora real de cada «Comienzo» y «Fin» de las dos partes,
+        **la del toque en el móvil** (`at`), que puede llegar tarde si no había cobertura (D-165). El minuto de
+        cada gol, tarjeta o cambio lo pone el móvil con este reloj; las cuentas usan el minuto de cada evento, no
+        estas horas.
+
+        **Vale la primera** (D-168): si la marca ya tiene hora, no cambia, y se responde 200 con el reloj como
+        está. Un reenvío o un segundo móvil no son un error. **No se corrige** (D-166).
+
+        Como un gol o una tarjeta: solo en un partido del club (entre rivales, 404 `MATCH_NOT_FOUND`, D-130), con
+        el acta abierta **a la hora `at`** (dos horas antes de la hora de comienzo, D-164) y sin el acta cargada.
+
+        Requiere **rol elevado** (§7.3).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordClockMarkRequest'
+      responses:
+        '200':
+          description: El reloj del partido, con la marca apuntada, o como estaba si ya la tenía.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchClock'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: |
+            `at` es de antes de abrirse el acta (`MATCH_NOT_STARTED`, D-164); el acta ya está cargada
+            (`MATCH_REPORT_LOADED`, D-137); la temporada está archivada (`SEASON_ARCHIVED`); o la marca va fuera
+            de orden: falta la anterior, o `at` es anterior a ella (`INVALID_VALUE`, con el campo `mark` o `at`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
   # ──────────────────────────── Standings (§5.1) ────────────────────────────
   /standings:
     get:
@@ -3017,9 +3072,9 @@ paths:
         convocatoria entera se registra repitiendo la llamada por cada jugador (D-44) — no hay alta masiva,
         y el porqué está en esa decisión. **«No convocado» no se apunta**: es no tener fila (D-134).
 
-        **Qué estado se puede apuntar depende de la hora de comienzo** (D-133, punto 4; D-134, punto 3):
-        antes, `convocado_sin_minutos`, `baja_medica` o `sancionado`; desde la hora de comienzo, también
-        `jugado`. Sin hora, cuenta el final del día.
+        **Qué estado se puede apuntar depende de la hora de comienzo** (D-133, punto 4; D-134, punto 3;
+        D-164): antes, `convocado_sin_minutos`, `baja_medica` o `sancionado`; desde dos horas antes de la
+        hora de comienzo, también `jugado`. Sin hora, cuenta el final del día, sin margen.
 
         **`minutes` solo se admite con `status = jugado`** (D-42), y de 1 a 120 (D-134). Un jugador que no
         jugó no jugó cero minutos: no jugó, y el promedio se calcula sobre los partidos jugados.
@@ -3038,6 +3093,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateAppearanceRequest'
       responses:
+        '200':
+          description: Ya había la convocatoria con ese `id` del móvil (D-165), y es lo que se devuelve; no se ha creado nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppearanceResponse'
         '201':
           description: Convocatoria registrada.
           content:
@@ -3064,7 +3125,7 @@ paths:
             - la temporada está **archivada** (`SEASON_ARCHIVED`);
             - **el equipo del apunte no es propio o no disputa ese partido** (`TEAM_NOT_IN_MATCH`, D-128);
             - **el jugador no es del club en esa temporada** (`PLAYER_NOT_IN_SEASON`, D-128);
-            - `jugado` **antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133);
+            - `jugado` **más de dos horas antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133, D-164);
             - `minutes` con un `status` distinto de `jugado` (D-42), o fuera de 1 a 120 (D-134); o el dorsal
               fuera de 1 a 99 (`INVALID_VALUE`, con el campo).
 
@@ -3109,7 +3170,7 @@ paths:
         la unicidad *(jugador, partido)*.
 
         **Qué cambios de estado valen** (D-134, punto 3; 422 `STATUS_CHANGE_NOT_ALLOWED` si no): solo
-        `convocado_sin_minutos` ↔ `jugado`, y solo desde la hora de comienzo. Pasar entre `baja_medica`,
+        `convocado_sin_minutos` ↔ `jugado`, y solo desde dos horas antes de la hora de comienzo. Pasar entre `baja_medica`,
         `sancionado` y los otros dos es borrar la fila y volver a apuntarla.
 
         **Pasar de `jugado` a `convocado_sin_minutos` borra los minutos** (R7.3, P4): el estado nuevo no los
@@ -3259,8 +3320,8 @@ paths:
 
         **No exige que exista la convocatoria** del jugador en ese partido (D-46).
 
-        **Desde la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137): con ella cargada
-        las tarjetas son las de la federación, y no se añaden.
+        **Desde dos horas antes de la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137,
+        D-164): con ella cargada las tarjetas son las de la federación, y no se añaden.
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -3270,6 +3331,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateCardRequest'
       responses:
+        '200':
+          description: Ya había la tarjeta con ese `id` del móvil (D-165), y es lo que se devuelve; no se ha creado nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
         '201':
           description: Tarjeta registrada.
           content:
@@ -3296,7 +3363,7 @@ paths:
               (`SEASON_ARCHIVED`);
             - el equipo de la tarjeta no es propio o no disputa el partido (`TEAM_NOT_IN_MATCH`), o el
               jugador no es del club en esa temporada (`PLAYER_NOT_IN_SEASON`, D-128);
-            - antes de la **hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4), o con el **acta
+            - **más de dos horas antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4; D-164), o con el **acta
               cargada** (`MATCH_REPORT_LOADED`, D-137);
             - `isSecondYellow` sin `roja`, o con una amarilla suelta ya registrada, que queda absorbida por
               la expulsión (`LOOSE_YELLOW_EXISTS`, D-45);
@@ -3404,6 +3471,155 @@ paths:
           description: |
             Es una tarjeta del acta (`LOCKED_BY_MATCH_REPORT`, D-137), o la temporada está archivada
             (`SEASON_ARCHIVED`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+  /substitutions:
+    get:
+      tags: [Matches]
+      operationId: listSubstitutions
+      summary: Lista los cambios del directo de un partido
+      description: |
+        **Los cambios del directo** (AD.4a, D-169) de un partido del club, por minuto y, a igual minuto, en el
+        orden en que se apuntaron. Sin paginación: son pocos. Un partido entre rivales es 404, como el que no
+        existe (D-130).
+      parameters:
+        - name: matchId
+          in: query
+          required: true
+          description: El partido.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Los cambios del partido.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SubstitutionResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+    post:
+      tags: [Matches]
+      operationId: createSubstitution
+      summary: Apunta un cambio del directo
+      description: |
+        **Un cambio** (AD.4a, D-169): en un minuto, los que salen y los que entran de un equipo del club,
+        **sin emparejar** y tantos como salen. Un jugador puede salir y volver a entrar en otro cambio.
+
+        Como un gol: partido del club, equipo propio que lo juega, temporada sin archivar, acta abierta (D-164)
+        y sin cargar. **Los que salen tienen que estar en el campo** en ese minuto (titular es quien tiene
+        «Jugado» y su primer movimiento no es una entrada; la roja saca del campo), y **los que entran,
+        convocados y fuera del campo**. Los que entran con «Convocado sin minutos» pasan a `jugado`.
+
+        **El descuento se guarda como el último minuto de la parte** (30+2' → 30'): la 2ª parte sigue la
+        cuenta (D-161).
+
+        Con el **`id` del móvil** (D-165): si ya hay un cambio con él, también deshecho, no se crea otro y se
+        responde 200 con el que hay.
+
+        Requiere **rol elevado** (§7.3).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubstitutionRequest'
+      responses:
+        '200':
+          description: Ya había un cambio con ese `id` del móvil (D-165), y es lo que se devuelve; no se ha creado nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubstitutionResponse'
+        '201':
+          description: Cambio apuntado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubstitutionResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: |
+            El partido o el equipo no existen (`REFERENCE_NOT_FOUND`), o el equipo no es propio o no juega el
+            partido (`TEAM_NOT_IN_MATCH`); antes de abrirse el acta (`MATCH_NOT_STARTED`, D-164) o con ella
+            cargada (`MATCH_REPORT_LOADED`); la temporada está archivada (`SEASON_ARCHIVED`); o las listas no
+            valen: vacías, de distinto tamaño, con un repetido, uno que sale y no está en el campo, o uno que
+            entra sin estar convocado o ya en el campo (`INVALID_VALUE`, con el campo).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+  /substitutions/{substitutionId}:
+    parameters:
+      - $ref: '#/components/parameters/SubstitutionId'
+
+    put:
+      tags: [Matches]
+      operationId: updateSubstitution
+      summary: Corrige el minuto de un cambio del directo
+      description: |
+        **Solo el minuto** (AD.4a): lo que se corrige en la oficina. Quién sale y quién entra no se corrige: se
+        deshace y se vuelve a apuntar. Los minutos de los jugadores se recalculan (AD.4b).
+
+        Requiere **rol elevado** (§7.3).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSubstitutionRequest'
+      responses:
+        '200':
+          description: Cambio corregido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubstitutionResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: |
+            El minuto fuera de 0 a 120 (`INVALID_VALUE`), o la temporada está archivada (`SEASON_ARCHIVED`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+    delete:
+      tags: [Matches]
+      operationId: deleteSubstitution
+      summary: Deshace un cambio del directo
+      description: |
+        **Deshacer** (DW-48): el cambio entero, con todos sus jugadores. Borrado lógico (D-36). El que había
+        entrado y ya no tiene ningún otro movimiento vuelve a «Convocado sin minutos». Repetido, 404: el móvil
+        lo toma como hecho (D-165).
+
+        Requiere **rol elevado** (§7.3).
+      responses:
+        '204':
+          description: Cambio deshecho.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: La temporada está archivada (`SEASON_ARCHIVED`).
           content:
             application/problem+json:
               schema:
@@ -3662,8 +3878,8 @@ paths:
         **Solo es obligatorio el equipo que marca** (D-135, punto 7): nada obligatorio que la federación
         pueda no traer. Un gol con `matchId` y `scoringTeamId` es una fila válida.
 
-        **Desde la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137): con ella
-        cargada, los goles son los de la federación, y no se añaden.
+        **Desde dos horas antes de la hora de comienzo, y mientras el acta no esté cargada** (D-133, D-137,
+        D-164): con ella cargada, los goles son los de la federación, y no se añaden.
 
         **No se valida contra el marcador** (D-53): el resultado es de la federación y estos goles son
         entrada manual y parcial. Que no cuadren es lo normal, no un error.
@@ -3676,6 +3892,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateGoalRequest'
       responses:
+        '200':
+          description: Ya había el gol con ese `id` del móvil (D-165), y es lo que se devuelve; no se ha creado nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalResponse'
         '201':
           description: Gol registrado.
           content:
@@ -3693,7 +3915,7 @@ paths:
               **archivada** (`SEASON_ARCHIVED`);
             - `scoringTeamId` **no es uno de los dos equipos** del partido, o **ninguno de los dos es
               propio** — el detalle manual solo existe donde juega el club (`TEAM_NOT_IN_MATCH`, §3.7);
-            - antes de la **hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4), o con el **acta
+            - **más de dos horas antes de la hora de comienzo** (`MATCH_NOT_STARTED`, D-133, punto 4; D-164), o con el **acta
               cargada** (`MATCH_REPORT_LOADED`, D-137);
             - el **goleador o el asistente no son del club en esa temporada** (`PLAYER_NOT_IN_SEASON`,
               D-128); o hay goleador **del lado que no es del club** (`INVALID_VALUE` en `scorerPlayerId`, o
@@ -4679,6 +4901,14 @@ components:
       schema:
         type: string
         format: uuid
+    SubstitutionId:
+      name: substitutionId
+      in: path
+      required: true
+      description: Identificador del cambio del directo; lo pone el móvil (D-165).
+      schema:
+        type: string
+        format: uuid
     CardId:
       name: cardId
       in: path
@@ -4831,6 +5061,7 @@ components:
         - BAD_REQUEST
         - CARD_ALREADY_RECORDED
         - CARD_NOT_FOUND
+        - SUBSTITUTION_NOT_FOUND
         - COMPETITION_IDENTITY_MISMATCH
         - COMPETITION_NOT_FOUND
         - DATABASE_UNAVAILABLE
@@ -5292,7 +5523,7 @@ components:
         - **`convocado_sin_minutos`**: estuvo en la convocatoria y no consta que jugara. La web lo rotula
           «Convocado» antes de la hora de comienzo y «Convocado sin minutos» después (D-134, punto 2): es un
           solo valor. Es lo que pone la carga del acta al suplente sin cambio (D-132).
-        - **`jugado`**: jugó; solo desde la hora de comienzo, y el único que admite minutos (D-42).
+        - **`jugado`**: jugó; solo desde dos horas antes de la hora de comienzo (D-164), y el único que admite minutos (D-42).
         - **`baja_medica`** y **`sancionado`**: no pudo ir.
 
         **«No convocado» no es un valor: es no tener fila** (D-134, punto 1). Con el acta cargada sola, las
@@ -6626,7 +6857,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/MatchResponse'
         - type: object
-          required: [removedFromReport, matchDurationMinutes, minutesFromReport]
+          required: [removedFromReport, matchDurationMinutes, minutesFromReport, reportOpensAt, clock]
           properties:
             removedFromReport:
               type: array
@@ -6657,6 +6888,65 @@ components:
                 cambios; `false` si dice «no», o no tiene línea. Con `false`, los minutos se apuntan a mano, y la
                 web lo avisa (DW-35).
               examples: [true]
+            reportOpensAt:
+              type: string
+              format: date-time
+              readOnly: true
+              description: |
+                **Desde cuándo se puede apuntar el partido** (D-164): «Jugado» en la convocatoria, los goles y las
+                tarjetas. Dos horas antes de la hora de comienzo, en Madrid; **sin hora, las 00:00 de Madrid del día
+                siguiente**. Antes, esas operaciones dan 422 `MATCH_NOT_STARTED`. La web lo usa para no repetir la
+                regla.
+              examples: ['2025-10-04T14:00:00Z']
+            clock:
+              $ref: '#/components/schemas/MatchClock'
+
+    ClockMark:
+      type: string
+      enum: [first_half_start, first_half_end, second_half_start, second_half_end]
+      x-enum-names:
+        first_half_start: Comienzo de la 1ª parte
+        first_half_end: Fin de la 1ª parte
+        second_half_start: Comienzo de la 2ª parte
+        second_half_end: Fin del partido
+      description: |
+        **Las cuatro marcas del reloj del directo** (D-166), en el orden en que se pulsan: comienzo y fin de la
+        1ª parte, comienzo y fin de la 2ª. Cada una pide la anterior.
+
+    RecordClockMarkRequest:
+      type: object
+      additionalProperties: false
+      required: [at]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: La hora del toque en el móvil, no la de llegada (D-165).
+          examples: ['2025-10-04T16:02:31Z']
+
+    MatchClock:
+      type: object
+      description: |
+        **El reloj del directo** de un partido (D-166): la hora de cada marca, tomada en el móvil; nula mientras
+        no se haya pulsado. La web normal lo enseña de solo lectura.
+      required: [firstHalfStartedAt, firstHalfEndedAt, secondHalfStartedAt, secondHalfEndedAt]
+      properties:
+        firstHalfStartedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
+        firstHalfEndedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
+        secondHalfStartedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
+        secondHalfEndedAt:
+          type: [string, 'null']
+          format: date-time
+          readOnly: true
 
     ReportLineupEntry:
       type: object
@@ -7550,6 +7840,13 @@ components:
       additionalProperties: false
       required: [playerId, matchId, teamId, status]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una convocatoria con él,
+            también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
+            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -7707,6 +8004,13 @@ components:
       additionalProperties: false
       required: [playerId, matchId, teamId, type]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una tarjeta con él,
+            también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
+            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -7763,6 +8067,97 @@ components:
           maximum: 120
         comment:
           $ref: '#/components/schemas/EntryComment'
+
+    SubstitutionResponse:
+      type: object
+      description: |
+        **Un cambio del directo** (AD.4a, D-169): los que salen y los que entran, sin emparejar.
+      required: [id, matchId, teamId, minute, playersOut, playersIn, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        matchId:
+          type: string
+          format: uuid
+          readOnly: true
+        teamId:
+          type: string
+          format: uuid
+          readOnly: true
+        minute:
+          type: integer
+          minimum: 0
+          maximum: 120
+          readOnly: true
+        playersOut:
+          type: array
+          readOnly: true
+          items:
+            type: string
+            format: uuid
+        playersIn:
+          type: array
+          readOnly: true
+          items:
+            type: string
+            format: uuid
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    CreateSubstitutionRequest:
+      type: object
+      additionalProperties: false
+      required: [matchId, teamId, minute, playersOut, playersIn]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            **El identificador que pone el móvil** (D-165), opcional. Si ya hay un cambio con él, también
+            deshecho, no se crea otro y se responde **200** con el que hay.
+        matchId:
+          type: string
+          format: uuid
+        teamId:
+          type: string
+          format: uuid
+          description: El equipo propio que hace el cambio; en un derbi, cada uno los suyos.
+        minute:
+          type: integer
+          minimum: 0
+          maximum: 120
+          description: El del reloj al tocar; el descuento, como el último minuto de la parte.
+        playersOut:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+        playersIn:
+          type: array
+          minItems: 1
+          description: Tantos como salen.
+          items:
+            type: string
+            format: uuid
+
+    UpdateSubstitutionRequest:
+      type: object
+      additionalProperties: false
+      required: [minute]
+      properties:
+        minute:
+          type: integer
+          minimum: 0
+          maximum: 120
 
     CardResponse:
       type: object
@@ -7944,6 +8339,13 @@ components:
       additionalProperties: false
       required: [matchId, scoringTeamId]
       properties:
+        id:
+          type: string
+          format: uuid
+          description: |
+            **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay un gol con él,
+            también borrado, no se crea otro y se responde **200** con el que hay: un reenvío sin
+            cobertura no lo duplica. Sin él, lo pone el servidor, como siempre.
         matchId:
           type: string
           format: uuid

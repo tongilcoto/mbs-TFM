@@ -116,6 +116,8 @@ public struct CreateCard: Sendable {
     }
 
     public struct Command: Sendable {
+        /// El que pone el móvil (`D-165`); sin él, lo pone el servidor.
+        public let id: CardID?
         public let playerID: PlayerID
         public let matchID: MatchID
         public let teamID: TeamID
@@ -124,8 +126,9 @@ public struct CreateCard: Sendable {
         public let minute: Int?
         public let comment: String?
 
-        public init(playerID: PlayerID, matchID: MatchID, teamID: TeamID, type: CardType,
+        public init(id: CardID? = nil, playerID: PlayerID, matchID: MatchID, teamID: TeamID, type: CardType,
                     isSecondYellow: Bool = false, minute: Int? = nil, comment: String? = nil) {
+            self.id = id
             self.playerID = playerID
             self.matchID = matchID
             self.teamID = teamID
@@ -137,6 +140,15 @@ public struct CreateCard: Sendable {
     }
 
     public func execute(_ command: Command) async throws -> Card {
+        try await record(command).value
+    }
+
+    /// Con **el id que pone el móvil** (`D-165`): si ya hay una tarjeta con él, también borrada, no se crea otra y se
+    /// devuelve la que hay, sin mirar nada más.
+    public func record(_ command: Command) async throws -> Recorded<Card> {
+        if let id = command.id, let existing = try await r.cards.findIncludingDeleted(id) {
+            return Recorded(existing, created: false)
+        }
         // **422 y no 404**: el partido, el equipo y el jugador llegan en el cuerpo.
         let context = try await r.context(of: command.matchID) { .referenceNotFound(field: "matchId", id: "\($0)") }
         guard try await r.teams.find(command.teamID) != nil else {
@@ -152,17 +164,17 @@ public struct CreateCard: Sendable {
         try MatchReportRules.requirePlayer(player.id, inSeason: player.seasonID, matchSeason: context.season.id)
         let now = clock.now()
         try MatchReportRules.requireCanAddEntry(
-            started: context.match.kickoff.hasStarted(on: now),
+            started: context.match.kickoff.reportIsOpen(on: now),
             reportLoaded: try await r.matches.reportCopies(of: [command.matchID])[command.matchID] != nil)
 
         let card = Card(
-            id: CardID(raw: ids.next()), playerID: player.id, matchID: command.matchID, teamID: command.teamID,
+            id: command.id ?? CardID(raw: ids.next()), playerID: player.id, matchID: command.matchID, teamID: command.teamID,
             type: command.type, isSecondYellow: command.isSecondYellow,
             minute: try command.minute.map(MatchMinute.init), comment: try EntryComment.make(command.comment),
             createdAt: now, updatedAt: now)
         try await r.requireFits(card)
         try await r.cards.save(card)
-        return card
+        return Recorded(card, created: true)
     }
 }
 

@@ -30,8 +30,9 @@ struct CardUseCaseTests {
     }
 
     static func command(_ s: A.Seeded, _ type: CardType, player: Player? = nil, team: Team? = nil,
-                        secondYellow: Bool = false, minute: Int? = nil, comment: String? = nil) -> CreateCard.Command {
-        .init(playerID: (player ?? s.juan).id, matchID: s.match.id, teamID: (team ?? s.cadeteA).id, type: type,
+                        secondYellow: Bool = false, minute: Int? = nil, comment: String? = nil,
+                        id: CardID? = nil) -> CreateCard.Command {
+        .init(id: id, playerID: (player ?? s.juan).id, matchID: s.match.id, teamID: (team ?? s.cadeteA).id, type: type,
               isSecondYellow: secondYellow, minute: minute, comment: comment)
     }
 
@@ -66,6 +67,35 @@ struct CardUseCaseTests {
         await #expect(throws: DomainError.matchReportLoaded) {
             try await Self.create(s).execute(Self.command(s, .amarilla))
         }
+    }
+
+    @Test("dos horas antes de la hora ya se apunta (D-164)")
+    func fromTwoHoursBefore() async throws {
+        let s = try await A.seed()
+        _ = try await Self.create(s, at: A.opening).execute(Self.command(s, .amarilla))
+    }
+
+    @Test("con el id del móvil, un reenvío devuelve la misma tarjeta, sin el 409 de la repetida (D-165)")
+    func aResendWithTheMobileIDIsHarmless() async throws {
+        let s = try await A.seed()
+        let id = CardID(raw: UUID())
+        let first = try await Self.create(s).record(Self.command(s, .amarilla, id: id))
+        #expect(first.created)
+        #expect(first.value.id == id)
+        let again = try await Self.create(s).record(Self.command(s, .amarilla, id: id))
+        #expect(!again.created)
+        #expect(again.value == first.value)
+        #expect(await s.store.cards.count == 1)
+    }
+
+    @Test("el reenvío de una tarjeta ya deshecha no la vuelve a crear (D-165)")
+    func aResendOfAnUndoneCardDoesNotComeBack() async throws {
+        let s = try await A.seed()
+        let id = CardID(raw: UUID())
+        _ = try await Self.create(s).record(Self.command(s, .amarilla, id: id))
+        await s.store.deleteCard(id)
+        #expect(try await !Self.create(s).record(Self.command(s, .amarilla, id: id)).created)
+        #expect(await s.store.cards.isEmpty)
     }
 
     @Test("una de cada tipo: la amarilla repetida es un 409, y la roja convive con ella")

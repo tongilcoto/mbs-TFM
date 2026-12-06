@@ -14,6 +14,9 @@
 >
 > **Estado del documento: servidor cerrado el 2026-12-05** (`DP.0` a `DP.4`); la web, en la fase E (§7) (rama `claude/mini-duraciones-backend-2c62db`, cortada de
 > `feature/r10-estadisticas-backend-1`).
+>
+> **La fase E se hace en la fase [«Acta en directo»](./Plan%20de%20desarrollo%20Acta%20en%20directo-001.md)**, paso
+> `AD.7` (2026-12-06, a petición del desarrollador). Lo que se haga, se apunta allí.
 
 ---
 

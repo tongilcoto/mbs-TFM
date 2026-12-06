@@ -162,6 +162,7 @@ flowchart TB
     J["<b>Jornada + clasificación</b> · R4<br/>/temporadas/:temporada/competiciones/:id<br/>?jornada=22<br/><i>boceto 3</i>"]
     ACTA["<b>Acta del partido</b> · ✅ R7, ✅ R8, ✅ R10<br/>/temporadas/:temporada/partidos/:id<br/>R7: el acta · R8: el aviso de las ausencias en la convocatoria · R10: nuestro portero en los goles encajados y el aviso de sanción"]
     JUG["<b>Ficha del jugador</b> · ✅ R6, ✅ R8, ✅ R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras, goles y el aviso de sanción"]
+    DIR["<b>Directo, en el móvil</b> · 🚧 Acta en directo<br/>camino por decidir<br/>titulares, reloj, gol, tarjeta y cambio<br/><i>maqueta spikes/maqueta-directo</i>"]
 
     subgraph GESTION["Gestión"]
         direction TB
@@ -195,6 +196,7 @@ flowchart TB
     R -->|"☰ de cada partido, o la competición de la cabecera"| J
     PL --> JUG
     E --> JUG
+    ACTA -.->|"«Directo», desde dos horas antes (por decidir)"| DIR
     NF --> P
 
     classDef hecha fill:#1f6f43,stroke:#5bd38a,color:#fff
@@ -203,6 +205,7 @@ flowchart TB
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
     class mEq,NF,P,A,F,R,J,mCom,GCo,E,PL,JUG,ACTA hecha
     class mTem,mRiv,mIng,mClub,mPer,AX,GT,GR,GI,GC,GP pendiente
+    class DIR enCurso
 ```
 
 Colores: **verde** = hecha · **ámbar** = en curso, o a medias si llega en varias rebanadas (✅ = esa rebanada, ya

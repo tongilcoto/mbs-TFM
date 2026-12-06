@@ -180,6 +180,15 @@ public struct CreateGoal: Sendable {
     }
 
     public func execute(matchID: MatchID, scoringTeamID: TeamID, _ fields: GoalFields) async throws -> Goal {
+        try await record(id: nil, matchID: matchID, scoringTeamID: scoringTeamID, fields).value
+    }
+
+    /// Con **el id que pone el móvil** (`D-165`): si ya hay un gol con él, también borrado, no se crea otro y se
+    /// devuelve el que hay, sin mirar nada más. Sin id, lo pone el servidor, como siempre.
+    public func record(id: GoalID?, matchID: MatchID, scoringTeamID: TeamID, _ fields: GoalFields) async throws
+        -> Recorded<Goal>
+    {
+        if let id, let existing = try await r.goals.findIncludingDeleted(id) { return Recorded(existing, created: false) }
         // **422 y no 404**: el partido y el equipo llegan en el cuerpo. Un partido
         // entre dos rivales no tiene acta (`D-130`).
         let context = try await r.context(of: matchID) { .referenceNotFound(field: "matchId", id: "\($0)") }
@@ -190,18 +199,18 @@ public struct CreateGoal: Sendable {
         try RosterRules.requireNotArchived(context.season)
         let now = clock.now()
         try MatchReportRules.requireCanAddEntry(
-            started: match.kickoff.hasStarted(on: now),
+            started: match.kickoff.reportIsOpen(on: now),
             reportLoaded: try await r.matches.reportCopies(of: [matchID])[matchID] != nil)
 
         let blank = Goal(
-            id: GoalID(raw: ids.next()), matchID: matchID, scoringTeamID: scoringTeamID,
+            id: id ?? GoalID(raw: ids.next()), matchID: matchID, scoringTeamID: scoringTeamID,
             concedingTeamID: scoringTeamID == match.homeTeamID ? match.awayTeamID : match.homeTeamID,
             createdAt: now, updatedAt: now)
         let goal = try fields.applied(to: blank, updatedAt: now)
         try MatchReportRules.requireShape(goal.shape)
         try await r.requirePeople(of: goal, in: context)
         try await r.goals.save(goal)
-        return goal
+        return Recorded(goal, created: true)
     }
 }
 

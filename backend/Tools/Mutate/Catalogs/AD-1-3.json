@@ -1,0 +1,86 @@
+{
+  "title": "AD.1 a AD.3 · el acta abierta dos horas antes, el reloj y el reenvío (D-164 a D-166, D-168)",
+  "filter": "MatchReportTests|MatchClockTests|MatchClockUseCaseTests|GoalUseCaseTests|CardUseCaseTests|AppearanceUseCaseTests",
+  "mutations": [
+    {
+      "id": "A1-una-hora",
+      "description": "el acta se abre una hora antes, no dos",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "public static let reportOpensMinutesEarly = 120",
+      "replace": "public static let reportOpensMinutesEarly = 60",
+      "filter": "MatchReportTests|AppearanceUseCaseTests|GoalUseCaseTests|CardUseCaseTests"
+    },
+    {
+      "id": "A2-borde-cerrado",
+      "description": "justo a las dos horas aún no se abre",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "        instant >= reportOpensAt",
+      "replace": "        instant > reportOpensAt",
+      "filter": "MatchReportTests"
+    },
+    {
+      "id": "A3-sin-hora-mismo-dia",
+      "description": "sin hora, se abre a las 00:00 del mismo día",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "            midnight.day! += 1\n",
+      "replace": "",
+      "filter": "MatchReportTests"
+    },
+    {
+      "id": "A4-la-convocatoria-sin-margen",
+      "description": "«Jugado» sigue esperando a la hora de comienzo",
+      "file": "Sources/Application/Appearances.swift",
+      "find": "try MatchReportRules.requireCanRecord(command.status, started: context.match.kickoff.reportIsOpen(on: now))",
+      "replace": "try MatchReportRules.requireCanRecord(command.status, started: context.match.kickoff.hasStarted(on: now))",
+      "filter": "AppearanceUseCaseTests"
+    },
+    {
+      "id": "B1-la-ultima-gana",
+      "description": "una marca ya apuntada se pisa",
+      "file": "Sources/Domain/MatchClock.swift",
+      "find": "        guard self[mark] == nil else { return self }\n",
+      "replace": "",
+      "filter": "MatchClockTests|MatchClockUseCaseTests"
+    },
+    {
+      "id": "B2-misma-hora-no",
+      "description": "una marca a la misma hora que la anterior no vale",
+      "file": "Sources/Domain/MatchClock.swift",
+      "find": "guard instant >= before else {",
+      "replace": "guard instant > before else {",
+      "filter": "MatchClockTests"
+    },
+    {
+      "id": "B3-reenvio-tras-el-acta",
+      "description": "el reenvío de una marca ya apuntada falla si entretanto se cargó el acta",
+      "file": "Sources/Application/MatchClocks.swift",
+      "find": "        guard current[mark] == nil else { return current }\n",
+      "replace": "",
+      "filter": "MatchClockUseCaseTests"
+    },
+    {
+      "id": "C1-gol-deshecho-vuelve",
+      "description": "el reenvío de un gol ya deshecho lo vuelve a crear",
+      "file": "Sources/Application/Goals.swift",
+      "find": "if let id, let existing = try await r.goals.findIncludingDeleted(id) { return Recorded(existing, created: false) }",
+      "replace": "if let id, let existing = try await r.goals.find(id) { return Recorded(existing, created: false) }",
+      "filter": "GoalUseCaseTests"
+    },
+    {
+      "id": "C2-tarjeta-repetida",
+      "description": "el reenvío de una tarjeta crea otra (o da el 409)",
+      "file": "Sources/Application/Cards.swift",
+      "find": "        if let id = command.id, let existing = try await r.cards.findIncludingDeleted(id) {",
+      "replace": "        if false, let id = command.id, let existing = try await r.cards.findIncludingDeleted(id) {",
+      "filter": "CardUseCaseTests"
+    },
+    {
+      "id": "C3-convocatoria-repetida",
+      "description": "el reenvío de una convocatoria da el 409",
+      "file": "Sources/Application/Appearances.swift",
+      "find": "        if let id = command.id, let existing = try await r.appearances.findIncludingDeleted(id) {",
+      "replace": "        if false, let id = command.id, let existing = try await r.appearances.findIncludingDeleted(id) {",
+      "filter": "AppearanceUseCaseTests"
+    }
+  ]
+}

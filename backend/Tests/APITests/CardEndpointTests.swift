@@ -176,4 +176,23 @@ struct CardEndpointTests {
             }
         }
     }
+
+    // ── El reenvío del directo (AD.3) ───────────────────────────────────────
+
+    @Test("con el id del móvil: 201 la primera vez, 200 con la misma tarjeta al reenviarla, y una sola (D-165)")
+    func createWithTheMobileID() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let id = UUID().uuidString.lowercased()
+            let json = Self.cardJSON(s, extra: #""id": "\#(id)""#)
+            for expected in [HTTPStatus.created, .ok] {
+                try await Self.send(app, .POST, "/v1/cards", json: json) { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == expected)
+                    #expect(try A.decode(Components.Schemas.CardResponse.self, response).id.lowercased() == id)
+                }
+            }
+            try await Self.send(app, .GET, "/v1/cards?matchId=\(s.played)") { (response: TestingHTTPResponse) async throws in
+                #expect(try A.decode([Components.Schemas.CardResponse].self, response).count == 1)
+            }
+        }
+    }
 }
