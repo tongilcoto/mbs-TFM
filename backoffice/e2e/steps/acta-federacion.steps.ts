@@ -613,10 +613,11 @@ Then(/^los goles apuntados tienen el gol del club, con su goleador y (sin tipo d
   await goalsLike(this, 'el gol', (g) => g.scoringTeamId === ownTeamId(this) && g.scorerPlayerId === scorer.id && (g.playType ?? null) === type && g.minute === goalMinute(this) && g.fromReport)
 })
 
+// En propia puerta es una marca aparte del tipo de jugada desde la R10 (D-152, enmienda a D-52).
 Then('los goles apuntados tienen el gol del rival, en propia puerta y a nombre del jugador del club que lo mete, con el minuto del acta', async function (this: ScenarioWorld) {
   const scorer = playerOfLine(this, notes(this).line!)
   const rival = await rivalTeamIdOf(this)
-  await goalsLike(this, 'el gol', (g) => g.scoringTeamId === rival && g.playType === 'en_propia_puerta' && g.scorerPlayerId === scorer.id && g.minute === goalMinute(this))
+  await goalsLike(this, 'el gol', (g) => g.scoringTeamId === rival && g.ownGoal === true && g.scorerPlayerId === scorer.id && g.minute === goalMinute(this))
 })
 
 Then('los goles apuntados tienen el gol del rival, sin goleador y con el minuto del acta', async function (this: ScenarioWorld) {
