@@ -15,7 +15,7 @@ como venga.
 |---|---|---|
 | `tras-falta.svg` | Icono: el balón y un centro curvo al área | El desarrollador, con la IA de Figma (2026-12-05) |
 | `falta-directa.svg` | Icono: el balón y un tiro recto a portería | El desarrollador, con la IA de Figma (2026-12-05) |
-| `jugada.svg` | Icono: la conducción y la llegada al área. **Provisional**: es «jugada + centro», y va a ser «jugada + tiro» | El desarrollador, con la IA de Figma (2026-12-05) |
+| `jugada.svg` | Icono: la conducción y la llegada al área («jugada + centro»). Uno solo para toda jugada (decisión 18) | El desarrollador, con la IA de Figma (2026-12-05) |
 | `banderin.svg` | Icono: el banderín de córner. **Provisional** | Dibujado en la R10.14 |
 | `campo.svg` | El área, con sus zonas y sus huecos. **Provisional** | Dibujado en la R10.14 |
 | `figura.svg` | El jugador de espaldas, con sus cuatro partes. **Provisional** | Dibujado en la R10.14 |
