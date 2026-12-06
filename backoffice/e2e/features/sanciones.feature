@@ -19,7 +19,7 @@
 # - «el formulario de la ausencia»: el de ausencias.feature, aquí abierto desde «Apuntar sanción».
 # - «una sanción abierta»: una ausencia «Sanción» en curso o que aún no ha empezado; «ligada a una tarjeta», la que se
 #   guardó desde el aviso de esa tarjeta, leída por la API (`listAbsences`).
-# - «con tramos»: la competición del equipo tiene tramos de sanción, el último de ellos de 16 a 20.
+# - «con tramos»: la competición del equipo tiene tramos de sanción.
 Feature: El aviso de sanción
 
   # ── Cuándo sale el aviso ──
@@ -59,11 +59,13 @@ Feature: El aviso de sanción
     Then la sección Tarjetas no tiene el aviso de sanción
 
   @ui
-  Scenario: Pasado el último tramo, se repite su anchura: la 25.ª amarilla tiene aviso
-    Given la competición del equipo tiene tramos de sanción, el último de ellos de 16 a 20
-    And un jugador del equipo ha visto 25 amarillas en partidos jugados, sin sanción apuntada por la 25.ª
-    When abro el acta del partido de la 25.ª amarilla
-    Then el aviso de sanción del jugador dice "Le toca sanción: 1 partido" y que es por la 25.ª amarilla
+  # Con números pequeños (decidido en R10.22): el servidor no deja dos amarillas a un jugador en un partido, y el
+  # equipo juega 10. Con números grandes, pruebas del servidor.
+  Scenario: Pasado el último tramo, se repite su anchura: la 6.ª amarilla tiene aviso
+    Given la competición del equipo tiene tramos de sanción, el último de ellos de 3 a 4
+    And un jugador del equipo ha visto 6 amarillas en partidos jugados, sin sanción apuntada por la 6.ª
+    When abro el acta del partido de la 6.ª amarilla
+    Then el aviso de sanción del jugador dice "Le toca sanción: 1 partido" y que es por la 6.ª amarilla
 
   @ui
   Scenario: Las amarillas de una doble amarilla no suman para el umbral
@@ -131,16 +133,19 @@ Feature: El aviso de sanción
     Then el formulario de la ausencia pregunta "¿Es esta la sanción de esta tarjeta?"
 
   @e2e
-  Scenario Outline: Contestar «<respuesta>» a si la sanción abierta es la de esta tarjeta <qué hace>
+  # Contestar no guarda nada: todo se guarda junto al pulsar «Guardar», y «Cancelar» lo deja como estaba (decidido en
+  # R10.22).
+  Scenario Outline: Contestar «<respuesta>» a si la sanción abierta es la de esta tarjeta y guardar <qué hace>
     Given un jugador del equipo tiene una sanción abierta apuntada a mano, y ha visto una roja directa en un partido jugado
     And en el acta de ese partido he pulsado "Apuntar sanción" en el aviso de sanción del jugador
-    When contesto "<respuesta>" a "¿Es esta la sanción de esta tarjeta?"
+    And he contestado "<respuesta>" a "¿Es esta la sanción de esta tarjeta?"
+    When pulso "Guardar" en el formulario de la ausencia
     Then las ausencias del jugador tienen <qué tienen>
 
     Examples:
-      | respuesta | qué hace                          | qué tienen                                                                                     |
-      | Sí        | la liga a la tarjeta              | solo la sanción abierta, sin cerrar y ligada a la roja                                         |
-      | No        | la cierra para apuntar la nueva   | la sanción abierta con la vuelta el día del partido, y el formulario sigue abierto para la nueva |
+      | respuesta | qué hace                          | qué tienen                                                                     |
+      | Sí        | la liga a la tarjeta              | solo la sanción abierta, sin cerrar y ligada a la roja                         |
+      | No        | la cierra y apunta la nueva       | la sanción abierta con la vuelta el día del partido, y una nueva ligada a la roja |
 
   # ── Una sanción que ya no cuadra ──
 

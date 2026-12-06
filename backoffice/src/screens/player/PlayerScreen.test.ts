@@ -844,8 +844,8 @@ describe('los avisos de sanción y «Apuntar sanción» (plan R10, decisiones 9 
     await openSheet()
 
     const notices = await screen.findByRole('list', { name: 'Avisos de sanción' })
-    expect(notices).toHaveTextContent('Le toca sanción: 1 partido (5.ª amarilla)')
-    expect(within(notices).getByRole('button', { name: 'Apuntar sanción: Le toca sanción: 1 partido (5.ª amarilla)' })).toBeInTheDocument()
+    expect(notices).toHaveTextContent('Le toca sanción: 1 partido (5.ª amarilla) · Dom 6 dic contra Rival')
+    expect(within(notices).getByRole('button', { name: 'Apuntar sanción: Le toca sanción: 1 partido (5.ª amarilla) · Dom 6 dic contra Rival' })).toBeInTheDocument()
   })
 
   test('el formulario, rellenado: «Sanción», desde el día siguiente, 1 partido y la vuelta del calendario; se guarda ligada a la tarjeta', async () => {

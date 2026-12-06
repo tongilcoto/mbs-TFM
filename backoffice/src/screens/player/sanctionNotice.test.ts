@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Absence } from './absences'
-import { askLinks, cardCheckText, closingText, noticeText, openSanctionOf, type SanctionNotice, sanctionDraftOf } from './sanctionNotice'
+import { askLinks, cardCheckText, closingText, noticeMatchText, noticeText, openSanctionOf, type SanctionNotice, sanctionDraftOf } from './sanctionNotice'
 
 // El aviso de sanción y lo que rellena «Apuntar sanción» (plan R10, decisiones 9 a 14; DW-44).
 
@@ -21,6 +21,13 @@ describe('lo que dice el aviso', () => {
     [notice({ reason: 'roja_directa', yellowNumber: null }), 'Le toca sanción por roja directa'],
   ])('%#: %s', (given, text) => {
     expect(noticeText(given)).toBe(text)
+  })
+})
+
+describe('de qué partido es, en la ficha', () => {
+  test('su día y su rival; sin día, solo el rival', () => {
+    expect(noticeMatchText(notice({ matchDate: '2026-11-07' }))).toBe('Sáb 7 nov contra Rival')
+    expect(noticeMatchText(notice({ matchDate: null }))).toBe('contra Rival')
   })
 })
 
