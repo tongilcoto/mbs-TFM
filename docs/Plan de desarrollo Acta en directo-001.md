@@ -196,6 +196,7 @@ añade casos a la carga del calendario).
 | Qué | Paso |
 |---|---|
 | El margen de dos horas antes de la hora de comienzo, para la convocatoria con «Jugado», los goles y las tarjetas (`D-164`), fijo en el código | `AD.1` |
+| El detalle del partido dice desde cuándo se apunta, `reportOpensAt` (`D-164`) | `AD.1b` |
 | Guardar la hora real de cada «Comienzo» y «Fin» de las dos partes, con el primero que llega como bueno (`D-166`, `D-168`), y devolverla en el detalle del partido | `AD.2` |
 | Que un reenvío no grabe dos veces el mismo gol, tarjeta, cambio o «Comienzo» (`D-165`) | `AD.3` |
 | Los minutos de cada jugador al pulsar «Fin partido» (`D-169`) | `AD.4` |
@@ -255,6 +256,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | Paso | Qué |
 |---|---|
 | `AD.1` | El margen de dos horas (`D-164`): la regla en el dominio, fija en el código. Pruebas primero |
+| `AD.1b` | El detalle del partido dice desde cuándo se apunta (`reportOpensAt`), para que la web no repita la regla |
 | `AD.2` | El reloj (`D-166`, `D-168`): guardar y leer la hora real de cada «Comienzo» y «Fin»; catálogo, censo y README del backend |
 | `AD.3` | El reenvío sin repetir (`D-165`) en goles, tarjetas, convocatoria y reloj |
 | `AD.4` | Los minutos al pulsar «Fin partido» (`D-169`), con `D-147` en juvenil y senior. Mutación del cálculo |
@@ -265,7 +267,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 
 | Paso | Qué |
 |---|---|
-| `AD.7` | **La web de «Duraciones del partido»** (su §7): el aviso de los minutos con `minutesFromReport` (`MatchScreen.vue`, `minutesNotice`), sus pruebas de piezas, sus escenarios otra vez en verde y `DW-35` al día |
+| `AD.7` | **La web de «Duraciones del partido»** (su §7): el aviso de los minutos con `minutesFromReport` (`MatchScreen.vue`, `minutesNotice`), sus pruebas de piezas, sus escenarios otra vez en verde y `DW-35` al día. Y **la web normal deja de calcular cuándo se abre el acta**: usa `reportOpensAt` (`report.ts`, `hasStarted`) |
 | — | La ficha de las pantallas del móvil, con lo de §6 |
 | `AD.8` | Por dónde se entra, y los titulares |
 | `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
@@ -295,6 +297,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.0` | Las once decisiones, este plan y las bitácoras (`D-164` a `D-169`, `DW-46` a `DW-50`); el directo en el mapa de pantallas | `e8e1faa` |
 | — | La web de «Duraciones del partido» entra en esta fase (`AD.7`), a petición del desarrollador; sus tipos ya compilan | `70b2e1a` |
 | `AD.1` | **El acta se abre dos horas antes de la hora de comienzo** (`D-164`): `Kickoff.reportIsOpen`, con `reportOpensMinutesEarly = 120` fijo en el código; sin hora, sin margen. La convocatoria con «Jugado», los goles y las tarjetas la usan; la ingesta sigue preguntando por el acta con `hasStarted`. El 422 `MATCH_NOT_STARTED` dice «Aún no se puede apuntar el partido», y el catálogo, las dos horas. Pruebas: el dominio (el margen, con hora y sin ella) y los tres casos de uso dos horas antes; el «antes» de las pruebas pasa a 2 h 01 min antes. La batería entera en verde: **1480** en el XML (1477 + 3 omitidos) | — |
+| `AD.1b` | **El detalle del partido dice desde cuándo se apunta**: `reportOpensAt`, obligatorio (`D-164`), con `Kickoff.reportOpensAt` (con hora, dos horas antes; sin hora, las 00:00 de Madrid del día siguiente), para que la web no repita la regla; la web lo usará en `AD.7`. Pruebas: el dominio, el caso de uso y por HTTP. La batería entera en verde: **1482** (1479 + 3 omitidos); censo en verde; la web compila y sus pruebas del acta pasan | — |
 
 ---
 

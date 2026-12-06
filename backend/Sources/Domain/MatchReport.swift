@@ -130,10 +130,24 @@ extension Kickoff {
     /// «Jugado», los goles y las tarjetas. Con hora, desde `reportOpensMinutesEarly` antes; **sin hora, sin margen**:
     /// desde el final del día, como `hasStarted`. La ingesta sigue preguntando por el acta con `hasStarted`.
     public func reportIsOpen(on instant: Date) -> Bool {
+        instant >= reportOpensAt
+    }
+
+    /// **El instante en que se abre el acta** (`D-164`), el que la web usa para no repetir la regla: con hora,
+    /// `reportOpensMinutesEarly` antes; sin hora, las 00:00 de Madrid del día siguiente, cuando `hasStarted` pasa a
+    /// ser cierto.
+    public var reportOpensAt: Date {
         guard let start = startInstant else {
-            return hasStarted(on: instant)
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(identifier: "UTC")!
+            var madrid = Calendar(identifier: .gregorian)
+            madrid.timeZone = TimeZone(identifier: "Europe/Madrid")!
+            var midnight = utc.dateComponents([.year, .month, .day], from: date)
+            midnight.day! += 1
+            // Inalcanzable: el día siguiente de una fecha que existe también existe.
+            return madrid.date(from: midnight)!
         }
-        return instant >= start.addingTimeInterval(-Double(Self.reportOpensMinutesEarly) * 60)
+        return start.addingTimeInterval(-Double(Self.reportOpensMinutesEarly) * 60)
     }
 
     /// El instante de la hora de comienzo, en Madrid; `nil` sin hora.

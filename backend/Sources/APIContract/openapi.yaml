@@ -6626,7 +6626,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/MatchResponse'
         - type: object
-          required: [removedFromReport, matchDurationMinutes, minutesFromReport]
+          required: [removedFromReport, matchDurationMinutes, minutesFromReport, reportOpensAt]
           properties:
             removedFromReport:
               type: array
@@ -6657,6 +6657,16 @@ components:
                 cambios; `false` si dice «no», o no tiene línea. Con `false`, los minutos se apuntan a mano, y la
                 web lo avisa (DW-35).
               examples: [true]
+            reportOpensAt:
+              type: string
+              format: date-time
+              readOnly: true
+              description: |
+                **Desde cuándo se puede apuntar el partido** (D-164): «Jugado» en la convocatoria, los goles y las
+                tarjetas. Dos horas antes de la hora de comienzo, en Madrid; **sin hora, las 00:00 de Madrid del día
+                siguiente**. Antes, esas operaciones dan 422 `MATCH_NOT_STARTED`. La web lo usa para no repetir la
+                regla.
+              examples: ['2025-10-04T14:00:00Z']
 
     ReportLineupEntry:
       type: object

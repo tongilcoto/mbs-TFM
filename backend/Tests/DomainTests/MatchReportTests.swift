@@ -61,6 +61,13 @@ struct MatchReportTests {
         #expect(kickoff.reportIsOpen(on: Self.instant(iso)) == open)
     }
 
+    @Test("el instante en que se abre: con hora, dos horas antes; sin hora, el final del día de Madrid")
+    func reportOpensAt() {
+        let withTime = Kickoff(date: Self.may18, time: WallClockTime(hour: 12, minute: 0))
+        #expect(withTime.reportOpensAt == Self.instant("2026-05-18T08:00:00Z"))
+        #expect(Kickoff(date: Self.may18).reportOpensAt == Self.instant("2026-05-18T22:00:00Z"))
+    }
+
     // ── Los minutos jugados, el minuto y el comentario ──────────────────────
 
     @Test("los minutos jugados van de 1 a 120 (D-134)", arguments: [1, 70, 120])

@@ -100,6 +100,8 @@ public struct GetMatch: Sendable {
         /// Si la carga del acta calcula los minutos de cada jugador: su línea dice «sí» (`D-158`, `D-160`). Si no,
         /// se apuntan a mano, y la web lo avisa (`DW-35`).
         public let minutesFromReport: Bool
+        /// Desde cuándo se puede apuntar el partido (`D-164`): la web no repite la regla.
+        public let reportOpensAt: Date
     }
 
     public func execute(actor: ActorContext, id: MatchID) async throws -> Detail {
@@ -123,11 +125,13 @@ public struct GetMatch: Sendable {
         let duration = try await duration(of: match)
         guard let copy = try await matches.reportCopies(of: [id])[id] else {
             return Detail(line: line, reportLoadedAt: nil, removedFromReport: [],
-                          matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport)
+                          matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
+                          reportOpensAt: match.kickoff.reportOpensAt)
         }
         let rows = try await appearances.list(matchID: id, teamID: nil)
         return Detail(line: line, reportLoadedAt: copy.loadedAt, removedFromReport: copy.removed(keeping: rows),
-                      matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport)
+                      matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
+                      reportOpensAt: match.kickoff.reportOpensAt)
     }
 
     /// Por la federación del club, la modalidad y la categoría de la competición (`D-145`, `D-160`).

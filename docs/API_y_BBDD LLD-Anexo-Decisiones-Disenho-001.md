@@ -6890,6 +6890,8 @@ hora de comienzo solo se apunta la convocatoria sin «Jugado», y los goles y la
 3. **Sin hora, la regla de siempre**: cuenta como que empieza a las 24:00. El día del partido la hora siempre se sabe;
    si falta, la web del directo lo avisa (`DW-46`).
 4. Con el acta de la Federación cargada, nada nuevo, como antes.
+5. **El detalle del partido dice desde cuándo**, `reportOpensAt` *(añadido en `AD.1b`)*: la web no repite la regla, y
+   el margen se cambia en un solo sitio.
 
 | Opción | Por qué se descarta |
 |--------|---------------------|
