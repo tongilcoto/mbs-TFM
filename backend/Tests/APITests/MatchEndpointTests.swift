@@ -171,6 +171,8 @@ struct MatchEndpointTests {
                 #expect(match.status.value1 == .finalizado)
                 #expect(match.venue == "CANAL ISABEL II")
                 #expect(match.federationMatchId == "5348330")
+                // Desde cuándo se apunta: dos horas antes de las 18:00 de Madrid (D-164, AD.8).
+                #expect(match.reportOpensAt == (try Date("2025-10-04T14:00:00Z", strategy: .iso8601)))
             }
         }
     }

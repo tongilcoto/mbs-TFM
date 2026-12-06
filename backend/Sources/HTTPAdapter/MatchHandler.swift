@@ -66,6 +66,7 @@ extension ListMatches.Line {
             federationMatchId: match.federationMatchID,
             home: .init(value1: home.toMatchTeam(score: match.result?.homeScore)),
             away: .init(value1: away.toMatchTeam(score: match.result?.awayScore)),
+            reportOpensAt: match.kickoff.reportOpensAt,
             createdAt: match.createdAt,
             updatedAt: match.updatedAt)
     }

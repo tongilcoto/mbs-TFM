@@ -191,7 +191,7 @@ struct AppearanceEndpointTests {
                 #expect(detail.value2.matchDurationMinutes == 80, "cadete: 80 minutos en el fichero del repositorio (D-159, D-160)")
                 #expect(detail.value2.minutesFromReport == false, "cadete: su federación no apunta los cambios (D-160)")
                 // El 4 de octubre a las 18:00 de Madrid (16:00 UTC): se abre dos horas antes (D-164).
-                #expect(detail.value2.reportOpensAt == (try Date("2025-10-04T14:00:00Z", strategy: .iso8601)))
+                #expect(detail.value1.reportOpensAt == (try Date("2025-10-04T14:00:00Z", strategy: .iso8601)))
                 #expect(detail.value2.clock.firstHalfStartedAt == nil, "sin marcas, el reloj vacío (D-166)")
                 #expect(detail.value2.clock.secondHalfEndedAt == nil)
             }

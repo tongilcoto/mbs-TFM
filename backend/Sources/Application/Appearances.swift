@@ -100,8 +100,6 @@ public struct GetMatch: Sendable {
         /// Si la carga del acta calcula los minutos de cada jugador: su línea dice «sí» (`D-158`, `D-160`). Si no,
         /// se apuntan a mano, y la web lo avisa (`DW-35`).
         public let minutesFromReport: Bool
-        /// Desde cuándo se puede apuntar el partido (`D-164`): la web no repite la regla.
-        public let reportOpensAt: Date
         /// El reloj del directo (`D-166`): la hora de cada «Comienzo» y «Fin», tomada en el móvil.
         public let clock: MatchClock
     }
@@ -129,12 +127,12 @@ public struct GetMatch: Sendable {
         guard let copy = try await matches.reportCopies(of: [id])[id] else {
             return Detail(line: line, reportLoadedAt: nil, removedFromReport: [],
                           matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
-                          reportOpensAt: match.kickoff.reportOpensAt, clock: clock)
+                          clock: clock)
         }
         let rows = try await appearances.list(matchID: id, teamID: nil)
         return Detail(line: line, reportLoadedAt: copy.loadedAt, removedFromReport: copy.removed(keeping: rows),
                       matchDurationMinutes: duration.minutes, minutesFromReport: duration.fromReport,
-                      reportOpensAt: match.kickoff.reportOpensAt, clock: clock)
+                      clock: clock)
     }
 
     /// Por la federación del club, la modalidad y la categoría de la competición (`D-145`, `D-160`).

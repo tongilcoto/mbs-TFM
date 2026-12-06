@@ -470,13 +470,6 @@ struct AppearanceUseCaseTests {
             ReportLineupEntry(playerID: s.pedro.id, teamID: s.cadeteA.id, status: .convocadoSinMinutos)])
     }
 
-    @Test("la cabecera dice desde cuándo se puede apuntar: dos horas antes de la hora (D-164)")
-    func headerSaysWhenTheReportOpens() async throws {
-        let s = try await Self.seed()
-        let detail = try await Self.getMatch(s).execute(actor: Self.actor, id: s.match.id)
-        #expect(detail.reportOpensAt == Self.opening)
-    }
-
     // ── La duración de la competición y si el acta calcula los minutos (D-160) ─
 
     @Test("con línea en el fichero, la cabecera lleva la duración de su competición, con «sí» o con «no» (D-160)")

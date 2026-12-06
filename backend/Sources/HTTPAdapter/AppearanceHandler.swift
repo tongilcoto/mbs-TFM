@@ -32,7 +32,6 @@ extension APIHandler {
             value2: .init(removedFromReport: detail.removedFromReport.map { $0.toResponse() },
                           matchDurationMinutes: detail.matchDurationMinutes,
                           minutesFromReport: detail.minutesFromReport,
-                          reportOpensAt: detail.reportOpensAt,
                           clock: detail.clock.toResponse())))))
     }
 
