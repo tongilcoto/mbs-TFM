@@ -8,7 +8,9 @@
      «Federado» o «No federado». Una temporada pasada o archivada se ve,
      pero no se cambia: sin botones (R6.3; decisión 4 de R6.14). Al final, los refuerzos (plan R7, decisión 3).
      La columna «Disponibilidad» (plan R8, DW-31, DW-32): con una sola petición, las ausencias de la plantilla, sin el
-     filtro `active`; si falla, la tabla se ve igual y un aviso encima lo dice. -->
+     filtro `active`; si falla, la tabla se ve igual y un aviso encima lo dice.
+     Las nueve columnas de las cifras (plan R10, decisiones 4 y 5; DW-42), detrás de las de antes, solo con este
+     equipo: también con su propia petición, y si falla, vacías y un aviso. La tabla se desplaza de lado. -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -30,6 +32,8 @@ import { absencesByPlayer, type Absence, availabilityOf, madridToday } from '../
 import { playerPath } from './header'
 import { rosterRows } from './roster'
 import { canSyncRoster, lastSyncText, summaryLines } from './rosterSync'
+import { type PlayerStatsCells, statsByPlayer } from './playerStats'
+import CardMark from '../match/CardMark.vue'
 
 type Player = components['schemas']['PlayerResponse']
 
@@ -73,6 +77,30 @@ async function loadAbsences() {
       api.GET('/absences', { params: { query: { teamId: props.teamId, seasonId: props.season.id } }, signal: leaving.signal }),
     )
     absences.value = found.ok ? { kind: 'list', byPlayer: absencesByPlayer(found.data) } : { kind: 'error', error: found.error }
+  } catch (error) {
+    if (leaving.signal.aborted) return
+    throw error
+  }
+}
+
+// Las cifras de cada jugador (R10.15). Sin ellas, las nueve columnas vacías y el aviso.
+type Stats = { kind: 'loading' } | { kind: 'error'; error: ShownError } | { kind: 'list'; byPlayer: Map<string, PlayerStatsCells> }
+const stats = ref<Stats>({ kind: 'loading' })
+const statsOf = (id: string) => (stats.value.kind === 'list' ? stats.value.byPlayer.get(id) : undefined)
+let statsPending: AbortController | undefined
+
+async function loadStats() {
+  statsPending?.abort()
+  const leaving = new AbortController()
+  statsPending = leaving
+  try {
+    const found = await asResult(
+      api.GET('/teams/{teamId}/registrations/{seasonId}/player-stats', {
+        params: { path: { teamId: props.teamId, seasonId: props.season.id } },
+        signal: leaving.signal,
+      }),
+    )
+    stats.value = found.ok ? { kind: 'list', byPlayer: statsByPlayer(found.data) } : { kind: 'error', error: found.error }
   } catch (error) {
     if (leaving.signal.aborted) return
     throw error
@@ -152,6 +180,8 @@ watch(
     load()
     absences.value = { kind: 'loading' }
     loadAbsences()
+    stats.value = { kind: 'loading' }
+    loadStats()
   },
   { immediate: true },
 )
@@ -163,6 +193,8 @@ function saved(notice: string, again: boolean) {
     announce(notice)
   }
   load(true)
+  // Un jugador nuevo, con sus cifras a cero.
+  loadStats()
 }
 
 // Tras la baja: la plantilla sin él, y el aviso.
@@ -176,6 +208,7 @@ function removed() {
 onBeforeUnmount(() => {
   pending?.abort()
   absencesPending?.abort()
+  statsPending?.abort()
   syncPending?.abort()
 })
 </script>
@@ -279,6 +312,13 @@ onBeforeUnmount(() => {
         :retry="absences.error.retry"
         @retry="loadAbsences()"
       />
+      <LoadError
+        v-if="rows.length > 0 && stats.kind === 'error'"
+        :message="`No se han podido pedir las cifras de los jugadores: sus columnas salen vacías. ${stats.error.message}`"
+        :code="stats.error.code"
+        :retry="stats.error.retry"
+        @retry="loadStats()"
+      />
       <ScrollBox
         v-if="rows.length > 0"
         :label="caption"
@@ -312,6 +352,61 @@ onBeforeUnmount(() => {
                 class="number"
               >
                 Año de nacimiento
+              </th>
+              <th
+                scope="col"
+                class="number"
+              >
+                Jugados
+              </th>
+              <th
+                scope="col"
+                class="number"
+              >
+                Sin min.
+              </th>
+              <th
+                scope="col"
+                class="number"
+              >
+                Goles
+              </th>
+              <th
+                scope="col"
+                class="number"
+              >
+                En propia
+              </th>
+              <th
+                scope="col"
+                class="number"
+              >
+                Encajados
+              </th>
+              <th
+                scope="col"
+                class="number"
+              >
+                Asist.
+              </th>
+              <th
+                scope="col"
+                class="number"
+                title="Amarillas"
+              >
+                <CardMark kind="amarilla" />
+                <span class="visually-hidden">Amarillas</span>
+              </th>
+              <th
+                scope="col"
+                class="number"
+                title="Rojas"
+              >
+                <CardMark kind="roja_directa" />
+                <span class="visually-hidden">Rojas</span>
+              </th>
+              <th scope="col">
+                Sanción a
               </th>
               <th
                 v-if="editable"
@@ -363,6 +458,41 @@ onBeforeUnmount(() => {
               </td>
               <td class="number">
                 {{ row.birthYear }}
+              </td>
+              <td class="number">
+                {{ statsOf(row.id)?.played }}
+              </td>
+              <td class="number muted">
+                {{ statsOf(row.id)?.benchOnly }}
+              </td>
+              <td class="number">
+                {{ statsOf(row.id)?.goals }}
+                <span
+                  v-if="statsOf(row.id)?.benchWarning"
+                  class="bench-warning"
+                  tabindex="0"
+                  :title="statsOf(row.id)?.benchWarning"
+                ><span aria-hidden="true">⚠</span><span class="visually-hidden">{{ statsOf(row.id)?.benchWarning }}</span></span>
+              </td>
+              <td class="number">
+                {{ statsOf(row.id)?.ownGoals }}
+              </td>
+              <td class="number">
+                {{ statsOf(row.id)?.conceded }}
+              </td>
+              <td class="number">
+                {{ statsOf(row.id)?.assists }}
+              </td>
+              <td class="number">
+                {{ statsOf(row.id)?.yellowCards }}
+              </td>
+              <td class="number">
+                {{ statsOf(row.id)?.redCards }}
+              </td>
+              <td
+                :class="['sanction', { urgent: statsOf(row.id)?.sanction?.urgent }]"
+              >
+                {{ statsOf(row.id)?.sanction?.text }}
               </td>
               <!-- Las acciones de la fila, iconos con su texto (DW-19): sin ellas en una temporada archivada. -->
               <td
@@ -542,6 +672,22 @@ thead th {
   color: var(--p-text-muted-color);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* «Sin min.», en gris (decisión 4); el ⚠ del suplente que marca y «1 amarilla», en ámbar. */
+.muted {
+  color: var(--p-text-muted-color);
+}
+.bench-warning {
+  margin-left: 0.25rem;
+  color: var(--p-estado-aviso);
+  cursor: help;
+}
+.sanction {
+  white-space: nowrap;
+}
+.urgent {
+  color: var(--p-estado-aviso);
+  font-weight: 700;
 }
 /* Lo lee el lector de pantalla y no se ve. */
 .visually-hidden {

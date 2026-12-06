@@ -99,7 +99,8 @@ function fakeServer(fields: Partial<typeof defaults> = {}) {
     // La pestaña Estadísticas (plan R10): el rendimiento, las cifras de cada jugador y los goleadores de la liga.
     if (path.endsWith('/performance')) return Response.json(server.performance)
     if (path.endsWith('/goal-breakdown')) return Response.json({ scored: emptyBreakdown(3), conceded: emptyBreakdown(1) })
-    if (path.endsWith('/player-stats')) return Response.json(server.playerStats)
+    if (path.endsWith('/player-stats'))
+      return server.playerStats instanceof Response ? server.playerStats : Response.json(server.playerStats)
     if (path === '/league-scorers') {
       const page = Number(url.searchParams.get('page'))
       const perPage = Number(url.searchParams.get('perPage'))
@@ -183,7 +184,7 @@ const defaults = {
   // La pestaña Estadísticas (plan R10): por omisión, 2 jugados (en casa y fuera), un goleador y sin goleadores de
   // la liga.
   performance: performance(2) as unknown,
-  playerStats: [stat('a', 3, 2), stat('b', 0, 2)] as unknown[],
+  playerStats: [stat('a', 3, 2), stat('b', 0, 2)] as unknown[] | Response,
   leagueScorers: [] as unknown[],
   // La sincronización de la plantilla (R6.16): la fecha de la inscripción, si el equipo está enganchado, y qué
   // contesta el servidor al sincronizar (por omisión, todos federados y un resumen).
@@ -243,8 +244,11 @@ function emptyBreakdown(total: number) {
 }
 
 // Las cifras de un jugador con el equipo.
-function stat(playerId: string, goals: number, played: number) {
-  return { playerId, played, benchOnly: 0, goals, ownGoals: 0, conceded: 0, assists: 0, yellowCards: 0, redCards: 0, sanction: {}, benchGoalMatches: [] }
+function stat(playerId: string, goals: number, played: number, extra: Record<string, unknown> = {}) {
+  return {
+    playerId, played, benchOnly: 0, goals, ownGoals: 0, conceded: 0, assists: 0, yellowCards: 0, redCards: 0,
+    sanction: { hasBrackets: true, yellowsLeft: 5 }, benchGoalMatches: [], ...extra,
+  }
 }
 
 // Una fila del ranking de goleadores de la liga.
@@ -1030,6 +1034,72 @@ describe('la pestaña Plantilla (plan R6, §3)', () => {
       await openTeam(plantilla)
 
       expect(await screen.findByText(/No se han podido pedir las ausencias/)).toBeInTheDocument()
+      expect(within(await rosterTable()).getAllByRole('row')).toHaveLength(3)
+    })
+  })
+
+  describe('las cifras de cada jugador (plan R10, decisiones 4 y 5; DW-42)', () => {
+    // Las celdas de una fila, por el nombre de su columna.
+    async function cellsOf(rowIndex: number) {
+      const table = await rosterTable()
+      const names = within(table).getAllByRole('columnheader').map((th) => th.textContent?.trim())
+      const row = within(table).getAllByRole('row')[rowIndex + 1]!
+      await waitFor(() => expect(row.querySelectorAll('td')[names.indexOf('Jugados')]!.textContent?.trim()).not.toBe(''))
+      return (name: string) => row.querySelectorAll('td')[names.indexOf(name)]!
+    }
+
+    test('las nueve columnas, detrás de las de antes, con las cifras de cada uno', async () => {
+      fakeServer({
+        playerStats: [
+          stat('a', 3, 10, { benchOnly: 5, ownGoals: 1, conceded: 4, assists: 2, yellowCards: 4, redCards: 1 }),
+          stat('b', 0, 2),
+        ],
+      })
+      await openTeam(plantilla)
+
+      const table = await rosterTable()
+      const names = within(table).getAllByRole('columnheader').map((th) => th.textContent?.trim())
+      expect(names.slice(names.indexOf('Año de nacimiento') + 1, names.indexOf('Sanción a') + 1)).toEqual([
+        'Jugados', 'Sin min.', 'Goles', 'En propia', 'Encajados', 'Asist.', 'Amarillas', 'Rojas', 'Sanción a',
+      ])
+      const marcos = await cellsOf(0)
+      expect(['Jugados', 'Sin min.', 'Goles', 'En propia', 'Encajados', 'Asist.', 'Amarillas', 'Rojas'].map((name) => marcos(name).textContent?.trim()))
+        .toEqual(['10', '5', '3', '1', '4', '2', '4', '1'])
+      expect(marcos('Sanción a').textContent?.trim()).toBe('')
+    })
+
+    test('«Sanción a», solo si le faltan 1 o 2 amarillas; la de 1, en ámbar', async () => {
+      fakeServer({
+        playerStats: [stat('a', 0, 2, { sanction: { hasBrackets: true, yellowsLeft: 1 } }), stat('b', 0, 2, { sanction: { hasBrackets: true, yellowsLeft: 2 } })],
+      })
+      await openTeam(plantilla)
+
+      const marcos = await cellsOf(0)
+      expect(marcos('Sanción a')).toHaveTextContent('1 amarilla')
+      expect(marcos('Sanción a')).toHaveClass('urgent')
+      const juan = await cellsOf(1)
+      expect(juan('Sanción a')).toHaveTextContent('2 amarillas')
+      expect(juan('Sanción a')).not.toHaveClass('urgent')
+    })
+
+    test('el ⚠ junto a los goles del que marcó figurando «Convocado sin minutos», con sus partidos', async () => {
+      fakeServer({
+        playerStats: [stat('a', 2, 2, { benchGoalMatches: [{ matchId: 'm1', date: '2026-10-11', opponentName: 'Rival CF' }] }), stat('b', 0, 2)],
+      })
+      await openTeam(plantilla)
+
+      const goals = (await cellsOf(0))('Goles')
+      const text = 'Marcó figurando «Convocado sin minutos» en el partido: Dom 11 oct contra Rival CF. Corrígelo en el acta.'
+      expect(goals.querySelector('.bench-warning')).toHaveAttribute('title', text)
+      expect(goals).toHaveTextContent(text)
+      expect((await cellsOf(1))('Goles').querySelector('.bench-warning')).toBeNull()
+    })
+
+    test('si no se pueden pedir, la tabla se ve igual, sus columnas vacías, y un aviso lo dice', async () => {
+      fakeServer({ playerStats: problem(503, 'DATABASE_UNAVAILABLE') })
+      await openTeam(plantilla)
+
+      expect(await screen.findByText(/No se han podido pedir las cifras de los jugadores/)).toBeInTheDocument()
       expect(within(await rosterTable()).getAllByRole('row')).toHaveLength(3)
     })
   })
