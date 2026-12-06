@@ -1176,6 +1176,24 @@ corrige.
 
 **Lo que se asume a cambio.** Un «Comienzo» pulsado tarde se ve en el acta, pero se arregla evento a evento.
 
+### DW-52 · Los titulares del directo, ya marcados al volver, y cambiables hasta el «Comienzo»
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», al construir `AD.4a`). La maqueta de titulares empieza
+siempre en blanco. ¿Y si se vuelve a abrir, por una baja en los últimos minutos antes de empezar?
+
+**Decisión** (el desarrollador):
+
+1. **Al abrir la pantalla de titulares, salen marcados los que ya tienen «Jugado»**, y se pueden quitar y poner.
+2. **Se cambian hasta pulsar «▶ Comienzo 1ª parte»**; después, con los cambios. Antes del «Comienzo» no hay cambios
+   apuntados, así que todos los «Jugado» son titulares (`D-169`).
+3. **Quien ya no debe estar convocado** (una baja de última hora) se quita, o se marca «Baja médica», en la web
+   normal, y deja de salir en la pantalla.
+
+El servidor no cambia: pasar de «Jugado» a «Convocado sin minutos» y al revés ya vale (`D-134`).
+
+**Lo que se asume a cambio.** Para quitar a un convocado hay que ir a la web normal; la del directo solo elige
+titulares.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1208,3 +1226,4 @@ corrige.
 [DW-49]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-50]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-51]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-52]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
