@@ -536,6 +536,26 @@ struct IngestMatchReportsLoadTests {
         #expect(goals.first { $0.id == early.id }?.minute?.value == 31)
     }
 
+    @Test("en empate de distancia gana el de minuto más bajo: el 32 del acta se casa con el 30, no con el 34")
+    func aTieGoesToTheEarlierMinute() async throws {
+        let f = try await T.seed()
+        try await Self.markSynced(f, f.cadeteA)
+        let juan = try await Self.profile(f, "Juan García", code: "11", team: f.cadeteA)
+        let match = try await T.match(f, code: "1")
+        let late = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 34)
+        let early = try await Self.clubGoal(f, match, team: f.cadeteA, scorer: juan.row?.id, minute: 30)
+        let client = T.ReportClient()
+        client.reports["1"] = .success(Self.report([Self.player(.home, "11", "GARCÍA, JUAN")],
+                                                   goals: [Self.goal(.home, "11", minute: 32)]))
+
+        _ = try await T.useCase(f, client).execute(competitionID: f.competition, actor: T.actor)
+
+        let goals = await f.store.goals
+        let kept = try #require(goals.first { $0.id == early.id })
+        #expect(kept.fromReport && kept.minute?.value == 32)
+        #expect(goals.first { $0.id == late.id }?.fromReport == false)
+    }
+
     @Test("con otro goleador, aunque sea el mismo minuto, no es el mismo gol")
     func anotherScorerIsAnotherGoal() async throws {
         let f = try await T.seed()

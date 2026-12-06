@@ -6970,7 +6970,8 @@ goleador.
 
 1. **Es el mismo gol si coinciden el equipo y el goleador y el minuto difiere en ±3 como mucho.** En los del rival, sin
    mirar el goleador. El gol en propia puerta, por el equipo al que se le suma.
-2. **Cada gol se casa con uno solo, el de minuto más cercano.**
+2. **Cada gol se casa con uno solo, el de minuto más cercano**, por arriba o por abajo; **en empate, el de minuto más
+   bajo** *(precisado en `AD.5`)*: con el 32 del acta y el club en el 30 y el 34, el del 30.
 3. **Al casarlos, manda el acta** en el minuto y en el goleador del rival; lo que el club apuntó de más (tipo de
    jugada, zona, asistencia, parte del cuerpo…) se queda.
 4. **El margen, fijo en el código**, como el de [D-164].

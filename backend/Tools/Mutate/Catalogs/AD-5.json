@@ -57,6 +57,14 @@
       "find": "let looksAtScorer = ownTeams.contains(scoringTeam)",
       "replace": "let looksAtScorer = false",
       "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "G8-empate-el-mas-alto",
+      "description": "en empate de distancia gana el de minuto más alto",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "if let index = candidates.min(by: { $0.distance < $1.distance })?.index {",
+      "replace": "if let index = candidates.sorted(by: { (clubGoals[$0.index].minute?.value ?? 0) > (clubGoals[$1.index].minute?.value ?? 0) }).min(by: { $0.distance < $1.distance })?.index {",
+      "filter": "IngestMatchReportsLoadTests"
     }
   ]
 }

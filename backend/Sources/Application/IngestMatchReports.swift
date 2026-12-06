@@ -448,7 +448,8 @@ public struct IngestMatchReports: Sendable {
                       let distance = MatchReportRules.goalMinuteDistance(goal.minute, minute) else { return nil }
                 return (index, distance)
             }
-            // El más cercano; a igual distancia, el primero.
+            // El más cercano, por arriba o por abajo; a igual distancia, el primero, que es el de minuto más bajo:
+            // los goles del club llegan por minuto (`D-167`).
             if let index = candidates.min(by: { $0.distance < $1.distance })?.index {
                 let club = clubGoals.remove(at: index)
                 try await r.goals.save(Goal(
