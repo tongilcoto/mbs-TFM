@@ -10,7 +10,7 @@
 > `D-161`); el [LLD de la web](./Backoffice%20LLD-001.md) y su
 > [anexo](./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md); y la mini-fase
 > [«Duraciones del partido»](./Plan%20de%20desarrollo%20Duraciones%20del%20partido-001.md), que dejó la duración de
-> todas las categorías para el reloj.
+> todas las categorías para el reloj. **Su web, la que aquel plan llamaba «fase E», va aquí** (`AD.7`).
 >
 > **Convención de remisiones**, la de siempre: `LLD-B §x` y `DW-nn` son el LLD de la web y su anexo; `LLD §x` y
 > `D-nn`, el LLD del backend y su bitácora.
@@ -51,6 +51,7 @@ hoy los minutos de cada jugador se ponen a mano. Con el directo, salen solos.
 | Al cargar el acta, los goles del directo se casan con los del acta aunque el minuto no coincida | Decisión 5; `D-167` |
 | Al pulsar «Fin partido», los minutos de cada jugador | Decisión 10; `D-169` |
 | En la web normal, el marcador provisional con la marca «sin confirmar» hasta que llega el oficial | Decisión 11; `DW-50` |
+| En el acta, el aviso de los minutos otra vez en fútbol base, con `minutesFromReport` (la web de «Duraciones del partido») | `D-160`, `DW-35` |
 
 ---
 
@@ -218,8 +219,9 @@ Se decide al escribir la ficha de las pantallas, al empezar la fase C, con la ma
 - **qué pide al servidor**: la duración de la parte, el número de partes y una petición más ligera para el móvil, si
   hace falta (`D-161`).
 
-**Antes de la fase C, la fase E de la R10** (la web de «Duraciones del partido»): hasta entonces la web no compila sus
-tipos (`D-160`).
+**La fase C empieza por la web de «Duraciones del partido»** (los cuatro puntos de su §7). Desde `D-160` la duración
+llega siempre, y la web, que decide el aviso de los minutos por la duración vacía, ya no lo enseña en fútbol base: hay
+que leer `minutesFromReport`. Los tipos de la web sí compilan (comprobado el 2026-12-06 con `npm run typecheck`).
 
 ---
 
@@ -231,6 +233,7 @@ escribirlos.)*
 | Fichero | Qué cubre |
 |---|---|
 | Nuevo, el directo | Los titulares; el reloj por sus fases y el descuento; gol nuestro, del rival y en propia puerta; «Siguiente» graba; la tarjeta y la segunda amarilla; los cambios de varios a la vez; «Deshacer»; lo pendiente con ⏳ y su envío; el aviso del partido sin hora |
+| Los del aviso de los minutos, ya escritos | Otra vez en verde, con `minutesFromReport` (`AD.7`) |
 | Añadidos a `acta-*.feature` | Apuntar una hora antes de la hora de comienzo, y no antes; el marcador provisional «sin confirmar» y el oficial cuando llega; los goles del directo casados con los del acta, con el minuto dentro y fuera del margen; los minutos del directo, y los del acta en juvenil y senior |
 
 **Lo que no tiene escenario**: el cálculo de los minutos caso a caso y el casado de los goles caso a caso (pruebas del
@@ -257,29 +260,30 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.5` | El casado de los goles en la carga del acta (`D-167`). Mutación del casado |
 | `AD.6` | El cierre de la fase B: mutación, tests y censo |
 
-### C · La web del móvil
+### C · La web: la de «Duraciones del partido» y la del móvil
 
 | Paso | Qué |
 |---|---|
-| — | Antes: la fase E de la R10, y la ficha de las pantallas con lo de §6 |
-| `AD.7` | Por dónde se entra, y los titulares |
-| `AD.8` | La pantalla principal: marcador, reloj y «Lo último» |
-| `AD.9` | El gol, en dos pantallas, con «Siguiente» que graba (`DW-49`) |
-| `AD.10` | La tarjeta y los cambios |
-| `AD.11` | Sin cobertura: lo pendiente y su envío (`DW-47`); y «Deshacer» (`DW-48`) |
+| `AD.7` | **La web de «Duraciones del partido»** (su §7): el aviso de los minutos con `minutesFromReport` (`MatchScreen.vue`, `minutesNotice`), sus pruebas de piezas, sus escenarios otra vez en verde y `DW-35` al día |
+| — | La ficha de las pantallas del móvil, con lo de §6 |
+| `AD.8` | Por dónde se entra, y los titulares |
+| `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
+| `AD.10` | El gol, en dos pantallas, con «Siguiente» que graba (`DW-49`) |
+| `AD.11` | La tarjeta y los cambios |
+| `AD.12` | Sin cobertura: lo pendiente y su envío (`DW-47`); y «Deshacer» (`DW-48`) |
 
 ### D · La web normal
 
 | Paso | Qué |
 |---|---|
-| `AD.12` | El marcador provisional «sin confirmar» (`DW-50`) |
+| `AD.13` | El marcador provisional «sin confirmar» (`DW-50`) |
 
 ### E · Los escenarios en verde y el cierre
 
 | Paso | Qué |
 |---|---|
-| `AD.13` | Los escenarios de §7, escritos y en verde, y la pasada entera |
-| `AD.14` | El cierre: cifras, este plan al día, el mapa de pantallas y lo aprendido |
+| `AD.14` | Los escenarios de §7, escritos y en verde, y la pasada entera |
+| `AD.15` | El cierre: cifras, este plan al día, el mapa de pantallas y lo aprendido |
 
 ---
 
@@ -287,7 +291,8 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 
 | Paso | Qué | Commit |
 |------|-----|--------|
-| `AD.0` | Las once decisiones, este plan y las bitácoras (`D-164` a `D-169`, `DW-46` a `DW-50`); el directo en el mapa de pantallas | — |
+| `AD.0` | Las once decisiones, este plan y las bitácoras (`D-164` a `D-169`, `DW-46` a `DW-50`); el directo en el mapa de pantallas | `e8e1faa` |
+| — | La web de «Duraciones del partido» entra en esta fase (`AD.7`), a petición del desarrollador; sus tipos ya compilan | — |
 
 ---
 
