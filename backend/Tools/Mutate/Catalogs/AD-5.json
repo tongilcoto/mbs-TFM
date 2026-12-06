@@ -1,0 +1,62 @@
+{
+  "title": "AD.5 · casar los goles del directo con los del acta, con margen (D-167)",
+  "filter": "MatchReportTests|IngestMatchReportsLoadTests",
+  "mutations": [
+    {
+      "id": "G1-margen-2",
+      "description": "el margen es de 2 minutos",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "public static let goalMinutesMargin = 3",
+      "replace": "public static let goalMinutesMargin = 2",
+      "filter": "MatchReportTests|IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "G2-margen-abierto",
+      "description": "el borde del margen no cabe",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "return distance <= goalMinutesMargin ? distance : nil",
+      "replace": "return distance < goalMinutesMargin ? distance : nil",
+      "filter": "MatchReportTests|IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "G3-sin-minuto-no-casa",
+      "description": "dos goles sin minuto no son el mismo",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "case (nil, nil): return 0",
+      "replace": "case (nil, nil): return nil",
+      "filter": "MatchReportTests"
+    },
+    {
+      "id": "G4-uno-sin-minuto-casa",
+      "description": "un gol con minuto y otro sin él son el mismo",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "        default: return nil\n        }\n    }",
+      "replace": "        default: return 0\n        }\n    }",
+      "filter": "MatchReportTests"
+    },
+    {
+      "id": "G5-el-primero",
+      "description": "se casa con el primero que cabe, no con el más cercano",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "if let index = candidates.min(by: { $0.distance < $1.distance })?.index {",
+      "replace": "if let index = candidates.first?.index {",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "G6-rival-con-goleador",
+      "description": "en un gol del rival se mira el goleador",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "let looksAtScorer = ownTeams.contains(scoringTeam)",
+      "replace": "let looksAtScorer = true",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "G7-nunca-goleador",
+      "description": "nunca se mira el goleador",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "let looksAtScorer = ownTeams.contains(scoringTeam)",
+      "replace": "let looksAtScorer = false",
+      "filter": "IngestMatchReportsLoadTests"
+    }
+  ]
+}

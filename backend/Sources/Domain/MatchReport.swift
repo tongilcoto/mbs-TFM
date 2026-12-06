@@ -474,6 +474,22 @@ public enum MatchReportRules {
         guard !reportLoaded else { throw DomainError.matchReportLoaded }
     }
 
+    /// **Cuántos minutos de diferencia caben** para que un gol del club sea el mismo que uno del acta (`D-167`): el
+    /// reloj del móvil y el del árbitro casi nunca dan el mismo minuto. Fijo aquí: casi nunca cambiará.
+    public static let goalMinutesMargin = 3
+
+    /// La distancia entre el minuto de un gol del club y el de uno del acta, si caben en el margen (`D-167`): `0` si
+    /// los dos son iguales, también los dos sin minuto; `nil` si no caben, o solo uno tiene minuto.
+    public static func goalMinuteDistance(_ club: MatchMinute?, _ report: MatchMinute?) -> Int? {
+        switch (club, report) {
+        case (nil, nil): return 0
+        case let (club?, report?):
+            let distance = abs(club.value - report.value)
+            return distance <= goalMinutesMargin ? distance : nil
+        default: return nil
+        }
+    }
+
     /// Borrar un gol o una tarjeta: **los del acta, no** (`D-137`).
     public static func requireCanDelete(fromReport: Bool) throws {
         guard !fromReport else { throw DomainError.lockedByMatchReport(field: "id") }

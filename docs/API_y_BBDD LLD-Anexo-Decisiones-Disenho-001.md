@@ -6984,6 +6984,10 @@ goleador.
 **Lo que se asume a cambio.** Dos goles del mismo jugador a menos de 3 minutos, con uno solo apuntado, pueden casarse
 con el que no es; el minuto lo corrige el acta.
 
+**Cómo quedó** (`AD.5`): `MatchReportRules.goalMinutesMargin` y `goalMinuteDistance` en el dominio; dos goles sin
+minuto siguen siendo el mismo, y con un solo minuto, no. «Sin mirar el goleador» vale para todo gol que **suma al
+rival**, también la propia puerta de uno de los nuestros, que el directo apunta como «Jugador rival».
+
 ### D-168 · No se controla cuántos móviles llevan el mismo partido
 
 **Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 8 del plan). Dos personas pueden abrir

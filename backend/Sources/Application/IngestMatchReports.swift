@@ -420,8 +420,9 @@ public struct IngestMatchReports: Sendable {
 
     /// **Los goles** (`D-131`, `D-138` puntos 5 y 6). El lado del gol es el equipo al que suma; el goleador, de los
     /// nuestros: en uno normal o de penalti, del lado que marca; en propia puerta, del lado que encaja (`D-52`). Del
-    /// rival, sin goleador (`D-09`). **El que ya apuntó el club** —mismo equipo, goleador y minuto— no se repite:
-    /// pasa a ser del acta con su desglose y su comentario, y con lo que dice la federación (`D-133`, `D-137`).
+    /// rival, sin goleador (`D-09`). **El que ya apuntó el club** —mismo equipo y goleador, y el minuto a ±3, el más
+    /// cercano (`D-167`); en un gol que suma al rival, sin mirar el goleador— no se repite: pasa a ser del acta con su
+    /// desglose y su comentario, y con lo que dice la federación, también el minuto y el goleador (`D-133`, `D-137`).
     private func loadGoals(
         _ due: Due, plan: Plan, rows: [Loaded.Key: (player: PlayerID, team: TeamID)], now: Date,
         in r: any Repositories
@@ -429,15 +430,26 @@ public struct IngestMatchReports: Sendable {
         let match = due.match
         var clubGoals = try await r.goals.list(GoalFilter(matchID: match.id), page: 1, perPage: 1000).goals
             .filter { !$0.fromReport }
+        var ownTeams: Set<TeamID> = []
+        for teamID in [match.homeTeamID, match.awayTeamID] {
+            if let team = try await r.teams.find(teamID), team.isOwn { ownTeams.insert(teamID) }
+        }
         for published in due.report.goals {
             let scoringTeam = team(published.side, of: match)
             let scorerSide = published.ownGoal ? other(published.side) : published.side
             let scorer = rows[Loaded.Key(side: scorerSide, code: published.federationPlayerID)]?.player
             let minute = published.minute.flatMap { try? MatchMinute($0) }
 
-            if let index = clubGoals.firstIndex(where: {
-                $0.scoringTeamID == scoringTeam && $0.scorer == scorer && $0.minute == minute
-            }) {
+            // En un gol que suma al rival, el directo no sabe el goleador: no se mira (`D-167`).
+            let looksAtScorer = ownTeams.contains(scoringTeam)
+            let candidates = clubGoals.indices.compactMap { index -> (index: Int, distance: Int)? in
+                let goal = clubGoals[index]
+                guard goal.scoringTeamID == scoringTeam, !looksAtScorer || goal.scorer == scorer,
+                      let distance = MatchReportRules.goalMinuteDistance(goal.minute, minute) else { return nil }
+                return (index, distance)
+            }
+            // El más cercano; a igual distancia, el primero.
+            if let index = candidates.min(by: { $0.distance < $1.distance })?.index {
                 let club = clubGoals.remove(at: index)
                 try await r.goals.save(Goal(
                     id: club.id, matchID: club.matchID, scoringTeamID: club.scoringTeamID,
