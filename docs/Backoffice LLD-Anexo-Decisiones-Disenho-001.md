@@ -1102,6 +1102,69 @@ partido, y lo que pasó en los anteriores. El acta ya lleva a su jornada y al ca
 racha, que comparten la portada, la clasificación y el rendimiento. Ver la jornada de un partido pasa a costar un clic
 más, desde el acta.
 
+---
+
+### DW-46 · El directo en el móvil: las pantallas de la maqueta, sin tarjetas al cuerpo técnico
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisiones 2 y 7 del plan). Cómo es la web del directo,
+sobre la maqueta del desarrollador (`spikes/maqueta-directo/`).
+
+**Decisión** (el desarrollador):
+
+1. **Las cinco pantallas de la maqueta**: los titulares, la principal (marcador, reloj, «Lo último» y los cuatro
+   botones abajo, donde llega el pulgar), el gol, la tarjeta y los cambios. Sin desplazar la pantalla, también en el
+   peor caso: Fútbol 11 con 18 convocados. Lo elegido lleva ✓, ⬇ o ⬆ y su palabra, no solo color; claro y oscuro.
+2. **Solo tarjetas a jugadores del club**, como la web normal (`D-136`). Las del cuerpo técnico, después del MVP.
+3. **El partido sin hora** (`D-164`): la web del directo avisa de que falta la hora y de que se pone en la web normal.
+
+Dónde vive, por dónde se entra y qué pide al servidor, al escribir la ficha de las pantallas.
+
+**Lo que se asume a cambio.** La tarjeta de la maqueta pierde el banquillo técnico.
+
+### DW-47 · Sin cobertura, el directo guarda en el móvil y envía solo
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 3 del plan). En los campos la cobertura va y
+viene.
+
+**Decisión** (el desarrollador): **lo que se apunta queda guardado en el móvil al momento** y se envía en cuanto hay
+red; el servidor no lo graba dos veces (`D-165`). En «Lo último» sale con ⏳ hasta que llega. El minuto es el del toque;
+lo pendiente sobrevive al cierre del navegador; y lo que el servidor rechaza al llegar se queda con una marca de error
+y el motivo.
+
+**Lo que se asume a cambio.** La web guarda datos en el navegador del móvil, lo que hasta ahora no hacía (`DW-03`: sin
+memoria entre pantallas).
+
+### DW-48 · «Deshacer» quita solo el último evento
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 6 del plan). Qué deshace el botón de «Lo
+último».
+
+**Decisión** (el desarrollador): **cada toque quita el más reciente que quede**, sin confirmación y con el aviso
+«Deshecho: …». Un cambio de varios jugadores, de una vez; un gol corrige el marcador; lo pendiente (⏳) ya no se envía.
+Lo de más atrás, en la oficina.
+
+**Lo que se asume a cambio.** Para quitar un error de hace tres eventos hay que ir a la web normal.
+
+### DW-49 · En el gol del directo, «Siguiente» ya lo graba
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 9 del plan). El gol va en dos pantallas: quién
+y cómo. La maqueta no grababa hasta «Guardar», en la segunda.
+
+**Decisión** (el desarrollador): **«Siguiente» graba el gol** con el equipo y el goleador; la segunda pantalla lo
+completa con «Guardar», y salir con ✕ lo deja sin detalle.
+
+**Lo que se asume a cambio.** Un gol con detalle son dos envíos al servidor: el gol, y después su corrección.
+
+### DW-50 · En la web normal, el marcador provisional «sin confirmar»
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 11 del plan). El marcador del acta sale solo
+del resultado oficial de la Federación: sin él, «Por jugar», aunque el directo ya tenga goles.
+
+**Decisión** (el desarrollador): **el servidor no toca el resultado oficial**. Sin él, **la web pinta el marcador
+contando los goles apuntados**, con la marca «sin confirmar»; con él, el oficial, y la marca desaparece.
+
+**Lo que se asume a cambio.** Si en el directo se olvida un gol, el provisional sale mal hasta que llega el oficial.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1128,3 +1191,8 @@ más, desde el acta.
 [DW-43]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-44]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-45]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-46]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-47]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-48]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-49]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-50]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

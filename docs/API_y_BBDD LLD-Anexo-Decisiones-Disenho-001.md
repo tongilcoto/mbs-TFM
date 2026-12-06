@@ -6103,6 +6103,10 @@ carga: queda a la vista con la marca, y el club lo anula. Lo que queda pendiente
 de las actas con los cambios apuntados (la duración por categoría y federación, y cómo se sabe qué actas los traen),
 que cambiaría [D-132].
 
+**Enmendada por [D-164]** (2026-12-06, fase «Acta en directo»), en el punto 4: todo se apunta **desde una hora antes**
+de la hora de comienzo, también «Jugado», los goles y las tarjetas. **Y por [D-167]**, en el punto 5: un gol del club
+es el mismo que uno del acta con el minuto a ±3 como mucho, y en los del rival sin mirar el goleador.
+
 ### D-134 · La convocatoria: sin fila es «no convocado»; «Convocado» y «Convocado sin minutos», un solo estado
 
 **Lo que lo obligó a decidirse** (2026-11-22 y 23, rebanada 7, decisión 5 del plan R7, sobre una maqueta). La
@@ -6838,6 +6842,9 @@ rebanada.
 
 **Lo que se asume a cambio.** Se da por hecho que todas las categorías juegan dos partes.
 
+**Concretada por [D-166]** (2026-12-06, fase «Acta en directo»): el reloj guarda la hora real de cada «Comienzo» y
+«Fin», y no se corrige desde el móvil.
+
 ### D-162 · Cada cuadro de la racha lleva su partido
 
 **Lo que lo obligó a decidirse** (2026-12-05, rebanada 10, subfase de los enlaces de la portada; `DW-45`). La portada
@@ -6865,6 +6872,127 @@ penaltis** (van en su punto, `zone.penalti`). `shotSide` y `zone` siguen como es
 
 **Lo que se asume a cambio.** Las nueve cifras no suman lo mismo que `zone`: les faltan las faltas directas y los
 goles sin lado del remate.
+
+### D-164 · Se puede apuntar el partido desde una hora antes de su hora de comienzo (enmienda a [D-133])
+
+**Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisiones 1 y 2 del plan). Con el directo, los
+titulares se marcan en el campo antes de empezar, y el partido puede empezar antes de lo apuntado. Hoy, antes de la
+hora de comienzo solo se apunta la convocatoria sin «Jugado», y los goles y las tarjetas dan `422 MATCH_NOT_STARTED`
+([D-133], punto 4).
+
+**Decisión** (el desarrollador):
+
+1. **Desde una hora antes de la hora de comienzo** se apunta todo: la convocatoria con «Jugado», los goles y las
+   tarjetas. La regla es del servidor, así que vale para el directo y para la web normal.
+2. **La hora de margen**, en la configuración leída en caliente.
+3. **Sin hora, la regla de siempre**: cuenta como que empieza a las 24:00. El día del partido la hora siempre se sabe;
+   si falta, la web del directo lo avisa (`DW-46`).
+4. Con el acta de la Federación cargada, nada nuevo, como antes.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Que lo abra el «▶ Comienzo» del directo | Depende de que alguien lo pulse, y no sirve para preparar los titulares |
+| La hora exacta, como hasta ahora | El partido que empieza antes de lo apuntado rechazaría sus primeros goles |
+| Sin hora, abrir todo el día | No pasa: el día del partido la hora se sabe |
+
+**Lo que se asume a cambio.** La web normal también deja apuntar goles una hora antes.
+
+### D-165 · Un reenvío del directo no graba dos veces lo mismo
+
+**Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 3 del plan). En los campos la cobertura
+va y viene. El directo guarda en el móvil lo que se apunta y lo envía cuando hay red (`DW-47`), así que un mismo
+evento puede llegar dos veces: la primera llegó, pero la respuesta se perdió.
+
+**Decisión** (el desarrollador): **un reenvío nunca graba dos veces el mismo gol, tarjeta, cambio, convocatoria o
+«Comienzo»**. Si llega algo ya grabado, el servidor responde como si lo grabara y no hace nada. Cómo lo reconoce, al
+construir.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Sin red, avisar y que se repita a mano | En la banda no hay tiempo, y se puede perder un gol |
+
+**Lo que se asume a cambio.** Lo que se apunta sin red llega tarde a la web normal.
+
+### D-166 · El reloj del directo guarda la hora real de cada parte (concreta [D-161])
+
+**Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 4 del plan). El reloj tiene que
+aguantar si se bloquea el móvil o se recarga la página, y el minuto de cada evento sale de él.
+
+**Decisión** (el desarrollador):
+
+1. **Se guarda la hora real de cada «Comienzo» y «Fin»** de las dos partes, primero en el móvil y después en el
+   servidor ([D-165]). El minuto se calcula siempre a partir de ella; la duración de la parte, de su línea de
+   `duraciones-partido.txt` ([D-158], [D-161]).
+2. **No se corrige desde el móvil.** El minuto de un evento mal apuntado se arregla en la oficina, con la web normal;
+   la carga del acta lo deja a la vista con su marca, como el resto de lo que el club cambia.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Ajustar el reloj en el móvil («empezó hace X minutos», −1 / +1) | Más pantalla en la banda para un despiste que se arregla luego en la oficina |
+| Contar el reloj solo en el móvil | Se pierde al cerrar el navegador |
+
+**Lo que se asume a cambio.** Un «Comienzo» pulsado tarde deja los minutos de esa parte corridos, hasta que se
+corrigen en la oficina.
+
+### D-167 · Al cargar el acta, un gol del club se casa con el suyo con un margen de minutos (enmienda a [D-133])
+
+**Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 5 del plan). La carga da un gol por ya
+apuntado si coinciden equipo, goleador y minuto ([D-133], punto 5); si no, crea otro y el gol sale repetido. Con el
+directo, el minuto del móvil y el del árbitro casi nunca coinciden, y en los goles del rival el directo no sabe el
+goleador.
+
+**Decisión** (el desarrollador):
+
+1. **Es el mismo gol si coinciden el equipo y el goleador y el minuto difiere en ±3 como mucho.** En los del rival, sin
+   mirar el goleador. El gol en propia puerta, por el equipo al que se le suma.
+2. **Cada gol se casa con uno solo, el de minuto más cercano.**
+3. **Al casarlos, manda el acta** en el minuto y en el goleador del rival; lo que el club apuntó de más (tipo de
+   jugada, zona, asistencia, parte del cuerpo…) se queda.
+4. **El margen**, en la configuración leída en caliente.
+5. Lo que no case, como hasta ahora: el gol del acta se crea y el del club se queda, para que lo revise.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Por orden: el 1º del club con el 1º del acta | Un gol olvidado en el directo descuadra todos los de detrás |
+| Dejarlo como está | Con el directo, el gol repetido sería lo normal |
+
+**Lo que se asume a cambio.** Dos goles del mismo jugador a menos de 3 minutos, con uno solo apuntado, pueden casarse
+con el que no es; el minuto lo corrige el acta.
+
+### D-168 · No se controla cuántos móviles llevan el mismo partido
+
+**Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 8 del plan). Dos personas pueden abrir
+el directo del mismo partido.
+
+**Decisión** (el desarrollador): **se da por hecho que lo lleva una persona**. Lo único que se cuida es el reloj: si
+llegan dos «Comienzo» de la misma parte, o dos «Fin», **vale el primero**. El directo entra como la web normal: sin
+usuario por ahora, y con el de la autenticación cuando llegue (F0).
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Un móvil se queda el partido y los demás solo miran | Hay que poder liberarlo si se queda sin batería: mucho trabajo para un caso raro |
+| Varios apuntan a la vez y ven lo de los otros | El mismo gol apuntado dos veces, y más trabajo |
+
+**Lo que se asume a cambio.** Si dos móviles apuntan el mismo gol, sale dos veces, y uno lo deshace.
+
+### D-169 · Al terminar el partido, el directo calcula los minutos de cada jugador
+
+**Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 10 del plan). En fútbol base la
+Federación no apunta los cambios en el acta ([D-158]), y los minutos se ponen a mano. El directo tiene los titulares,
+los cambios, las expulsiones y el reloj.
+
+**Decisión** (el desarrollador): **al pulsar «Fin partido», el servidor calcula los minutos** y los guarda en la
+convocatoria de cada jugador, con la regla de [D-147]: el titular, desde el principio hasta que sale o hasta el final;
+el que entra, desde que entra; el expulsado, hasta la roja; sobre la duración oficial, sin descuento. **En las
+categorías con `sí` en `duraciones-partido.txt`, al cargar el acta mandan los suyos** ([D-147]): son los oficiales. En
+el resto se quedan los del directo.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Que el directo solo apunte eventos, y los minutos a mano | Se pierde la mayor ganancia del directo en fútbol base |
+
+**Lo que se asume a cambio.** Para calcularlos hay que saber los cambios del partido (quién sale y quién entra, y
+cuándo), que hoy no se guardan: cómo se guardan, al construir.
 
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -7069,3 +7197,9 @@ goles sin lado del remate.
 [D-161]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-162]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-163]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-164]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-165]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-166]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-167]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-168]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-169]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
