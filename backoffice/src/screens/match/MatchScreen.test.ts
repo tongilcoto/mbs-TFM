@@ -71,6 +71,8 @@ interface Fake {
   archived?: boolean
   // Las ausencias de la plantilla (plan R8, DW-29), o una respuesta de error.
   absences?: unknown[] | Response
+  // Los avisos de sanción del partido (plan R10, DW-44): por omisión, ninguno.
+  notices?: unknown[] | Response
 }
 
 // Lo que la pantalla ha escrito, en orden, y la convocatoria guardada, que cambia con lo escrito.
@@ -125,6 +127,7 @@ function fakeServer(fake: Fake = {}) {
     if (path === '/appearances') return Response.json(stored)
     if (path === '/goals') return Response.json({ data: storedGoals, total: storedGoals.length, page: 1, perPage: 100 })
     if (path === '/cards') return Response.json(storedCards)
+    if (path === '/sanction-notices') return fake.notices instanceof Response ? fake.notices : Response.json(fake.notices ?? [])
     if (path === '/absences') return fake.absences instanceof Response ? fake.absences : Response.json(fake.absences ?? [])
     if (path === '/matches') {
       const data = fake.calendar ?? [match(fake.match instanceof Response ? {} : fake.match)]
@@ -1073,6 +1076,37 @@ describe('las tarjetas (R7.18)', () => {
         ]),
       )
     })
+  })
+})
+
+describe('los avisos de sanción, junto a las tarjetas (plan R10, DW-44)', () => {
+  const redNotice = {
+    cardId: 'c2', playerId: 'p2', matchId: MATCH, matchDate: '2026-11-07', opponentName: 'Rival',
+    reason: 'roja_directa', yellowNumber: null, proposedMatches: 1,
+  }
+
+  test('cada aviso con el nombre del jugador y «Apuntar sanción», que abre el formulario rellenado', async () => {
+    const asked = fakeServer({ cards: [card("c2", { playerId: "p2", type: "roja", minute: 30 })], notices: [redNotice] })
+    await openReport()
+    await title()
+
+    const notices = await screen.findByRole('list', { name: 'Avisos de sanción' })
+    expect(notices).toHaveTextContent('Ana Ruiz: le toca sanción por roja directa')
+    expect(asked).toContain(`/sanction-notices?matchId=${MATCH}`)
+    await fireEvent.click(within(notices).getByRole('button', { name: /Apuntar sanción/ }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Apuntar sanción' })
+    expect(within(dialog).getByLabelText('Sanción')).toBeChecked()
+    expect(within(dialog).getByLabelText(/^Desde/)).toHaveValue('08/11/2026')
+  })
+
+  test('sin avisos, nada', async () => {
+    fakeServer({ cards: [card('c1', { minute: 10 })] })
+    await openReport()
+    await title()
+
+    await screen.findByRole('table', { name: 'Tarjetas' })
+    expect(screen.queryByRole('list', { name: 'Avisos de sanción' })).not.toBeInTheDocument()
   })
 })
 

@@ -67,7 +67,7 @@ function playerStats(fields: Record<string, unknown> = {}) {
 const problem = (status: number, code: string) => Response.json({ type: 'about:blank', title: 'x', status, code }, { status })
 
 function fakeServer(
-  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean; stats?: Response } = {},
+  fields: { player?: Record<string, unknown>; seasons?: unknown[]; photo?: () => Response; absences?: (request: Request) => Response | Promise<Response>; matches?: unknown[]; matchesFail?: boolean; stats?: Response; notices?: unknown[] } = {},
 ) {
   const server = { asked: [] as string[], player: player(fields.player) as Record<string, unknown> }
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -80,6 +80,7 @@ function fakeServer(
       server.player = { ...server.player, photoUrl: request.method === 'PUT' ? '/api/v1/player-photos/nueva.jpg' : null }
       return new Response(null, { status: 204 })
     }
+    if (path === '/sanction-notices') return Response.json(fields.notices ?? [])
     if (path === `/players/${PLAYER}/stats`) return fields.stats ?? Response.json(playerStats())
     if (path === `/players/${PLAYER}` && request.method === 'DELETE') return new Response(null, { status: 204 })
     if (path === `/players/${PLAYER}`) return Response.json(server.player)
@@ -788,5 +789,148 @@ describe('dar de alta y borrar (plan R8, decisiones 4c a 4e)', () => {
 
     await waitFor(() => expect(notice.value).toBe('Borrada'))
     expect(sent).toEqual([{ method: 'DELETE', path: '/absences/lesion' }])
+  })
+})
+
+describe('los avisos de sanción y «Apuntar sanción» (plan R10, decisiones 9 a 14; DW-44)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  // La 5.ª amarilla, el sábado 6/12; el siguiente partido del equipo, el 13/12.
+  const yellowNotice = {
+    cardId: 'tarjeta', playerId: PLAYER, matchId: 'm13', matchDate: '2026-12-06', opponentName: 'Rival',
+    reason: 'acumulacion_amarillas', yellowNumber: 5, proposedMatches: 1,
+  }
+  const game = (matchDate: string, roundNumber: number) => ({
+    id: `m${roundNumber}`, competitionId: 'liga', roundId: `r${roundNumber}`, roundNumber, matchDate, kickoffTime: '12:00',
+    isKickoffConfirmed: true, status: 'programado',
+    home: { teamId: TEAM, nameWithLetter: 'Celtic A', displayName: 'Celtic A', shortDisplayName: 'Celtic A', isOwn: true },
+    away: { teamId: 'rival', nameWithLetter: 'Rival', displayName: 'Rival', shortDisplayName: 'Rival', isOwn: false },
+  })
+  const calendar = [game('2026-12-06', 13), game('2026-12-13', 14), game('2026-12-20', 15)]
+  const sanction = (fields: Record<string, unknown>) => ({
+    id: 'abierta', playerId: PLAYER, type: 'sancion', startDate: '2026-11-16', expectedReturnDate: null, actualReturnDate: null,
+    comment: null, cardId: null, isActive: true, createdAt: 'x', updatedAt: 'x', ...fields,
+  })
+
+  // Un servidor de ausencias con las que ya tiene; apunta lo que se escribe.
+  function server(existing: unknown[] = [], notices: unknown[] = [yellowNotice]) {
+    const sent: { method: string; path: string; body: unknown }[] = []
+    fakeServer({
+      notices,
+      matches: calendar,
+      absences: async (request) => {
+        if (request.method === 'GET') return Response.json(existing)
+        const body: unknown = await request.json()
+        sent.push({ method: request.method, path: new URL(request.url).pathname.replace('/api/v1', ''), body })
+        return Response.json({ ...sanction({}), ...(body as object) }, { status: request.method === 'POST' ? 201 : 200 })
+      },
+    })
+    return sent
+  }
+
+  async function openNotice() {
+    await openSheet()
+    const notices = await screen.findByRole('list', { name: 'Avisos de sanción' })
+    await fireEvent.click(within(notices).getByRole('button', { name: /Apuntar sanción/ }))
+    return screen.findByRole('dialog', { name: 'Apuntar sanción' })
+  }
+
+  test('el aviso, arriba de las cifras, con «Apuntar sanción»', async () => {
+    server()
+    await openSheet()
+
+    const notices = await screen.findByRole('list', { name: 'Avisos de sanción' })
+    expect(notices).toHaveTextContent('Le toca sanción: 1 partido (5.ª amarilla)')
+    expect(within(notices).getByRole('button', { name: 'Apuntar sanción: Le toca sanción: 1 partido (5.ª amarilla)' })).toBeInTheDocument()
+  })
+
+  test('el formulario, rellenado: «Sanción», desde el día siguiente, 1 partido y la vuelta del calendario; se guarda ligada a la tarjeta', async () => {
+    const sent = server()
+    const dialog = await openNotice()
+
+    expect(within(dialog).getByLabelText('Sanción')).toBeChecked()
+    expect(within(dialog).getByLabelText(/^Desde/)).toHaveValue('07/12/2026')
+    expect(within(dialog).getByLabelText('Partidos de sanción')).toHaveValue('1')
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('14/12/2026'))
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(notice.value).toBe('Sanción apuntada'))
+    expect(sent).toEqual([
+      {
+        method: 'POST',
+        path: '/absences',
+        body: { playerId: PLAYER, type: 'sancion', startDate: '2026-12-07', expectedReturnDate: '2026-12-14', actualReturnDate: null, comment: null, cardId: 'tarjeta' },
+      },
+    ])
+  })
+
+  test('con una sanción abierta de otra tarjeta, lo avisa; al guardar la cierra el día del partido y abre la nueva', async () => {
+    const sent = server([sanction({ cardId: 'otra' })])
+    const dialog = await openNotice()
+
+    expect(await within(dialog).findByText('Tiene una sanción abierta desde el 16/11: se cerrará con vuelta real el día de este partido.')).toBeInTheDocument()
+    expect(within(dialog).queryByText('¿Es esta la sanción de esta tarjeta?')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Vuelta prevista/)).toHaveValue('14/12/2026'))
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[0]).toMatchObject({ method: 'PUT', path: '/absences/abierta', body: { type: 'sancion', startDate: '2026-11-16', actualReturnDate: '2026-12-06', cardId: 'otra' } })
+    expect(sent[1]).toMatchObject({ method: 'POST', path: '/absences', body: { startDate: '2026-12-07', cardId: 'tarjeta' } })
+  })
+
+  test('con una abierta sin tarjeta, pregunta; «Sí, es esta» solo la liga, sin cerrarla', async () => {
+    const sent = server([sanction({ comment: 'Apuntada a mano' })])
+    const dialog = await openNotice()
+
+    await fireEvent.click(await within(dialog).findByLabelText('Sí, es esta'))
+    expect(within(dialog).getByText('Se liga a esta tarjeta tal como está: no se cierra ni se abre otra.')).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText(/^Desde/)).not.toBeInTheDocument()
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent).toEqual([
+      {
+        method: 'PUT',
+        path: '/absences/abierta',
+        body: { type: 'sancion', startDate: '2026-11-16', expectedReturnDate: null, actualReturnDate: null, comment: 'Apuntada a mano', cardId: 'tarjeta' },
+      },
+    ])
+  })
+
+  test('con una abierta sin tarjeta, sin contestar no se guarda; «No, es otra» la cierra y abre la nueva', async () => {
+    const sent = server([sanction({})])
+    const dialog = await openNotice()
+
+    await within(dialog).findByText('¿Es esta la sanción de esta tarjeta?')
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    expect(await within(dialog).findByText('Contesta si es esta')).toBeInTheDocument()
+    expect(sent).toEqual([])
+
+    await fireEvent.click(within(dialog).getByLabelText('No, es otra'))
+    expect(within(dialog).getByText(/se cerrará con vuelta real el día de este partido/)).toBeInTheDocument()
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(sent.map((write) => `${write.method} ${write.path}`)).toEqual(['PUT /absences/abierta', 'POST /absences']))
+  })
+
+  test('sin avisos, nada', async () => {
+    server([], [])
+    await openSheet()
+    await screen.findByRole('region', { name: 'Cifras de la temporada' })
+    expect(screen.queryByRole('list', { name: 'Avisos de sanción' })).not.toBeInTheDocument()
+  })
+
+  test.each([
+    ['tarjeta_borrada', 'La tarjeta que la provocó ya no está'],
+    ['ya_no_sanciona', 'Con los tramos de ahora, esta tarjeta ya no lleva sanción'],
+  ])('en sus ausencias, una sanción cuya tarjeta %s lleva su ⚠', async (cardCheck, text) => {
+    server([sanction({ cardId: 'tarjeta', cardCheck })], [])
+    await openSheet()
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 })

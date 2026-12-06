@@ -37,9 +37,11 @@ import {
   whenAndWhere,
 } from './report'
 import CardsSection from './CardsSection.vue'
+import SanctionNotices from '../player/SanctionNotices.vue'
 import GoalsSection from './GoalsSection.vue'
 import LineupSection from './LineupSection.vue'
 import { lineupRows } from './lineup'
+import { shownName } from '../../components/playerName'
 import { type Absence, matchNotices } from '../player/absences'
 
 type Match = components['schemas']['MatchDetailResponse']
@@ -118,6 +120,13 @@ const lineup = computed(() => {
     : []
 })
 // Quién tiene una ausencia que cubre el día del partido (DW-29).
+// Los avisos de sanción: el nombre del jugador y su equipo (el calendario de la sanción); si no está en la
+// plantilla, el del acta. Se vuelven a pedir cuando cambia alguna tarjeta.
+function noticePlayer(playerId: string): { name?: string; teamId: string } {
+  const player = ready.value?.players.get(playerId)
+  return { name: player ? shownName(player.fullName) : 'Jugador', teamId: player?.teamId ?? ready.value?.team.id ?? '' }
+}
+const cardsVersion = computed(() => (ready.value ? ready.value.cards.map((card) => `${card.id}:${card.updatedAt}`).join() : ''))
 const absenceNotices = computed(() => (ready.value ? matchNotices(ready.value.absences, ready.value.match.matchDate) : new Map()))
 // En una temporada archivada, nada se cambia (5f). La pasada sí: el club la puede completar (decisión 8).
 const editable = computed(() => ready.value !== undefined && ready.value.season.archivedAt == null)
@@ -397,6 +406,16 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
         :report-loaded="state.match.reportLoadedAt != null"
         :editable="editable"
         @changed="load(true)"
+      />
+      <!-- Los avisos de sanción del partido, junto a las tarjetas (plan R10, DW-44): se vuelven a pedir al cambiar
+           una tarjeta; al apuntar una sanción, el acta vuelve a pedir las ausencias. -->
+      <SanctionNotices
+        :key="cardsVersion"
+        :scope="{ matchId: state.match.id }"
+        :season="state.season"
+        :editable="editable"
+        :player-of="noticePlayer"
+        @saved="load(true)"
       />
     </template>
   </template>

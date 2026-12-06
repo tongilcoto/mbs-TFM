@@ -4,7 +4,8 @@
      guarda como ayuda (D-122). Desde aquí: corregir y dar de baja (los mismos diálogos que en la fila), y poner,
      cambiar o quitar la foto, que se guarda en cuanto se elige (decisión 7). Una temporada pasada o archivada se ve,
      pero no se cambia (R6.3; decisión 4 de R6.14). Si la temporada del camino no es la del jugador, «No se ha encontrado el jugador».
-     Entre los datos y las ausencias, sus cifras y sus goles (plan R10, decisión 7; PlayerStatsSection). -->
+     Entre los datos y las ausencias, sus cifras y sus goles (plan R10, decisión 7; PlayerStatsSection), y encima, sus
+     avisos de sanción con «Apuntar sanción» (DW-44): al apuntarla, las ausencias se vuelven a pedir. -->
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -13,6 +14,7 @@ import { api } from '../../api/client'
 import ArchiveStamp from '../../components/ArchiveStamp.vue'
 import AbsencesSection from './AbsencesSection.vue'
 import PlayerStatsSection from './PlayerStatsSection.vue'
+import SanctionNotices from './SanctionNotices.vue'
 import { madridToday } from './absences'
 import { useArchiveTone } from '../../theme/archive'
 import type { ShownError } from '../../api/errors'
@@ -49,6 +51,10 @@ const router = useRouter()
 const state = ref<State>({ kind: 'loading' })
 const dialog = ref<'edit' | 'remove'>()
 const photoBusy = ref(false)
+// Sube al apuntar una sanción desde su aviso: la sección de ausencias se vuelve a pedir.
+const absencesVersion = ref(0)
+// En sus avisos, sin nombre: el calendario de la sanción es el de su equipo.
+const ownTeam = () => ({ teamId: ready.value?.player.teamId ?? '' })
 const photoFailure = ref<string>()
 // El día de hoy en Madrid, para las ausencias (LLD-B §9.7).
 const today = madridToday()
@@ -284,9 +290,18 @@ async function changePhoto(file?: File) {
       />
     </p>
 
+    <SanctionNotices
+      :scope="{ playerId: state.player.id }"
+      :season="state.season"
+      :editable="editable"
+      :player-of="ownTeam"
+      @saved="absencesVersion++"
+    />
+
     <PlayerStatsSection :player-id="state.player.id" />
 
     <AbsencesSection
+      :key="absencesVersion"
       :player-id="state.player.id"
       :team-id="state.player.teamId"
       :today="today"
