@@ -304,9 +304,11 @@ Then('cada goleador del recuadro Equipo tiene sus goles y su media entre sus par
 Then('el recuadro Liga tiene a los 3 primeros goleadores de la federación, con su equipo y sus goles', async function (this: ScenarioWorld) {
   const top = notes(this).league!.slice(0, 3)
   const rows = () => lines(region(this, 'Liga').locator('ol'))
+  // Los empatados, en el orden que elija el servidor: cada uno, en la fila que lleve su nombre.
+  await becomes(this.page, async () => (await rows()).length, top.length, 'las filas del recuadro Liga')
   for (const [index, row] of top.entries()) {
     await this.check(`el ${index + 1}º`, async () => {
-      const seen = (await rows())[index] ?? '(ninguno)'
+      const seen = (await rows()).find((line) => line.includes(shownName(row.name))) ?? '(ninguno)'
       for (const part of [shownName(row.name), goalsText(row.goals)]) {
         if (!seen.includes(part)) throw new Error(`dice «${seen}», y se esperaba que dijera «${part}»`)
       }

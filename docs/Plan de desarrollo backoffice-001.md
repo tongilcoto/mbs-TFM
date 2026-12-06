@@ -154,14 +154,14 @@ flowchart TB
     subgraph FICHA["Ficha del equipo · cabecera: temporada, competición, posición · /temporadas/:temporada/equipos/:id/…"]
         direction TB
         R["<b>Resultados</b> · R4<br/>/temporadas/:temporada/equipos/:id/resultados<br/><i>boceto 2</i>"]
-        E["<b>Estadísticas</b> · 🚧 R10<br/>…/equipos/:id/estadisticas<br/><i>boceto 4</i>"]
-        PL["<b>Plantilla</b> · ✅ R6, ✅ R7, ✅ R8, 🚧 R10<br/>…/equipos/:id/plantilla<br/>R6: lista · R7: refuerzos · R8: disponibilidad · R10: cifras<br/><i>boceto 5</i>"]
+        E["<b>Estadísticas</b> · ✅ R10<br/>…/equipos/:id/estadisticas<br/><i>boceto 4</i>"]
+        PL["<b>Plantilla</b> · ✅ R6, ✅ R7, ✅ R8, ✅ R10<br/>…/equipos/:id/plantilla<br/>R6: lista · R7: refuerzos · R8: disponibilidad · R10: cifras<br/><i>boceto 5</i>"]
         AX["<b>Menú ⋮ del equipo</b> · R13<br/>corregir, borrar, liberar, reclamar"]
     end
 
     J["<b>Jornada + clasificación</b> · R4<br/>/temporadas/:temporada/competiciones/:id<br/>?jornada=22<br/><i>boceto 3</i>"]
-    ACTA["<b>Acta del partido</b> · ✅ R7, ✅ R8, 🚧 R10<br/>/temporadas/:temporada/partidos/:id<br/>R7: el acta · R8: el aviso de las ausencias en la convocatoria · R10: nuestro portero en los goles encajados"]
-    JUG["<b>Ficha del jugador</b> · ✅ R6, ✅ R8, 🚧 R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras"]
+    ACTA["<b>Acta del partido</b> · ✅ R7, ✅ R8, ✅ R10<br/>/temporadas/:temporada/partidos/:id<br/>R7: el acta · R8: el aviso de las ausencias en la convocatoria · R10: nuestro portero en los goles encajados y el aviso de sanción"]
+    JUG["<b>Ficha del jugador</b> · ✅ R6, ✅ R8, ✅ R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras, goles y el aviso de sanción"]
 
     subgraph GESTION["Gestión"]
         direction TB
@@ -201,8 +201,7 @@ flowchart TB
     classDef enCurso fill:#6b4a12,stroke:#f0b54a,color:#fff
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
-    class mEq,NF,P,A,F,R,J,mCom,GCo hecha
-    class E,PL,JUG,ACTA enCurso
+    class mEq,NF,P,A,F,R,J,mCom,GCo,E,PL,JUG,ACTA hecha
     class mTem,mRiv,mIng,mClub,mPer,AX,GT,GR,GI,GC,GP pendiente
 ```
 
@@ -428,6 +427,7 @@ su comprobación.
 | **8** · Ausencias · [su plan](./Plan%20de%20desarrollo%20R8%20Ausencias-001.md) | ✅ hecha | 19/19, y un paso más a petición del desarrollador (`R8.12b`: la columna «Estado») | 2026-11-29 |
 | Mini-fase · Mejora del acta · [su plan](./Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md) | ✅ hecha | 9/9 (`MA.0` a `MA.8`), y la jornada en curso detrás de la última acabada (`D-150`), fuera del plan | 2026-12-01 |
 | **9** · Competiciones · [su plan](./Plan%20de%20desarrollo%20R9%20Competiciones-001.md) | ✅ hecha | 12/12, recortada al ver la decisión 2: solo el nombre y los tramos de sanción (borrar y los códigos, a la R13; la sanción automática a partir de las tarjetas, a la R10) | 2026-12-03 |
+| **10** · Estadísticas · [su plan](./Plan%20de%20desarrollo%20R10%20Estadisticas-001.md) | ✅ hecha | 23/23 en cuatro fases (A decisiones y escenarios, B servidor, C web, D escenarios en verde), y fuera del plan: la subfase de los enlaces de la portada al acta (`R10.13b`–`d`), el área en nueve casillas (decisión 18) y la racha sin descansos por venir (`R10.14b`) | 2026-12-06 |
 
 **Punto de partida: 604 tests en el backend, 0 en la web.**
 
