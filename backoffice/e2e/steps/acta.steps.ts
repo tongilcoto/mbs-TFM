@@ -277,7 +277,10 @@ When(/^pulso "(Siguiente|Anterior)" en el navegador de partidos$/, async functio
 
 // ── Lo que se ve ─────────────────────────────────────────────────────────────────────────────────────────────
 
+// Es un `Given` en unos escenarios (plan R10, sanciones.feature) y un `Then` en otros (tras pulsar un enlace): si no
+// se está en ella, se abre; y en los dos, se comprueba.
 Then('estoy en el acta de ese partido', async function (this: ScenarioWorld) {
+  if (!this.page.url().includes(actaPath(theMatch(this).id))) await openActa(this, theMatch(this))
   await onActaOf(this, theMatch(this))
 })
 

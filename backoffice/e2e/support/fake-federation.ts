@@ -171,9 +171,21 @@ function inventedStandings(competition: Competition, round: number): string {
   })
 }
 
-/** Los goleadores de una competición inventada: ninguno todavía. */
-function inventedScorers(competition: Competition): string {
-  return JSON.stringify({ estado: '1', sesion_ok: '1', competicion: competition.division, grupo: competition.group, goles: [] })
+/** Un goleador que publica la federación (plan R10): su código, su nombre, su equipo y sus goles. */
+export interface PublishedScorer {
+  code: string
+  name: string
+  team: string
+  goals: number
+}
+
+/**
+ * Los goleadores de una competición inventada: los que publique el escenario (`publishScorers`), en su orden, o
+ * ninguno. Cada fila, con las cuatro claves que lee el servidor (backend, `RFFMScorersParser`).
+ */
+function inventedScorers(competition: Competition, published: PublishedScorer[] = []): string {
+  const goles = published.map((row) => ({ codigo_jugador: row.code, jugador: row.name, nombre_equipo: row.team, goles: String(row.goals) }))
+  return JSON.stringify({ estado: '1', sesion_ok: '1', competicion: competition.division, grupo: competition.group, goles })
 }
 
 /**
@@ -340,6 +352,8 @@ export interface FakeFederation {
   answerCalendar(competition: Competition): void
   /** Desde ahora sus goleadores vuelven a contestar bien. */
   answerScorers(competition: Competition): void
+  /** Desde ahora publica estos goleadores, en este orden (el de más goles primero, como la RFFM). */
+  publishScorers(competition: Competition, scorers: PublishedScorer[]): void
   /** Cuando el calendario retenido ya se ha pedido. */
   heldArrived(competition: Competition): Promise<void>
   /**
@@ -397,6 +411,8 @@ export async function startFakeFederation(port = config.federationPort): Promise
   // Las inventadas, por su grupo: el código que va en todas sus direcciones.
   const invented = new Map<string, Competition>()
   const failing = new Set<string>()
+  // Los goleadores que publica cada una, por su grupo (plan R10).
+  const scorers = new Map<string, PublishedScorer[]>()
   const failingCalendars = new Set<string>()
   // Las fichas de equipo: los jugadores de cada equipo del club, y las que fallan, por su código.
   const rosters = new Map<string, FederationPlayer[]>()
@@ -439,7 +455,7 @@ export async function startFakeFederation(port = config.federationPort): Promise
       return send(inventedStandings(ours, Number(url.searchParams.get('round'))))
     }
     if (ours && url.pathname === '/api/scorers') {
-      return send(failing.has(ours.federationGroupId) ? 'null' : inventedScorers(ours))
+      return send(failing.has(ours.federationGroupId) ? 'null' : inventedScorers(ours, scorers.get(ours.federationGroupId)))
     }
 
     const sheet = /^\/fichaequipo\/([^/]+)$/.exec(url.pathname)
@@ -512,6 +528,7 @@ export async function startFakeFederation(port = config.federationPort): Promise
     failCalendar: (competition) => void failingCalendars.add(competition.federationGroupId),
     answerCalendar: (competition) => void failingCalendars.delete(competition.federationGroupId),
     answerScorers: (competition) => void failing.delete(competition.federationGroupId),
+    publishScorers: (competition, published) => void scorers.set(competition.federationGroupId, [...published]),
     // Si ya no está entre las que esperan su petición, es que ya llegó.
     heldArrived: (competition) => holds.get(competition.federationGroupId)?.arrived ?? Promise.resolve(),
     publishRoster: (competition, players) => void rosters.set(ownCode(competition), [...players]),

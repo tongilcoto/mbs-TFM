@@ -4,6 +4,7 @@
 import type { components } from '../../api/schema'
 import type { AbsenceDraft } from './absenceForm'
 import type { Absence } from './absences'
+import { formatMatchDay } from '../../theme/format'
 import { dayAfter } from './sanction'
 
 export type SanctionNotice = components['schemas']['SanctionNoticeResponse']
@@ -15,6 +16,12 @@ export function noticeText(notice: SanctionNotice): string {
   if (notice.reason === 'roja_directa') return 'Le toca sanción por roja directa'
   const games = notice.proposedMatches === 1 ? '1 partido' : `${notice.proposedMatches} partidos`
   return notice.yellowNumber == null ? `Le toca sanción: ${games}` : `Le toca sanción: ${games} (${notice.yellowNumber}.ª amarilla)`
+}
+
+// En la ficha, de qué partido es: «Sáb 7 nov contra E.F. TRES CANTOS A»; sin fecha, solo el rival (decidido en
+// R10.22: un jugador puede tener dos avisos). En el acta no hace falta, ya se está en ese partido.
+export function noticeMatchText(notice: SanctionNotice): string {
+  return notice.matchDate == null ? `contra ${notice.opponentName}` : `${formatMatchDay(notice.matchDate)} contra ${notice.opponentName}`
 }
 
 // El formulario, ya rellenado: «Sanción», desde el día siguiente al partido y ligado a la tarjeta. Los partidos

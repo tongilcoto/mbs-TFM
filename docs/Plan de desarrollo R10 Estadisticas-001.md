@@ -19,9 +19,11 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: fases A y B cerradas** (`R10.1` a `R10.11`, 2026-12-05), en
-> `feature/r10-estadisticas-backend-1`; **la web (fase C), abierta el 2026-12-05** en
-> `feature/r10-estadisticas-backoffice-1`, con sus pasos (`R10.12` a `R10.17`) en §7.
+> **Estado del documento: CERRADA el 2026-12-06.** Fases A y B (`R10.1` a `R10.11`, 2026-12-05) en
+> `feature/r10-estadisticas-backend-1`; la web, fase C (`R10.12` a `R10.17`, con la subfase `R10.13b`–`d` y
+> `R10.14b`), en `feature/r10-estadisticas-backoffice-1` (PR #68); y los escenarios en verde, fase D (`R10.18` a
+> `R10.23`), en `feature/r10-estadisticas-tests-1`. Al cerrar: **984 pruebas de piezas y 612 escenarios** en la web.
+> Queda la fase E, la web de la mini-fase [Duraciones del partido](./Plan%20de%20desarrollo%20Duraciones%20del%20partido-001.md).
 
 ---
 
@@ -580,7 +582,19 @@ fase D.
 
 ### D · Los escenarios en verde y el cierre (`feature/r10-estadisticas-tests-1`)
 
-*(Se apuntan al cerrar la fase C.)*
+*(Apuntados el 2026-12-06, al cerrar la fase C, que se fusionó en el PR #68.)* Faltan por definir 161 pasos de 59
+escenarios (con los ejemplos). Uno por fichero, de menos a más. Los datos de antes de cada escenario, por la API; lo
+que la API no deja, por los comandos; SQL, lo último. Un desajuste entre los escenarios y la web que salga al definir
+los pasos, se plantea en su paso.
+
+| Paso | Qué |
+|---|---|
+| `R10.18` | **`acta-goles.feature` en verde**: los 6 que faltan, «En propia puerta» con su jugada y «Nuestro portero» |
+| `R10.19` | **`estadisticas.feature` en verde** (16 con los ejemplos), con axe en los dos modos. «Tras falta» pasa a «Tras una falta», el nombre del catálogo; y lo que el área haya cambiado con la decisión 18 (la portería sin cifras, las nueve casillas) |
+| `R10.20` | **`plantilla.feature` en verde**: los 10 de las cifras, el ⚠ y «Sanción a» |
+| `R10.21` | **`jugador.feature` en verde**: los 8 de las cifras y los goles de la ficha |
+| `R10.22` | **`sanciones.feature` en verde** (19 con los ejemplos), con axe en los dos modos: los avisos, «Apuntar sanción», la sanción abierta (decisiones 13 y 14) y el ⚠ de las ausencias |
+| `R10.23` | **El cierre**: la pasada entera, en segundo plano; el mapa de pantallas de 🚧 R10 a ✅ R10; la fila de la R10 en el plan del backoffice; `AGENTS.md`; el estado de este plan; y la descripción del PR |
 
 ---
 
@@ -612,6 +626,12 @@ fase D.
 | **R10.15** | ✅ 2026-12-06 | La Plantilla (decisión 4, `DW-42`): las nueve columnas detrás de las de antes, con su propia petición (`listTeamPlayerStats`; si falla, vacías y un aviso, como la disponibilidad). «Sin min.», en gris; amarillas y rojas, con el icono de la cartulina del acta y su nombre para el lector; «Sanción a», solo con 1 o 2 amarillas, la de 1 en ámbar; el ⚠ junto a los goles, al pasar el ratón (y para el lector), con el día y el rival de cada partido y que se corrija en el acta (`playerStats.ts`). La tabla ya se desplazaba de lado (`ScrollBox`). Con los datos del Cadete B, dos ⚠. **946 pruebas de piezas** |
 | **R10.16** | ✅ 2026-12-06 | La ficha del jugador (decisión 7, `DW-43`), entre sus datos y sus ausencias, con su propia petición (`getPlayerStats`; si falla, la ficha se queda y un aviso lo dice). Las cifras en recuadros: «Cifras de la temporada» con un equipo; con más, «Total de la temporada» y una por equipo («Con el Celtic Cadete B (su equipo)», con el nombre que da el servidor). Los minutos, con «apuntados en 1 de 2 partidos»; los goles, con su media («0,33 por partido»); los encajados, «—» si nunca fue portero; «Sanción a», solo en la primera sección (es del jugador): «1 amarilla» en ámbar, «2 amarillas», o por qué no dice nada («Le faltan 3», «Su competición no tiene tramos»). Sus goles en tres bloques con la pieza de la `R10.14` (marcados en verde; encajados y en propia puerta en rojo, este sin el «(N pp)», que lo son todos); uno sin goles, solo su título y «Ninguno». Cada bloque, con su propio `id` de título (`useId`): hay dos en rojo. **960 pruebas de piezas** |
 | **R10.17** | ✅ 2026-12-06 | Las sanciones (decisiones 9 a 14, `DW-44`). **El aviso** (`SanctionNotices.vue`, de `listSanctionNotices`): en el acta, debajo de las tarjetas, con el nombre («Ana Ruiz: le toca sanción por roja directa»), y se vuelve a pedir al cambiar una tarjeta; en la ficha, arriba de las cifras. Al lado, **«Apuntar sanción»** (no en una temporada archivada): el formulario de ausencia de la R8 rellenado con «Sanción», desde el día siguiente al partido, los partidos que propone y la vuelta del calendario, y ligado a la tarjeta (`sanctionNotice.ts`). **Con una sanción abierta** (sin vuelta real, `D-39`): si es de otra tarjeta, el formulario avisa y al guardar la cierra con vuelta real el día del partido y crea la nueva (decisión 13); si no tiene tarjeta, pregunta «¿Es esta la sanción de esta tarjeta?», y con «Sí, es esta» solo la liga (decisión 14). **En las ausencias**, el ⚠ de una sanción cuya tarjeta se borró o ya no sanciona (`cardCheck`). Visto con un acta del Cadete A (una doble amarilla y una roja directa sin apuntar), sin guardar. **983 pruebas de piezas** |
+| **R10.18** | ✅ 2026-12-06 | `acta-goles.feature` en verde: **38 escenarios**, los 6 que faltaban entre ellos («En propia puerta» con la jugada del rival; «Nuestro portero» solo en los goles del rival, vacío al abrir, con todos los que jugaron, porteros o no, y guardado también en un gol de la Federación). Los que jugaron, convocados con «Jugado» por la API. Al pasarlo, el paso «la fila del gol dice que fue en propia puerta» leía la fila antes de que saliera: ahora la espera |
+| **R10.19** | ✅ 2026-12-06 | `estadisticas.feature` en verde: **16 escenarios** (`estadisticas.steps.ts`). Los partidos y resultados, de la competición inventada; los goles y las convocatorias, por la API; **los goleadores de la liga, publicados por la federación falsa** (`publishScorers`, nuevo) y traídos con una pasada de la ingesta; el del equipo, reconocido por su código de la federación, que se le guarda sincronizando la plantilla. Lo esperado, calculado aquí (la tabla Rendimiento y la racha, de los marcadores inventados). «Tras falta» pasa a «Tras una falta» en el escenario. La decisión 18 no cambia ninguno: las cifras de zona se leen del texto, que cuenta todos los goles. Para leer el dibujo, cada cifra dice de qué hueco es (`data-hueco`, en `drawing.ts`). El paso «pulso la pestaña … de la ficha» esperaba siempre a la Plantilla: ahora, con Estadísticas, a la suya |
+| **R10.20** | ✅ 2026-12-06 | `plantilla.feature` en verde: **39 escenarios**, los 10 de las cifras entre ellos (`plantilla-cifras.steps.ts`). Un jugador nuevo de un equipo con todas sus jornadas jugadas; sus convocatorias, goles, asistencias, tarjetas y goles como «Nuestro portero», por la API; los tramos, también, y las amarillas, las justas para quedarse a 1, 2 o 3 del final del primero. Cada columna se lee por su título (el de las tarjetas, por su nombre escondido), sin el ⚠. El refuerzo: otro equipo del club que también ha jugado, en cuyos partidos el jugador juega y marca. Los escenarios de antes de la R10, también en verde con el paso de las pestañas de la `R10.19` |
+| **R10.21** | ✅ 2026-12-06 | `jugador.feature` en verde: **33 escenarios**, los 8 de las cifras y los goles de la ficha entre ellos (`jugador-cifras.steps.ts`, con los datos como en la Plantilla). Los minutos, corrigiendo la convocatoria de un partido (`updateAppearance`). «Sanción a»: el escenario cita en minúscula lo que la ficha escribe como un recuadro («Su competición no tiene tramos»), y se compara sin mayúsculas. De paso, en `estadisticas.steps.ts`, la corrección de una convocatoria iba por `PUT` y es `PATCH` (en un caso que no se había dado) |
+| **R10.22** | ✅ 2026-12-06 | `sanciones.feature` en verde: **19 escenarios** (`sanciones.steps.ts`). Las tarjetas, los tramos y las sanciones ya apuntadas, por la API; lo guardado, leído por la API. **Tres desajustes, decididos por el desarrollador**: (1) contestar «¿Es esta la sanción de esta tarjeta?» no guarda nada, todo se guarda con «Guardar» y «Cancelar» lo deja como estaba: los dos escenarios pasan a «he contestado… y pulso Guardar», sin tocar la web; (2) **el aviso de la ficha dice de qué partido es** («Le toca sanción por roja directa · Sáb 7 nov contra …»; en el acta no, ya se está en él), un cambio en la web; (3) la sanción pasado el último tramo, con números pequeños (tramos 0-2 y 3-4, aviso a la 6.ª amarilla), porque el servidor no deja dos amarillas a un jugador en un partido y el equipo juega 10. «estoy en el acta de ese partido» abre el acta si no se está en ella, como el de la ficha del equipo. **984 pruebas de piezas** |
+| **R10.23** | ✅ 2026-12-06 | El cierre. **La pasada entera: 612 escenarios en verde** (5728 pasos), a la segunda. En la primera fallaron tres: dos goleadores empatados que el servidor ordena a su manera (el paso los busca por su nombre), un escenario del acta que pasa solo (los tiempos de la pasada entera) y **`R10.23b`, fuera del plan**: el paso del gol en propia puerta cargado del acta seguía buscando el tipo de jugada «en propia puerta», que la fase B hizo una marca aparte (`D-152`), en su propio commit. El mapa de pantallas: Estadísticas, Plantilla, Acta del partido y Ficha del jugador, ✅ R10, ya hechas; la fila de la R10 en el plan del backoffice; `AGENTS.md`; y este estado. **984 pruebas de piezas** |
 
 ---
 

@@ -43,6 +43,8 @@ export function placeText(svg: SVGSVGElement, name: string, text: string, classN
   label.setAttribute('text-anchor', 'middle')
   label.setAttribute('dominant-baseline', 'central')
   label.setAttribute('class', className)
+  // De qué hueco es: así se lee cada cifra (los escenarios), aunque el texto no lleve nombre.
+  label.setAttribute('data-hueco', name)
   label.textContent = text
   svg.appendChild(label)
 }

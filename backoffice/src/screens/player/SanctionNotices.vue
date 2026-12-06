@@ -1,5 +1,5 @@
 <!-- Los avisos de sanción (plan R10, decisiones 9 a 12; DW-44): en el acta, junto a las tarjetas, los de ese partido;
-     en la ficha, arriba de las cifras, los del jugador. Cada uno, «Le toca sanción: 1 partido (5.ª amarilla)» y, donde
+     en la ficha, arriba de las cifras, los del jugador, cada uno con su partido. Cada uno, «Le toca sanción: 1 partido (5.ª amarilla)» y, donde
      se puede escribir, «Apuntar sanción», que abre el formulario de ausencia rellenado (AbsenceDialog). Al guardar,
      el aviso se va (la sanción queda ligada a su tarjeta) y la pantalla vuelve a pedir lo suyo (`saved`). Sin avisos,
      nada; si la petición falla, un aviso pequeño que deja volver a pedirlos. -->
@@ -13,7 +13,7 @@ import type { components } from '../../api/schema'
 import LoadError from '../../components/LoadError.vue'
 import { announce } from '../../notice'
 import AbsenceDialog from './AbsenceDialog.vue'
-import { noticeText, type SanctionNotice } from './sanctionNotice'
+import { noticeMatchText, noticeText, type SanctionNotice } from './sanctionNotice'
 
 type Season = components['schemas']['SeasonResponse']
 
@@ -49,11 +49,11 @@ async function load() {
 
 watch(() => JSON.stringify(props.scope), load, { immediate: true })
 
-// «Luis Pérez: le toca sanción…» en el acta; en la ficha, sin el nombre.
+// «Luis Pérez: le toca sanción…» en el acta; en la ficha, sin el nombre y con su partido.
 function textOf(notice: SanctionNotice): string {
   const name = props.playerOf(notice.playerId).name
   const text = noticeText(notice)
-  return name ? `${name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text
+  return name ? `${name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : `${text} · ${noticeMatchText(notice)}`
 }
 
 function saved() {

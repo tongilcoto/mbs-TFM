@@ -74,6 +74,15 @@ export async function openRoster(world: ScenarioWorld, season: Season) {
   await rosterLoaded(world)
 }
 
+/** Que la pestaña Estadísticas ha cargado: su tabla Rendimiento, o el aviso de que el equipo aún no ha jugado. */
+export async function statisticsLoaded(world: ScenarioWorld) {
+  const tab = world.page.getByRole('region', { name: 'Estadísticas' })
+  await tab
+    .getByRole('table', { name: 'Rendimiento' })
+    .or(tab.getByText('El equipo aún no ha jugado ningún partido esta temporada.'))
+    .waitFor({ timeout: 8_000 })
+}
+
 export async function rosterLoaded(world: ScenarioWorld) {
   try {
     await rosterTab(world).waitFor({ timeout: 8_000 })
@@ -299,9 +308,11 @@ Given(
 
 // ── Lo que se hace ───────────────────────────────────────────────────────────────────────────────────────────
 
+// La de Estadísticas (plan R10) espera a lo suyo; las demás, a la Plantilla, que es la que pulsaban los escenarios.
 When('pulso la pestaña {string} de la ficha', async function (this: ScenarioWorld, name: string) {
   await this.page.getByRole('navigation', { name: 'Secciones del equipo' }).getByRole('link', { name, exact: true }).click()
-  await rosterLoaded(this)
+  if (name === 'Estadísticas') await statisticsLoaded(this)
+  else await rosterLoaded(this)
 })
 
 /** La temporada de la que habla el paso: «en curso», «futura» o «pasada». */

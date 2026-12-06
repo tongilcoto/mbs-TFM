@@ -1062,7 +1062,8 @@ del acta (R7) con `D-152` y `D-153`.
 **Decisión** (el desarrollador):
 
 1. **El aviso**, en el acta del partido (junto a las tarjetas) y en la ficha del jugador: «Le toca sanción: 1 partido
-   (5.ª amarilla)», «… por doble amarilla», «… por roja directa».
+   (5.ª amarilla)», «… por doble amarilla», «… por roja directa». En la ficha, con su partido («· Sáb 7 nov contra
+   …»): un jugador puede tener dos avisos *(añadido en R10.22)*.
 2. **Al lado, «Apuntar sanción»**: abre el formulario de ausencia de `DW-30` rellenado con «Sanción», desde el día
    siguiente al partido, **1 partido** y la vuelta del calendario (`DW-28`). El club lo cambia si hace falta y guarda;
    la ausencia queda ligada a la tarjeta y el aviso desaparece.
@@ -1071,7 +1072,8 @@ del acta (R7) con `D-152` y `D-153`.
 4. **Si ya tiene una sanción viva** (decisión 13 del plan R10), el formulario lo avisa («Tiene una sanción abierta
    desde el 16/11: se cerrará con vuelta real el día de este partido») y, al guardar, la web la cierra con esa vuelta
    real y crea la nueva (`D-39`: no dos sanciones vivas). Si la viva **no tiene tarjeta** (apuntada a mano; decisión 14
-   del plan R10), antes pregunta «¿Es esta la sanción de esta tarjeta?»: si lo es, la liga y no la cierra.
+   del plan R10), antes pregunta «¿Es esta la sanción de esta tarjeta?»: si lo es, la liga y no la cierra. Contestar no
+   guarda nada: todo se guarda junto con «Guardar», y «Cancelar» lo deja como estaba *(precisado en R10.22)*.
 
 **Lo que se asume a cambio.** Un clic por sanción, como la convocatoria con las ausencias (`DW-29`): la web propone y el
 club confirma.
