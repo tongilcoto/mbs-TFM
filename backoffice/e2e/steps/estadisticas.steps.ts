@@ -39,14 +39,14 @@ const notes = (world: ScenarioWorld): Notes => {
 }
 
 /** El equipo del club que ha jugado, si el escenario aún no tiene uno. */
-async function teamThatPlayed(world: ScenarioWorld, allPlayed = false) {
+export async function teamThatPlayed(world: ScenarioWorld, allPlayed = false) {
   if (!world.data.team) await addTeamThatPlayed(world, allPlayed ? { allPlayed: true } : {})
 }
 
 const ownCode = (plays: Competition) => plays.teams[0]!.code
 
 /** Los partidos jugados del equipo, con su `id` del servidor. */
-async function ownMatches(world: ScenarioWorld): Promise<ActaMatch[]> {
+export async function ownMatches(world: ScenarioWorld): Promise<ActaMatch[]> {
   const n = notes(world)
   if (n.matches) return n.matches
   const plays = theCompetition(world)
@@ -58,7 +58,7 @@ async function ownMatches(world: ScenarioWorld): Promise<ActaMatch[]> {
 const ownTeamId = (world: ScenarioWorld) => theTeam(world).id!
 
 /** El rival de un partido, por su `id` en el servidor (como lo escribió la ingesta). */
-function rivalIdOf(world: ScenarioWorld, match: ActaMatch): Promise<string> {
+export function rivalIdOf(world: ScenarioWorld, match: ActaMatch): Promise<string> {
   return rivalTeamId(world.club, (match.side === 'home' ? match.fixture.away : match.fixture.home).code)
 }
 
