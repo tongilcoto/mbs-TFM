@@ -1195,6 +1195,43 @@ El servidor no cambia: pasar de «Jugado» a «Convocado sin minutos» y al rev�
 **Lo que se asume a cambio.** Para quitar a un convocado hay que ir a la web normal; la del directo solo elige
 titulares.
 
+### DW-53 · La web del móvil, dentro de la misma web y sin el marco
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 1 de la ficha de las pantallas del móvil).
+Dónde viven las pantallas del directo.
+
+**Decisión** (el desarrollador): **en la misma web**, con sus propias direcciones colgadas del acta
+(`…/partidos/:id/directo`, `…/directo/titulares` y las hojas de gol, tarjeta y cambio). **El marco no pinta la cabecera
+ni el menú lateral** en ellas: ocupan la pantalla entera del móvil, como en la maqueta. Comparten con la web normal los
+tipos del catálogo, la llamada al servidor, los colores y el modo oscuro, los mensajes de error, las pruebas y la
+instalación; y la autenticación, cuando llegue.
+
+**Lo que se asume a cambio.** El móvil se descarga la web entera la primera vez; cada pantalla, solo cuando se abre.
+
+### DW-54 · Al directo se entra desde el acta y desde la portada
+
+**Qué hay que decidir** (2026-12-06, decisión 2 de la ficha). Cómo llega el entrenador al directo de su partido con
+los mínimos toques.
+
+**Decisión** (el desarrollador): **un botón «▶ Directo» en el acta y otro en la portada**, junto al «Próximo» de cada
+equipo. Se ven desde que se abre el acta (`reportOpensAt`, `D-164`) hasta que se carga la de la Federación, y nunca en
+una temporada archivada. **Lleva a los titulares si el reloj aún no ha empezado**, y a la principal si ya hay un
+«Comienzo»: al recargar o volver a entrar a mitad de partido, se cae donde toca.
+
+**Lo que se asume a cambio.** Dos botones más; la dirección se puede guardar igualmente como marcador.
+
+### DW-55 · El móvil pide lo que ya hay, una vez al entrar
+
+**Qué hay que decidir** (2026-12-06, decisión 3 de la ficha). Qué pide el directo al servidor.
+
+**Decisión** (el desarrollador): **las operaciones que ya existen**: el detalle del partido, la convocatoria, la
+plantilla, los goles, las tarjetas y los cambios. **Seis peticiones al entrar**; el móvil se guarda la copia y trabaja
+con ella (`DW-47`): cada evento se añade a la copia y se envía, sin volver a pedirlo todo. Si se recarga, las vuelve a
+pedir. **Sin cambios en el servidor.**
+
+**Lo que se asume a cambio.** Seis peticiones al entrar en vez de una. Si en el campo se nota lento, una petición
+única para el móvil (`D-161`) se añade después sin tocar las pantallas.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1228,3 +1265,6 @@ titulares.
 [DW-50]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-51]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-52]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-53]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-54]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-55]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

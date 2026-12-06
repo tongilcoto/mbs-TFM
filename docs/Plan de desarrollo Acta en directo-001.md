@@ -19,7 +19,7 @@
 >
 > **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
 > `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, en marcha** en
-> `feature/acta-en-directo-backoffice-movil-1`: `AD.7` hecho; siguiente, la ficha de las pantallas del móvil (§6).
+> `feature/acta-en-directo-backoffice-movil-1`: `AD.7` y la ficha (§6) hechos; siguiente, `AD.8`.
 
 ---
 
@@ -214,14 +214,23 @@ los minutos de cada jugador, y para calcularlos al final y para «Deshacer» hay
 
 ---
 
-## 6. Lo que falta por decidir de la web
+## 6. La ficha de las pantallas del móvil
 
-Se decide al escribir la ficha de las pantallas, al empezar la fase C, con la maqueta delante:
+*(Decidida una a una con el desarrollador el 2026-12-06, tras `AD.7`.)*
 
-- **dónde vive la web del móvil**: la propuesta es dentro de la misma web, con su propio camino y sin el menú lateral;
-- **por dónde se entra**: la propuesta es un botón «Directo» en el acta del partido, visible desde dos horas antes;
-- **qué pide al servidor**: la duración de la parte, el número de partes y una petición más ligera para el móvil, si
-  hace falta (`D-161`).
+1. **Dónde vive** (`DW-53`): **dentro de la misma web**, con sus propias direcciones colgadas del acta:
+   `…/partidos/:id/directo` (la principal), `…/directo/titulares`, y las hojas de gol, tarjeta y cambio, para que el
+   «atrás» del móvil funcione como en la maqueta. En ellas el marco no pinta ni la cabecera ni el menú lateral.
+   Descartada una web aparte: habría que duplicar la llamada al servidor, los tipos, los colores, las pruebas y la
+   instalación.
+2. **Por dónde se entra** (`DW-54`): **un botón «▶ Directo» en el acta y otro en la portada**, junto al «Próximo» de
+   cada equipo, desde que se abre el acta hasta que se carga la de la Federación, y nunca en una temporada archivada.
+   Lleva a los titulares si el reloj aún no ha empezado, y a la principal si ya hay un «Comienzo».
+3. **Qué pide al servidor** (`DW-55`): **las operaciones que ya hay**, sin tocar el servidor: el detalle del partido
+   (equipos, apertura, reloj y duración; la parte es la mitad, `D-161`), la convocatoria, la plantilla (nombres,
+   dorsales y porteros), los goles, las tarjetas y los cambios. Seis peticiones al entrar; el móvil se guarda la copia
+   y trabaja con ella (`DW-47`), así que no vuelve a pedirlo todo. Descartada, de momento, una petición única para el
+   móvil: se puede añadir si en el campo se nota lento, sin cambiar las pantallas.
 
 **La fase C empieza por la web de «Duraciones del partido»** (los cuatro puntos de su §7). Desde `D-160` la duración
 llega siempre, y la web, que decide el aviso de los minutos por la duración vacía, ya no lo enseña en fútbol base: hay
@@ -271,7 +280,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | Paso | Qué |
 |---|---|
 | `AD.7` | **La web de «Duraciones del partido»** (su §7): el aviso de los minutos con `minutesFromReport` (`MatchScreen.vue`, `minutesNotice`), sus pruebas de piezas, sus escenarios otra vez en verde y `DW-35` al día. Y **la web normal deja de calcular cuándo se abre el acta**: usa `reportOpensAt` (`report.ts`, `hasStarted`); y **el reloj en el acta, de solo lectura**, con la nota de que se tomó desde el móvil (`DW-51`) |
-| — | La ficha de las pantallas del móvil, con lo de §6 |
+| — | La ficha de las pantallas del móvil (§6: `DW-53` a `DW-55`) |
 | `AD.8` | Por dónde se entra, y los titulares: ya marcados al volver y cambiables hasta el «Comienzo» (`DW-52`) |
 | `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
 | `AD.10` | El gol, en dos pantallas, con «Siguiente» que graba (`DW-49`) |
@@ -310,6 +319,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | — | **El empate**, a pregunta del desarrollador: a igual distancia gana el gol del club de minuto más bajo (`D-167`, punto 2). Una prueba de la carga y su mutación: **8/8** | — |
 | `AD.6` | **El cierre de la fase B.** **Mutación 31/31**: `AD-1-3` (10, nuevo: el margen de dos horas, el reloj y el reenvío), `AD-4` (13) y `AD-5` (8). **1545 tests** leídos del XML (1542 + 3 omitidos), censo en `0`; en la web, compila y pasan sus **984** pruebas de piezas. Los escenarios de la web no se han pasado: van con la fase E (`AD.14`). `AGENTS.md` y este plan al día. **Tras fusionar**: `swift run Run migrate-tenants` (migraciones 32ª y 33ª) y reinstalar la ingesta (`Tools/Deploy/install.sh main`), que casa los goles con margen | — |
 | `AD.7` | **La web de «Duraciones del partido», `reportOpensAt` y el reloj**, en `feature/acta-en-directo-backoffice-movil-1`. El aviso de los minutos sale con `minutesFromReport` a `false` (`DW-35` al día). **La web ya no calcula cuándo se abre el acta**: `isOpen` lee `reportOpensAt` y abre «Jugado», los goles y las tarjetas, y el aviso de antes dice cuándo se abre; «Convocado» o «Convocado sin minutos» sigue mirando la hora de comienzo (`D-134`). El mensaje de `MATCH_NOT_STARTED`, al día. **El reloj del directo**, de solo lectura y «tomado desde el móvil» (`DW-51`, `clockNotice`, `formatClockTime`). Pruebas de piezas: las reglas, la hora del reloj y la pantalla (abierta antes de la hora, el reloj con y sin marcas): **993** en verde; revisor de estilo sin errores. Escenarios: `acta.feature` (25, con los del aviso de los minutos otra vez en verde) y los cuatro `acta-*.feature` (145): **170 en verde**. En el mapa de pantallas, el acta en ámbar con 🚧 AD | — |
+| — | **La ficha de las pantallas del móvil** (§6), decidida una a una: en la misma web (`DW-53`), se entra por el acta y la portada (`DW-54`), y con las operaciones que hay (`DW-55`) | — |
 
 ---
 
