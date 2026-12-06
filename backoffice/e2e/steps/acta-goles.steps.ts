@@ -1,13 +1,14 @@
-// Los goles del acta (plan R7, decisiones 5d y 7; R7.3 P5 y P6; D-52, D-131, D-135, D-137). Los goles de antes de cada
-// escenario, por la API (`createGoal`); los de la Federación, con la ingesta. Lo guardado se lee por la API
-// (`listGoals`).
+// Los goles del acta (plan R7, decisiones 5d y 7; R7.3 P5 y P6; D-52, D-131, D-135, D-137; y plan R10, decisiones 5 y 8,
+// D-152, D-153). Los goles de antes de cada escenario, por la API (`createGoal`); los de la Federación, con la ingesta.
+// Lo guardado se lee por la API (`listGoals`).
 import { Given, Then, When } from '@cucumber/cucumber'
 import { addGoal, convoke, goalsOf, type ActaMatch, type Goal } from '../support/acta.ts'
-import { rivalName } from '../support/expected.ts'
+import { currentSeason } from '../support/invented.ts'
+import { ownName, rivalName } from '../support/expected.ts'
 import { absent, becomes, contains, shows, SHORT_WAIT_MS } from '../support/look.ts'
-import { shownName, type ScenarioPlayer } from '../support/players.ts'
+import { addPlayer, shownName, type ScenarioPlayer } from '../support/players.ts'
 import type { ScenarioWorld } from '../support/world.ts'
-import { addLoadedMatch, openActa, theMatch } from './acta.steps.ts'
+import { addLoadedMatch, addPlayedMatch, openActa, theMatch } from './acta.steps.ts'
 import { otherTeamWithPlayers } from './acta-convocatoria.steps.ts'
 import { ensureLineup, lineupOrder, ownTeamId, rivalTeamIdOf } from './acta-shared.ts'
 
@@ -66,6 +67,9 @@ interface Filled {
   shotSide?: string
   bodyPart?: string
   comment?: string
+  // «Nuestro portero» (D-153): el elegido, y los que jugaron, que son los que ofrece.
+  goalkeeper?: ScenarioPlayer
+  played?: ScenarioPlayer[]
 }
 
 const filled = (world: ScenarioWorld) => (world.data.acta.filled ??= {}) as Filled
@@ -277,6 +281,9 @@ Given(/^en el formulario de un gol nuevo del acta he elegido (el equipo del club
   this.data.acta.filled = { ...filled(this), side: which }
 })
 
+/** El equipo del club como lo pinta el formulario: su nombre con la letra. */
+const ownLabel = (world: ScenarioWorld): string => ownName(world.data.team!)
+
 /** El rival como lo pinta el formulario: su nombre con la letra. */
 const rivalLabel = (world: ScenarioWorld): string => {
   const { fixture, side } = theMatch(world)
@@ -291,6 +298,78 @@ Given(/^en el formulario de ese gol (?:de la Federación )?he elegido (?:otro|un
   await choose(this, 'Tipo de jugada', choice)
 })
 
+// ── En propia puerta y «Nuestro portero» (plan R10, decisiones 5 y 8) ────────────────────────────────────────
+
+/** Los que jugaron el partido: «Jugado» en su convocatoria. Los que no, no salen en «Nuestro portero». */
+async function playedLineup(world: ScenarioWorld, count = 2): Promise<ScenarioPlayer[]> {
+  const f = filled(world)
+  if (f.played) return f.played
+  const lineup = (await ensureLineup(world, count)).slice(0, count)
+  for (const player of lineup) await convoke(world.club, theMatch(world), ownTeamId(world), player, 'jugado')
+  f.played = lineup
+  return lineup
+}
+
+Given('el equipo tiene un partido jugado sin acta, con jugadores de campo y un portero con «Jugado» en la convocatoria', async function (this: ScenarioWorld) {
+  await addPlayedMatch(this)
+  const team = this.data.team!
+  const played: ScenarioPlayer[] = []
+  for (const position of ['portero', 'defensa', 'delantero'] as const) {
+    const player = await addPlayer(this.club, this.random, team, currentSeason(), this.data.players, { position })
+    this.data.players.push(player)
+    await convoke(this.club, theMatch(this), ownTeamId(this), player, 'jugado')
+    played.push(player)
+  }
+  filled(this).played = played
+})
+
+Given('en el formulario de un gol nuevo del acta he elegido el equipo rival, marcado «En propia puerta» y elegido un tipo de jugada', async function (this: ScenarioWorld) {
+  await ensureLineup(this, 2)
+  await openNewGoal(this)
+  await form(this).getByRole('radio', { name: rivalLabel(this) }).check()
+  await form(this).getByRole('checkbox', { name: 'En propia puerta' }).check()
+  // La jugada del rival que provocó el gol (D-152): no un penalti, que en propia puerta no se da.
+  await fill(this, 'el tipo de jugada')
+})
+
+/** Elige en «Nuestro portero» a uno de los que jugaron, al azar, y lo apunta. */
+async function chooseGoalkeeper(world: ScenarioWorld, played: ScenarioPlayer[]) {
+  const options = await optionsOf(world, 'Nuestro portero')
+  const candidates = played.filter((player) => options.some((option) => option.includes(shownName(player.fullName))))
+  if (candidates.length === 0) throw new Error(`«Nuestro portero» no ofrece a ninguno de los que jugaron: ${JSON.stringify(options)}`)
+  const goalkeeper = world.random.pick(candidates)
+  filled(world).goalkeeper = goalkeeper
+  await combo(world, 'Nuestro portero').click()
+  await world.page.getByRole('option', { name: options.find((option) => option.includes(shownName(goalkeeper.fullName)))!, exact: true }).click()
+  await listsClosed(world)
+}
+
+Given('en el formulario de un gol nuevo del acta he elegido el equipo rival y uno de los que jugaron en «Nuestro portero»', async function (this: ScenarioWorld) {
+  const played = await playedLineup(this)
+  await openNewGoal(this)
+  await form(this).getByRole('radio', { name: rivalLabel(this) }).check()
+  await chooseGoalkeeper(this, played)
+})
+
+Given('el equipo tiene un partido con el acta cargada, con un gol del rival', async function (this: ScenarioWorld) {
+  await addLoadedMatch(this, (match) => {
+    const rival = this.data.acta.report!.players.find((p) => p.side !== match.side)!
+    this.data.acta.report!.goals.push({ side: rival.side, player: rival.player, minute: 60 })
+  })
+  const rivalId = await rivalTeamIdOf(this)
+  const goal = (await goalsOf(this.club, theMatch(this).id)).find((g) => g.fromReport && g.scoringTeamId === rivalId)
+  if (!goal) throw new Error('La carga no trajo el gol del rival')
+  this.data.acta.goalId = goal.id
+})
+
+Given('en el formulario de ese gol de la Federación he elegido uno de los que jugaron en «Nuestro portero»', async function (this: ScenarioWorld) {
+  // Los que jugaron: los del acta cargada, que la carga dejó con «Jugado».
+  const lineup = this.data.acta.lineup!.map((line) => line.player)
+  await openActa(this, theMatch(this))
+  await openGoal(this, this.data.acta.goalId!)
+  await chooseGoalkeeper(this, lineup)
+})
+
 // ── Lo que se hace ───────────────────────────────────────────────────────────────────────────────────────────
 
 When('abro el formulario de un gol nuevo del acta', async function (this: ScenarioWorld) {
@@ -302,8 +381,9 @@ When(/^abro el formulario (?:de ese gol|del penalti) de la Federación$/, async 
   await openGoal(this, this.data.acta.goalId!)
 })
 
-When('elijo el equipo rival en el formulario del gol', async function (this: ScenarioWorld) {
-  await form(this).getByRole('radio', { name: rivalLabel(this) }).check()
+When(/^elijo el equipo (rival|del club) en el formulario del gol$/, async function (this: ScenarioWorld, which: string) {
+  const label = which === 'rival' ? rivalLabel(this) : ownLabel(this)
+  await form(this).getByRole('radio', { name: label }).check()
 })
 
 When('marco «En propia puerta» en el formulario del gol', async function (this: ScenarioWorld) {
@@ -482,6 +562,8 @@ Then(
 
 Then('la fila del gol dice que fue en propia puerta', async function (this: ScenarioWorld) {
   const goal = await newGoal(this)
+  // La fila tarda un poco en salir tras guardar: sin ella, no hay celdas que leer.
+  await goalRow(this, goal.id).waitFor({ timeout: SHORT_WAIT_MS })
   // «En propia puerta», y detrás la jugada del rival si se eligió (D-152): «En propia puerta · Tras un córner».
   await this.check('el tipo', () =>
     becomes(this.page, async () => (await cellsOf(this, goal.id)).type.startsWith('En propia puerta'), true, 'el tipo empieza por «En propia puerta»'),
@@ -688,3 +770,36 @@ Then('el gol que apuntó el club tiene el icono "Borrar"', async function (this:
   await this.check('«Borrar»', () => shows(goalRow(this, clubGoal).getByRole('button', { name: /^Borrar, / }), '«Borrar»'))
 })
 
+Then('los goles apuntados tienen un gol en propia puerta del rival, con ese tipo de jugada', async function (this: ScenarioWorld) {
+  await storedIs(this, await newGoal(this), {
+    scoringTeamId: await rivalTeamIdOf(this),
+    ownGoal: true,
+    playType: playTypeValues[filled(this).playType!]!,
+  })
+})
+
+const goalkeeperField = (world: ScenarioWorld) => combo(world, 'Nuestro portero')
+
+Then(/^el formulario del gol (tiene|no tiene) el desplegable «Nuestro portero»$/, async function (this: ScenarioWorld, has: string) {
+  await this.check('«Nuestro portero»', () => (has === 'tiene' ? shows(goalkeeperField(this), '«Nuestro portero»') : absent(goalkeeperField(this), '«Nuestro portero»')))
+})
+
+Then('el desplegable «Nuestro portero» no tiene a nadie elegido', async function (this: ScenarioWorld) {
+  await this.check('«Nuestro portero»', () => contains(this.page, () => goalkeeperField(this).innerText(), 'Sin elegir', '«Nuestro portero»'))
+})
+
+Then('el desplegable «Nuestro portero» ofrece a todos los que jugaron, también a los que no son porteros', async function (this: ScenarioWorld) {
+  const played = filled(this).played!
+  await this.check('las opciones', async () => {
+    const options = await optionsOf(this, 'Nuestro portero')
+    const expected = played.map((player) => optionOf(player)).sort()
+    if (JSON.stringify([...options].sort()) !== JSON.stringify(expected)) throw new Error(`ofrece ${JSON.stringify(options)}, y se esperaba ${JSON.stringify(expected)}`)
+  })
+})
+
+Then('los goles apuntados tienen ese gol del rival, con ese jugador de «Nuestro portero»', async function (this: ScenarioWorld) {
+  const goal = this.data.acta.goalId && (await goalsOf(this.club, theMatch(this).id)).some((g) => g.id === this.data.acta.goalId && g.fromReport)
+    ? await storedGoal(this)
+    : await newGoal(this)
+  await storedIs(this, goal, { scoringTeamId: await rivalTeamIdOf(this), goalkeeperPlayerId: filled(this).goalkeeper!.id })
+})
