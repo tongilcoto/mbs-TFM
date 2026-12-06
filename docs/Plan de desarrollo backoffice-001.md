@@ -160,7 +160,7 @@ flowchart TB
     end
 
     J["<b>Jornada + clasificación</b> · R4<br/>/temporadas/:temporada/competiciones/:id<br/>?jornada=22<br/><i>boceto 3</i>"]
-    ACTA["<b>Acta del partido</b> · ✅ R7, ✅ R8, ✅ R10<br/>/temporadas/:temporada/partidos/:id<br/>R7: el acta · R8: el aviso de las ausencias en la convocatoria · R10: nuestro portero en los goles encajados y el aviso de sanción"]
+    ACTA["<b>Acta del partido</b> · ✅ R7, ✅ R8, ✅ R10, 🚧 AD<br/>/temporadas/:temporada/partidos/:id<br/>R7: el acta · R8: el aviso de las ausencias en la convocatoria · R10: nuestro portero en los goles encajados y el aviso de sanción · AD: el aviso de los minutos, desde cuándo se apunta, el reloj del directo y el marcador provisional"]
     JUG["<b>Ficha del jugador</b> · ✅ R6, ✅ R8, ✅ R10<br/>/temporadas/:temporada/jugadores/:id<br/>R6: datos y foto · R8: ausencias · R10: cifras, goles y el aviso de sanción"]
     DIR["<b>Directo, en el móvil</b> · 🚧 Acta en directo<br/>camino por decidir<br/>titulares, reloj, gol, tarjeta y cambio<br/><i>maqueta spikes/maqueta-directo</i>"]
 
@@ -203,9 +203,9 @@ flowchart TB
     classDef enCurso fill:#6b4a12,stroke:#f0b54a,color:#fff
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
-    class mEq,NF,P,A,F,R,J,mCom,GCo,E,PL,JUG,ACTA hecha
+    class mEq,NF,P,A,F,R,J,mCom,GCo,E,PL,JUG hecha
     class mTem,mRiv,mIng,mClub,mPer,AX,GT,GR,GI,GC,GP pendiente
-    class DIR enCurso
+    class DIR,ACTA enCurso
 ```
 
 Colores: **verde** = hecha · **ámbar** = en curso, o a medias si llega en varias rebanadas (✅ = esa rebanada, ya

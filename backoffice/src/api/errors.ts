@@ -69,7 +69,7 @@ const messages: Record<ProblemCode, string> = {
   PLAYER_ALREADY_CONVOKED: 'Ese jugador ya está en la convocatoria de este partido.',
   CARD_ALREADY_RECORDED: 'Ese jugador ya tiene una tarjeta de ese tipo en este partido.',
   // Lo que no se puede apuntar todavía, o ya no: la hora de comienzo y el acta de la Federación (D-133, D-137).
-  MATCH_NOT_STARTED: 'El partido aún no ha empezado: de momento solo se apunta la convocatoria.',
+  MATCH_NOT_STARTED: 'El acta aún no se ha abierto: hasta dos horas antes de la hora de comienzo, de momento solo se apunta la convocatoria.',
   MATCH_REPORT_LOADED: 'El acta de la Federación ya está cargada: los goles y las tarjetas son los suyos.',
   LOCKED_BY_MATCH_REPORT: 'Eso lo trae el acta de la Federación y no se cambia.',
   // Quién se apunta y cómo (D-128, D-134, D-45).

@@ -18,8 +18,8 @@
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
 > **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
-> `feature/acta-en-directo-backend-1`). Siguiente: la fase C, la web, que empieza por la de «Duraciones del partido»
-> (`AD.7`).
+> `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, en marcha** en
+> `feature/acta-en-directo-backoffice-movil-1`: `AD.7` hecho; siguiente, la ficha de las pantallas del móvil (§6).
 
 ---
 
@@ -309,6 +309,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.5` | **Casar los goles del acta con margen** (`D-167`): `MatchReportRules.goalMinutesMargin` (3, fijo en el código) y `goalMinuteDistance`; la carga del acta casa cada gol con el del club del mismo equipo, el mismo goleador (sin mirarlo en un gol que suma al rival) y el minuto a ±3, **el más cercano**; manda el minuto y el goleador del acta. La prueba de «otro minuto», con 36 frente a 40. Pruebas: el dominio y cinco de la carga (dentro y fuera del margen, el más cercano, otro goleador, la propia puerta del directo como «Jugador rival»). **Mutación 7/7** (`Tools/Mutate/Catalogs/AD-5.json`). La batería entera en verde: **1544** (1541 + 3 omitidos); censo en verde. **Tras fusionar, reinstalar la ingesta** (`Tools/Deploy/install.sh main`) | — |
 | — | **El empate**, a pregunta del desarrollador: a igual distancia gana el gol del club de minuto más bajo (`D-167`, punto 2). Una prueba de la carga y su mutación: **8/8** | — |
 | `AD.6` | **El cierre de la fase B.** **Mutación 31/31**: `AD-1-3` (10, nuevo: el margen de dos horas, el reloj y el reenvío), `AD-4` (13) y `AD-5` (8). **1545 tests** leídos del XML (1542 + 3 omitidos), censo en `0`; en la web, compila y pasan sus **984** pruebas de piezas. Los escenarios de la web no se han pasado: van con la fase E (`AD.14`). `AGENTS.md` y este plan al día. **Tras fusionar**: `swift run Run migrate-tenants` (migraciones 32ª y 33ª) y reinstalar la ingesta (`Tools/Deploy/install.sh main`), que casa los goles con margen | — |
+| `AD.7` | **La web de «Duraciones del partido», `reportOpensAt` y el reloj**, en `feature/acta-en-directo-backoffice-movil-1`. El aviso de los minutos sale con `minutesFromReport` a `false` (`DW-35` al día). **La web ya no calcula cuándo se abre el acta**: `isOpen` lee `reportOpensAt` y abre «Jugado», los goles y las tarjetas, y el aviso de antes dice cuándo se abre; «Convocado» o «Convocado sin minutos» sigue mirando la hora de comienzo (`D-134`). El mensaje de `MATCH_NOT_STARTED`, al día. **El reloj del directo**, de solo lectura y «tomado desde el móvil» (`DW-51`, `clockNotice`, `formatClockTime`). Pruebas de piezas: las reglas, la hora del reloj y la pantalla (abierta antes de la hora, el reloj con y sin marcas): **993** en verde; revisor de estilo sin errores. Escenarios: `acta.feature` (25, con los del aviso de los minutos otra vez en verde) y los cuatro `acta-*.feature` (145): **170 en verde**. En el mapa de pantallas, el acta en ámbar con 🚧 AD | — |
 
 ---
 

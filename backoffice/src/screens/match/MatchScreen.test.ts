@@ -43,15 +43,25 @@ function match(fields: Record<string, unknown> = {}) {
     away: side(RIVAL, 'C.D. Los Almendros B', false, 1),
     reportLoadedAt: null,
     removedFromReport: [],
-    // Un cadete: sin línea en el fichero de duraciones (DW-35).
-    matchDurationMinutes: null,
+    // Un cadete: su duración, y el acta no calcula los minutos (D-160, DW-35).
+    matchDurationMinutes: 80,
+    minutesFromReport: false,
+    // Se abre dos horas antes de las 12:00 de Madrid (D-164); sin reloj del directo (DW-51).
+    reportOpensAt: '2020-11-22T09:00:00Z',
+    clock: { firstHalfStartedAt: null, firstHalfEndedAt: null, secondHalfStartedAt: null, secondHalfEndedAt: null },
     createdAt: 'x',
     updatedAt: 'x',
     ...fields,
   }
 }
 
-const notPlayed = { matchDate: '2099-11-22', status: 'programado', home: side(TEAM, 'Celtic A', true), away: side(RIVAL, 'C.D. Los Almendros B', false) }
+const notPlayed = {
+  matchDate: '2099-11-22',
+  reportOpensAt: '2099-11-22T09:00:00Z',
+  status: 'programado',
+  home: side(TEAM, 'Celtic A', true),
+  away: side(RIVAL, 'C.D. Los Almendros B', false),
+}
 
 const competition = { id: COMPETITION, seasonId: 'id-2026', divisionLabel: 'PRIMERA CADETE', groupLabel: 'Grupo 4', displayName: 'x', createdAt: 'x', updatedAt: 'x' }
 const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', modality: 'futbol_11', isOwn: true, clubName: 'Celtic', displayName: 'Celtic Cadete A', createdAt: 'x', updatedAt: 'x' }
@@ -281,6 +291,19 @@ describe('la situación del acta', () => {
     expect(asked).toContain(`/appearances?matchId=${MATCH}&teamId=${TEAM}`)
   })
 
+  test('abierta antes de la hora (D-164): goles y tarjetas, y la convocatoria aún «Convocado»', async () => {
+    // Abierta desde hace mucho, aunque el partido es dentro de muchos años: lo que manda es `reportOpensAt` (AD.7).
+    fakeServer({ match: { ...notPlayed, reportOpensAt: '2020-01-01T00:00:00Z' }, appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+    await openReport()
+    await title()
+
+    expect(screen.getByTestId('situacion')).toHaveTextContent('El acta se cargará sola en cuanto la Federación la cierre.')
+    expect(screen.getByRole('heading', { level: 2, name: 'Goles' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Tarjetas' })).toBeInTheDocument()
+    expect(screen.getAllByText('Convocado').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Convocado sin minutos')).not.toBeInTheDocument()
+  })
+
   test('jugado sin acta: que se cargará sola, y con goles y tarjetas', async () => {
     fakeServer()
     await openReport()
@@ -318,8 +341,8 @@ describe('el aviso de los minutos (DW-35)', () => {
     expect(screen.getByTestId('minutos')).toBeInTheDocument()
   })
 
-  test('en una categoría con duración, sin aviso', async () => {
-    fakeServer({ match: { matchDurationMinutes: 90 } })
+  test('en una categoría en la que el acta calcula los minutos, sin aviso (D-160)', async () => {
+    fakeServer({ match: { matchDurationMinutes: 90, minutesFromReport: true } })
     await openReport()
     await title()
 
@@ -332,6 +355,28 @@ describe('el aviso de los minutos (DW-35)', () => {
     await title()
 
     expect(screen.queryByTestId('minutos')).not.toBeInTheDocument()
+  })
+})
+
+describe('el reloj del directo (DW-51)', () => {
+  test('con marcas, de solo lectura y diciendo que se tomó desde el móvil', async () => {
+    fakeServer({
+      match: {
+        clock: { firstHalfStartedAt: '2020-11-22T11:02:00Z', firstHalfEndedAt: null, secondHalfStartedAt: null, secondHalfEndedAt: null },
+      },
+    })
+    await openReport()
+    await title()
+
+    expect(screen.getByTestId('reloj')).toHaveTextContent(/^.*Reloj del directo, tomado desde el móvil: 1ª parte desde \d\d:02\.$/)
+  })
+
+  test('sin marcas, sin aviso', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    expect(screen.queryByTestId('reloj')).not.toBeInTheDocument()
   })
 })
 

@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import type { components } from '../../api/schema'
 import {
+  clockNotice,
   hasReport,
   hasStarted,
+  isOpen,
   madridNow,
   matchOptions,
   missingPlayers,
@@ -29,7 +31,7 @@ function side(teamId: string, fields: Record<string, unknown> = {}) {
   return { teamId, displayName: teamId, shortDisplayName: teamId, nameWithLetter: `Equipo ${teamId}`, isOwn: teamId === OWN, ...fields }
 }
 
-function match(fields: Partial<Match> = {}): Match {
+function match(fields: Partial<Match & { reportOpensAt: string }> = {}): Match & { reportOpensAt: string } {
   return {
     id: 'm',
     competitionId: 'c',
@@ -43,8 +45,10 @@ function match(fields: Partial<Match> = {}): Match {
     away: side(RIVAL),
     createdAt: 'x',
     updatedAt: 'x',
+    // A las 12:00 de Madrid (11:00 UTC): el acta se abre dos horas antes (D-164).
+    reportOpensAt: '2026-11-22T09:00:00Z',
     ...fields,
-  } as Match
+  } as Match & { reportOpensAt: string }
 }
 
 const season = { id: 's', label: '2026/27', startDate: '2026-07-01', endDate: '2027-06-30', isCurrent: true, createdAt: 'x', updatedAt: 'x' }
@@ -98,6 +102,19 @@ describe('la hora de comienzo, en Madrid (decisión 11)', () => {
   })
 })
 
+describe('desde cuándo se apunta: lo dice el servidor (D-164, AD.7)', () => {
+  test('desde `reportOpensAt`, dos horas antes de la hora; un minuto antes, no', () => {
+    expect(isOpen(match(), new Date('2026-11-22T08:59:00Z'))).toBe(false)
+    expect(isOpen(match(), new Date('2026-11-22T09:00:00Z'))).toBe(true)
+  })
+
+  test('abierto antes de la hora: ya se apunta, aunque el partido no haya empezado', () => {
+    const window = new Date('2026-11-22T10:00:00Z')
+    expect(situationOf(match(), season, window)).toBe('awaiting')
+    expect(hasStarted(match(), window)).toBe(false)
+  })
+})
+
 describe('la situación del acta (§3)', () => {
   const before = new Date('2026-11-20T10:00:00Z')
   const after = new Date('2026-11-23T10:00:00Z')
@@ -112,10 +129,14 @@ describe('la situación del acta (§3)', () => {
     expect(situationOf(match({ reportLoadedAt: '2026-11-22T22:30:00Z' }), { ...season, archivedAt: 'x' }, after)).toBe('archived')
   })
 
-  test('cada aviso, con su marca; el del acta cargada, con su fecha', () => {
-    expect(situationNotice('before').lines[0]).toContain('de momento solo se apunta la convocatoria')
+  test('cada aviso, con su marca; el de antes, con cuándo se abre; el del acta cargada, con su fecha', () => {
+    expect(situationNotice('before', { reportOpensAt: '2026-11-22T09:00:00Z' }).lines[0]).toMatch(
+      /^El acta se abre el 22\/11\/2026 \d\d:00: de momento solo se apunta la convocatoria\.$/,
+    )
     expect(situationNotice('awaiting').lines[0]).toBe('El acta se cargará sola en cuanto la Federación la cierre.')
-    expect(situationNotice('loaded', '2026-11-22T22:30:00Z').lines[0]).toMatch(/^Acta cargada de la Federación el 22\/11\/2026 \d\d:30\.$/)
+    expect(situationNotice('loaded', { reportLoadedAt: '2026-11-22T22:30:00Z' }).lines[0]).toMatch(
+      /^Acta cargada de la Federación el 22\/11\/2026 \d\d:30\.$/,
+    )
     expect(situationNotice('archived').mark).toBe('🔒')
   })
 })
@@ -124,19 +145,47 @@ describe('la situación del acta (§3)', () => {
 describe('el aviso de los minutos (DW-35)', () => {
   const text = 'En esta categoría la Federación no apunta los cambios en el acta, así que los minutos de cada jugador no se calculan: se apuntan a mano.'
 
-  test('sin duración, desde la hora de comienzo: esperando el acta o con ella cargada', () => {
-    expect(minutesNotice('awaiting', null)).toEqual({ mark: '⏱️', lines: [text] })
-    expect(minutesNotice('loaded', null)).toEqual({ mark: '⏱️', lines: [text] })
+  test('si el acta no calcula los minutos (`minutesFromReport` a false), con el acta abierta: esperándola o cargada (D-160)', () => {
+    expect(minutesNotice('awaiting', false)).toEqual({ mark: '⏱️', lines: [text] })
+    expect(minutesNotice('loaded', false)).toEqual({ mark: '⏱️', lines: [text] })
   })
 
-  test('con duración, sin aviso: los minutos se calculan', () => {
-    expect(minutesNotice('awaiting', 90)).toBeUndefined()
-    expect(minutesNotice('loaded', 90)).toBeUndefined()
+  test('si el acta los calcula, sin aviso', () => {
+    expect(minutesNotice('awaiting', true)).toBeUndefined()
+    expect(minutesNotice('loaded', true)).toBeUndefined()
   })
 
-  test('antes del partido y en una temporada archivada, sin aviso', () => {
-    expect(minutesNotice('before', null)).toBeUndefined()
-    expect(minutesNotice('archived', null)).toBeUndefined()
+  test('antes de abrirse el acta y en una temporada archivada, sin aviso', () => {
+    expect(minutesNotice('before', false)).toBeUndefined()
+    expect(minutesNotice('archived', false)).toBeUndefined()
+  })
+})
+
+// DW-51: el reloj del directo, en el acta, de solo lectura.
+describe('el reloj del directo (DW-51)', () => {
+  const empty = { firstHalfStartedAt: null, firstHalfEndedAt: null, secondHalfStartedAt: null, secondHalfEndedAt: null }
+
+  test('sin ninguna marca, sin aviso', () => {
+    expect(clockNotice(empty)).toBeUndefined()
+  })
+
+  test('las dos partes, con su comienzo y su fin, y que se tomó desde el móvil', () => {
+    const clock = {
+      firstHalfStartedAt: '2026-11-22T11:02:00Z',
+      firstHalfEndedAt: '2026-11-22T11:38:00Z',
+      secondHalfStartedAt: '2026-11-22T11:52:00Z',
+      secondHalfEndedAt: '2026-11-22T12:29:00Z',
+    }
+    expect(clockNotice(clock, 'Europe/Madrid')).toEqual({
+      mark: '📱',
+      lines: ['Reloj del directo, tomado desde el móvil: 1ª parte de 12:02 a 12:38 · 2ª parte de 12:52 a 13:29.'],
+    })
+  })
+
+  test('una parte sin terminar, «desde»', () => {
+    expect(clockNotice({ ...empty, firstHalfStartedAt: '2026-11-22T11:02:00Z' }, 'Europe/Madrid')?.lines[0]).toBe(
+      'Reloj del directo, tomado desde el móvil: 1ª parte desde 12:02.',
+    )
   })
 })
 

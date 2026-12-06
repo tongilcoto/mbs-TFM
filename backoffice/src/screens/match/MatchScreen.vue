@@ -25,7 +25,9 @@ import { competitionPath, matchPath, tabPath } from '../team/header'
 import { fetchAllMatches } from '../team/matches'
 import {
   hasReport,
+  clockNotice,
   hasStarted,
+  isOpen,
   matchOptions,
   missingPlayers,
   neighbours,
@@ -95,15 +97,20 @@ const archivedLabel = computed(() => {
 })
 useArchiveTone(() => archivedLabel.value !== undefined)
 const teamTitle = computed(() => (ready.value ? teamName(ready.value.team.category, ready.value.team.letter) : ''))
+// Si ha empezado de verdad: solo el rótulo «Convocado» o «Convocado sin minutos» (D-134).
 const started = computed(() => (ready.value ? hasStarted(ready.value.match, ready.value.now) : false))
+// Si ya se puede apuntar: desde lo que dice el servidor, dos horas antes (D-164). Abre «Jugado», los goles y las
+// tarjetas (AD.7).
+const open = computed(() => (ready.value ? isOpen(ready.value.match, ready.value.now) : false))
 const notice = computed(() => {
   const shown = ready.value
-  return shown && situationNotice(situationOf(shown.match, shown.season, shown.now), shown.match.reportLoadedAt)
+  return shown && situationNotice(situationOf(shown.match, shown.season, shown.now), shown.match)
 })
 const minutes = computed(() => {
   const shown = ready.value
-  return shown && minutesNotice(situationOf(shown.match, shown.season, shown.now), shown.match.matchDurationMinutes)
+  return shown && minutesNotice(situationOf(shown.match, shown.season, shown.now), shown.match.minutesFromReport)
 })
+const clock = computed(() => ready.value && clockNotice(ready.value.match.clock))
 const scoreboard = computed(() => ready.value && scoreboardOf(ready.value.match))
 const lineup = computed(() => {
   const shown = ready.value
@@ -371,6 +378,21 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       </p>
     </NoticeBox>
 
+    <NoticeBox
+      v-if="clock"
+      kind="info"
+      :mark="clock.mark"
+      class="situation"
+      data-testid="reloj"
+    >
+      <p
+        v-for="line in clock.lines"
+        :key="line"
+      >
+        {{ line }}
+      </p>
+    </NoticeBox>
+
     <LineupSection
       :rows="lineup"
       :match-id="state.match.id"
@@ -378,14 +400,14 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       :team-title="teamTitle"
       :season-id="state.season.id"
       :teams="state.clubTeams"
-      :started="started"
+      :started="open"
       :report-loaded="state.match.reportLoadedAt != null"
       :editable="editable"
       :absence-notices="absenceNotices"
       @changed="load(true)"
     />
 
-    <template v-if="started">
+    <template v-if="open">
       <GoalsSection
         :goals="state.goals"
         :match="state.match"

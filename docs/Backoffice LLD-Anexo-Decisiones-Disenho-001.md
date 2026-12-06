@@ -890,9 +890,9 @@ minutos de cada jugador solo se calculan en las competiciones cuya federación a
 mismo estilo: «⏱️ En esta categoría la Federación no apunta los cambios en el acta, así que los minutos de cada
 jugador no se calculan: se apuntan a mano.».
 
-- **Cuándo**: desde la hora de comienzo (esperando el acta o con ella cargada), y solo si el partido llega con
-  `matchDurationMinutes` nulo. Antes del partido no hay minutos que apuntar; en una temporada archivada no se cambia
-  nada.
+- **Cuándo**: con el acta abierta (esperándola o con ella cargada), y solo si el partido llega con
+  **`minutesFromReport` a `false`** *(desde `AD.7`; antes, `matchDurationMinutes` nulo)*. Antes de abrirse el acta no
+  hay minutos que apuntar; en una temporada archivada no se cambia nada.
 - **El servidor** da `matchDurationMinutes` en el detalle del partido: la duración de su línea en el fichero de
   duraciones, o nula sin línea.
 
@@ -901,7 +901,8 @@ jugador no se calculan: se apuntan a mano.».
 **Enmendada por `D-160`** (2026-12-05, mini-fase «Duraciones del partido»; se hace en la **fase E**, tras la fase D
 de la R10): el servidor da la duración de todas las categorías, así que **el aviso sale con `minutesFromReport` a
 `false`**, no con `matchDurationMinutes` nulo. Hasta la fase E, la web de hoy no lo enseña en alevín, infantil y
-cadete.
+cadete. **Hecho en `AD.7`** (2026-12-06, fase «Acta en directo»), y «desde la hora de comienzo» pasa a ser «con el
+acta abierta», dos horas antes (`D-164`).
 
 ---
 

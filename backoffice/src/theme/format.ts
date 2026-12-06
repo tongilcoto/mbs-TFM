@@ -20,6 +20,15 @@ export function formatInstant(instant: string, timeZone?: string): string {
   return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`
 }
 
+// La hora de un instante, sin la fecha: `12:02` (DW-51, el reloj del directo). Como `formatInstant`, en la zona de
+// quien mira y con 24 horas.
+export function formatClockTime(instant: string, timeZone?: string): string {
+  const parts = new Intl.DateTimeFormat('es-ES', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(instant))
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
+  return `${part('hour')}:${part('minute')}`
+}
+
 const weekdays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 
