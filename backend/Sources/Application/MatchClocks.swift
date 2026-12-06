@@ -12,13 +12,19 @@ public struct RecordClockMark: Sendable {
     private let competitions: any CompetitionRepository
     private let seasons: any SeasonRepository
     private let teams: any TeamRepository
+    /// Al pulsar «Fin partido», los minutos de cada jugador (`AD.4b`).
+    private let minutes: LiveMinutes?
+    private let clock: (any Clock)?
 
     public init(matches: any MatchRepository, competitions: any CompetitionRepository,
-                seasons: any SeasonRepository, teams: any TeamRepository) {
+                seasons: any SeasonRepository, teams: any TeamRepository,
+                minutes: LiveMinutes? = nil, clock: (any Clock)? = nil) {
         self.matches = matches
         self.competitions = competitions
         self.seasons = seasons
         self.teams = teams
+        self.minutes = minutes
+        self.clock = clock
     }
 
     public func execute(matchID: MatchID, mark: MatchClock.Mark, at instant: Date) async throws -> MatchClock {
@@ -34,6 +40,7 @@ public struct RecordClockMark: Sendable {
             reportLoaded: try await matches.reportCopies(of: [matchID])[matchID] != nil)
         let next = try current.recording(mark, at: instant)
         try await matches.saveClock(next, for: matchID)
+        if mark == .secondHalfEnd { try await minutes?.recalculate(matchID: matchID, at: clock?.now() ?? instant) }
         return try await matches.clock(of: matchID)
     }
 }

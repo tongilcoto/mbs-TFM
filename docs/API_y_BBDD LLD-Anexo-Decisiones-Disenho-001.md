@@ -7034,6 +7034,11 @@ cuándo), que hoy no se guardan: cómo se guardan, al construir.
 - El que entra pasa a «Jugado»; **deshacer** quita el cambio entero, y el que entró vuelve a «Convocado sin minutos»
   si no tiene otro movimiento. **El minuto se corrige** desde la web normal (`PUT`), y los minutos se recalculan.
 
+**Cómo se calculan** (`AD.4b`): cada jugador suma sus tramos en el campo (cada entrada abre uno; cada salida o la roja
+lo cierra; al final se cierra lo que quede), sobre la duración de su línea, sin descuento y con 0 que es 1, como
+[D-147]. Al pulsar «Fin partido», y otra vez si después se apunta, corrige o deshace un cambio. Sin línea de duración,
+no se calcula; con el acta cargada en una categoría con «sí», tampoco: mandan los del acta.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

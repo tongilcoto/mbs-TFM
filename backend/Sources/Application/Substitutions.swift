@@ -63,11 +63,15 @@ public struct CreateSubstitution: Sendable {
     private let r: SubstitutionRepositories
     private let clock: any Clock
     private let ids: any UUIDProvider
+    /// Si el partido ya terminó, los minutos se vuelven a calcular (`AD.4b`): un cambio que llega tarde, sin cobertura.
+    private let minutes: LiveMinutes?
 
-    public init(repositories: SubstitutionRepositories, clock: any Clock, ids: any UUIDProvider) {
+    public init(repositories: SubstitutionRepositories, clock: any Clock, ids: any UUIDProvider,
+                minutes: LiveMinutes? = nil) {
         self.r = repositories
         self.clock = clock
         self.ids = ids
+        self.minutes = minutes
     }
 
     public struct Command: Sendable {
@@ -139,6 +143,7 @@ public struct CreateSubstitution: Sendable {
                 id: row.id, playerID: row.playerID, matchID: row.matchID, teamID: row.teamID, status: .jugado,
                 shirtNumber: row.shirtNumber, minutes: nil, createdAt: row.createdAt, updatedAt: now))
         }
+        try await minutes?.recalculate(matchID: command.matchID, at: now)
         return Recorded(change, created: true)
     }
 }
@@ -148,10 +153,13 @@ public struct CreateSubstitution: Sendable {
 public struct UpdateSubstitution: Sendable {
     private let r: SubstitutionRepositories
     private let clock: any Clock
+    /// Con el partido terminado, los minutos se vuelven a calcular (`AD.4b`).
+    private let minutes: LiveMinutes?
 
-    public init(repositories: SubstitutionRepositories, clock: any Clock) {
+    public init(repositories: SubstitutionRepositories, clock: any Clock, minutes: LiveMinutes? = nil) {
         self.r = repositories
         self.clock = clock
+        self.minutes = minutes
     }
 
     public func execute(_ id: SubstitutionID, minute: Int) async throws -> Substitution {
@@ -160,8 +168,10 @@ public struct UpdateSubstitution: Sendable {
         }
         let context = try await r.context(of: change.matchID) { .matchNotFound(id: "\($0)") }
         try RosterRules.requireNotArchived(context.season)
-        let moved = change.moved(to: try MatchMinute(minute), updatedAt: clock.now())
+        let now = clock.now()
+        let moved = change.moved(to: try MatchMinute(minute), updatedAt: now)
         try await r.substitutions.save(moved)
+        try await minutes?.recalculate(matchID: change.matchID, at: now)
         return moved
     }
 }
@@ -171,10 +181,13 @@ public struct UpdateSubstitution: Sendable {
 public struct DeleteSubstitution: Sendable {
     private let r: SubstitutionRepositories
     private let clock: any Clock
+    /// Con el partido terminado, los minutos se vuelven a calcular (`AD.4b`).
+    private let minutes: LiveMinutes?
 
-    public init(repositories: SubstitutionRepositories, clock: any Clock) {
+    public init(repositories: SubstitutionRepositories, clock: any Clock, minutes: LiveMinutes? = nil) {
         self.r = repositories
         self.clock = clock
+        self.minutes = minutes
     }
 
     public func execute(_ id: SubstitutionID) async throws {
@@ -196,5 +209,6 @@ public struct DeleteSubstitution: Sendable {
                 status: .convocadoSinMinutos, shirtNumber: row.shirtNumber, minutes: nil,
                 createdAt: row.createdAt, updatedAt: now))
         }
+        try await minutes?.recalculate(matchID: change.matchID, at: now)
     }
 }

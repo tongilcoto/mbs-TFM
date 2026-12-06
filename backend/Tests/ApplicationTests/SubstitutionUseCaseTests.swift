@@ -17,8 +17,9 @@ struct SubstitutionUseCaseTests {
             substitutions: FakeSubstitutionRepository(store: s.store))
     }
 
-    static func create(_ s: A.Seeded) -> CreateSubstitution {
-        CreateSubstitution(repositories: repositories(s), clock: FixedClock(instant: A.after), ids: SequentialUUIDProvider())
+    static func create(_ s: A.Seeded, minutes: LiveMinutes? = nil) -> CreateSubstitution {
+        CreateSubstitution(repositories: repositories(s), clock: FixedClock(instant: A.after), ids: SequentialUUIDProvider(),
+                           minutes: minutes)
     }
 
     static func command(_ s: A.Seeded, _ minute: Int, out: [Player], in players: [Player],
@@ -158,5 +159,73 @@ struct SubstitutionUseCaseTests {
         await #expect(throws: DomainError.matchReportLoaded) {
             try await Self.create(s).record(Self.command(s, 27, out: [s.juan], in: [s.pedro]))
         }
+    }
+
+    // ── Los minutos al terminar (AD.4b) ─────────────────────────────────────
+
+    static func live(_ s: A.Seeded, _ line: String = "RFFM futbol_11 cadete 80 no") -> LiveMinutes {
+        LiveMinutes(clubs: FakeClubRepository(store: s.store), competitions: FakeCompetitionRepository(store: s.store),
+                    matches: FakeMatchRepository(store: s.store), teams: FakeTeamRepository(store: s.store),
+                    appearances: FakeAppearanceRepository(store: s.store), cards: FakeCardRepository(store: s.store),
+                    substitutions: FakeSubstitutionRepository(store: s.store),
+                    durations: FixedMatchDurations(MatchDurations(text: line)))
+    }
+
+    /// Las cuatro marcas del reloj, la última con el cálculo.
+    static func playTheMatch(_ s: A.Seeded, _ live: LiveMinutes) async throws {
+        let clock = RecordClockMark(matches: FakeMatchRepository(store: s.store),
+                                    competitions: FakeCompetitionRepository(store: s.store),
+                                    seasons: FakeSeasonRepository(store: s.store), teams: FakeTeamRepository(store: s.store),
+                                    minutes: live, clock: FixedClock(instant: A.after))
+        for mark in MatchClock.Mark.allCases { _ = try await clock.execute(matchID: s.match.id, mark: mark, at: A.after) }
+    }
+
+    static func minutes(_ s: A.Seeded, _ player: Player) async -> Int? {
+        await s.store.appearances.first { $0.playerID == player.id }?.minutes?.value
+    }
+
+    @Test("al pulsar «Fin partido», los minutos de cada uno: el que sale y el que entra (D-169)")
+    func minutesAtTheEnd() async throws {
+        let s = try await A.seed()
+        try await Self.lineup(s)
+        _ = try await Self.create(s, minutes: Self.live(s)).record(Self.command(s, 27, out: [s.juan], in: [s.pedro]))
+        #expect(await Self.minutes(s, s.juan) == nil, "antes del «Fin partido», nada")
+        try await Self.playTheMatch(s, Self.live(s))
+        #expect(await Self.minutes(s, s.juan) == 27)
+        #expect(await Self.minutes(s, s.pedro) == 53)
+        #expect(await Self.minutes(s, s.refuerzo) == nil, "no pisó el campo")
+    }
+
+    @Test("corregir el minuto de un cambio, ya terminado el partido, los vuelve a calcular")
+    func correctingRecalculates() async throws {
+        let s = try await A.seed()
+        try await Self.lineup(s)
+        let change = try await Self.create(s).record(Self.command(s, 27, out: [s.juan], in: [s.pedro])).value
+        try await Self.playTheMatch(s, Self.live(s))
+        _ = try await UpdateSubstitution(repositories: Self.repositories(s), clock: FixedClock(instant: A.after),
+                                         minutes: Self.live(s)).execute(change.id, minute: 30)
+        #expect(await Self.minutes(s, s.juan) == 30)
+        #expect(await Self.minutes(s, s.pedro) == 50)
+    }
+
+    @Test("con el acta cargada en una categoría con «sí», mandan los del acta: no se toca nada (D-147)")
+    func theReportWinsWhereItCalculates() async throws {
+        let s = try await A.seed()
+        try await Self.lineup(s)
+        await s.store.seed(reportCopy: MatchReportCopy(loadedAt: A.after, lineup: []), for: s.match.id)
+        await s.store.saveClock(MatchClock(firstHalfStart: A.after, firstHalfEnd: A.after,
+                                           secondHalfStart: A.after, secondHalfEnd: A.after), for: s.match.id)
+        try await Self.live(s, "RFFM futbol_11 cadete 80 sí").recalculate(matchID: s.match.id, at: A.after)
+        #expect(await Self.minutes(s, s.juan) == nil)
+        try await Self.live(s, "RFFM futbol_11 cadete 80 no").recalculate(matchID: s.match.id, at: A.after)
+        #expect(await Self.minutes(s, s.juan) == 80, "con «no», el acta no los calcula: valen los del directo")
+    }
+
+    @Test("sin la duración de su categoría, no se calcula")
+    func withoutADurationNothing() async throws {
+        let s = try await A.seed()
+        try await Self.lineup(s)
+        try await Self.playTheMatch(s, Self.live(s, "RFFM futbol_11 senior 90 sí"))
+        #expect(await Self.minutes(s, s.juan) == nil)
     }
 }

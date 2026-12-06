@@ -1,0 +1,110 @@
+{
+  "title": "AD.4 · los cambios del directo y los minutos al terminar (D-169)",
+  "filter": "SubstitutionTests|SubstitutionUseCaseTests|MatchClockUseCaseTests",
+  "mutations": [
+    {
+      "id": "C1-titular-todos",
+      "description": "titular es cualquiera con «Jugado», también el que entró",
+      "file": "Sources/Domain/Substitution.swift",
+      "find": "self.starters = played.subtracting(firstEntry)",
+      "replace": "self.starters = played",
+      "filter": "SubstitutionTests"
+    },
+    {
+      "id": "C2-cambio-de-su-minuto",
+      "description": "en el campo no cuenta el cambio de ese mismo minuto",
+      "file": "Sources/Domain/Substitution.swift",
+      "find": "for change in substitutions where change.minute.value <= minute {",
+      "replace": "for change in substitutions where change.minute.value < minute {",
+      "filter": "SubstitutionTests"
+    },
+    {
+      "id": "C3-roja-de-su-minuto",
+      "description": "la roja no saca del campo en su minuto",
+      "file": "Sources/Domain/Substitution.swift",
+      "find": "for card in sentOff where card.minute <= minute {",
+      "replace": "for card in sentOff where card.minute < minute {",
+      "filter": "SubstitutionTests"
+    },
+    {
+      "id": "C4-descuento-cuenta",
+      "description": "un minuto pasado el final cuenta",
+      "file": "Sources/Domain/Substitution.swift",
+      "find": "max(min(minute, duration) - min(start, duration), 0)",
+      "replace": "max(minute - start, 0)",
+      "filter": "SubstitutionTests"
+    },
+    {
+      "id": "C5-cero-es-cero",
+      "description": "un tramo de 0 minutos se queda en 0",
+      "file": "Sources/Domain/Substitution.swift",
+      "find": "return total.mapValues { max($0, 1) }",
+      "replace": "return total",
+      "filter": "SubstitutionTests"
+    },
+    {
+      "id": "C6-entra-desde-el-principio",
+      "description": "el que entra cuenta desde el minuto 0",
+      "file": "Sources/Domain/Substitution.swift",
+      "find": "since[player] = minute",
+      "replace": "since[player] = 0",
+      "filter": "SubstitutionTests"
+    },
+    {
+      "id": "C7-final-uno-antes",
+      "description": "lo que queda abierto se cierra un minuto antes del final",
+      "file": "Sources/Domain/Substitution.swift",
+      "find": "for player in Array(since.keys) { close(player, at: duration) }",
+      "replace": "for player in Array(since.keys) { close(player, at: duration - 1) }",
+      "filter": "SubstitutionTests"
+    },
+    {
+      "id": "C8-sin-esperar-al-final",
+      "description": "los minutos se calculan sin esperar al «Fin partido»",
+      "file": "Sources/Application/LiveMinutes.swift",
+      "find": "try await matches.clock(of: matchID).secondHalfEnd != nil,",
+      "replace": "true,",
+      "filter": "SubstitutionUseCaseTests"
+    },
+    {
+      "id": "C9-acta-no-manda",
+      "description": "con el acta cargada en una categoría con «sí», se pisan sus minutos",
+      "file": "Sources/Application/LiveMinutes.swift",
+      "find": "if read.minutesFromReport(federation: federation, modality: modality, category: category),",
+      "replace": "if false, read.minutesFromReport(federation: federation, modality: modality, category: category),",
+      "filter": "SubstitutionUseCaseTests"
+    },
+    {
+      "id": "C10-fin-equivocado",
+      "description": "el cálculo se lanza con otra marca, no con «Fin partido»",
+      "file": "Sources/Application/MatchClocks.swift",
+      "find": "if mark == .secondHalfEnd {",
+      "replace": "if mark == .secondHalfStart {",
+      "filter": "SubstitutionUseCaseTests"
+    },
+    {
+      "id": "C11-sale-sin-estar",
+      "description": "puede salir quien no está en el campo",
+      "file": "Sources/Application/Substitutions.swift",
+      "find": "for player in change.playersOut where !field.contains(player) {",
+      "replace": "for player in change.playersOut where false && !field.contains(player) {",
+      "filter": "SubstitutionUseCaseTests"
+    },
+    {
+      "id": "C12-deshacer-no-devuelve",
+      "description": "al deshacer, el que entró se queda en «Jugado»",
+      "file": "Sources/Application/Substitutions.swift",
+      "find": "&& !moving.contains(row.playerID) && row.status == .jugado {",
+      "replace": "&& moving.contains(row.playerID) && row.status == .jugado {",
+      "filter": "SubstitutionUseCaseTests"
+    },
+    {
+      "id": "C13-corregir-no-recalcula",
+      "description": "corregir el minuto de un cambio no vuelve a calcular",
+      "file": "Sources/Application/Substitutions.swift",
+      "find": "        try await r.substitutions.save(moved)\n        try await minutes?.recalculate(matchID: change.matchID, at: now)",
+      "replace": "        try await r.substitutions.save(moved)",
+      "filter": "SubstitutionUseCaseTests"
+    }
+  ]
+}

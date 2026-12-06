@@ -122,4 +122,25 @@ struct SubstitutionEndpointTests {
             }
         }
     }
+
+    @Test("al pulsar «Fin partido», los minutos de cada uno en su convocatoria (AD.4b, D-169)")
+    func minutesAtTheEnd() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            try await Self.lineup(app, s)
+            try await Self.send(app, .POST, "/v1/substitutions", json: Self.changeJSON(s)) { _ in }
+            for mark in ["first_half_start", "first_half_end", "second_half_start", "second_half_end"] {
+                try await Self.send(app, .PUT, "/v1/matches/\(s.played)/clock/\(mark)",
+                                    json: #"{"at": "2025-10-04T17:00:00Z"}"#) { (response: TestingHTTPResponse) async throws in
+                    #expect(response.status == .ok, "\(mark)")
+                }
+            }
+            // Cadete de la RFFM: 80 minutos en el fichero del repositorio (D-159).
+            try await Self.send(app, .GET, "/v1/appearances?matchId=\(s.played)") {
+                (response: TestingHTTPResponse) async throws in
+                let rows = try A.decode([Components.Schemas.AppearanceResponse].self, response)
+                #expect(rows.first { $0.playerId == "\(s.juan)" }?.minutes == 27)
+                #expect(rows.first { $0.playerId == "\(s.pedro)" }?.minutes == 53)
+            }
+        }
+    }
 }

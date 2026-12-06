@@ -55,9 +55,11 @@ extension APIHandler {
         case .json(let json): at = json.at
         }
         let mark = input.path.mark.toDomain()
+        let (now, durations) = (self.clock, self.durations)
         let clock = try await unitOfWork.withRepositories(actor: actor) { r in
             try await RecordClockMark(matches: r.matches, competitions: r.competitions, seasons: r.seasons,
-                                      teams: r.teams).execute(matchID: id, mark: mark, at: at)
+                                      teams: r.teams, minutes: Self.liveMinutes(r, durations), clock: now)
+                .execute(matchID: id, mark: mark, at: at)
         }
         return .ok(.init(body: .json(clock.toResponse())))
     }

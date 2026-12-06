@@ -84,4 +84,39 @@ public struct Lineup: Sendable {
         for card in sentOff where card.minute <= minute { field.remove(card.player) }
         return field
     }
+
+    /// **Los minutos de cada jugador que pisó el campo** en un partido de `duration` (`AD.4b`, `D-169`): la suma de
+    /// sus tramos. Cada entrada abre un tramo; cada salida, o la roja, lo cierra; al final se cierra lo que quede. Como
+    /// en la carga del acta (`D-147`): **el descuento no cuenta** (un minuto pasado el final es el final) y **si da 0,
+    /// es 1** (`D-42`). El que no pisó el campo no sale.
+    public func minutesPlayed(duration: Int) -> [PlayerID: Int] {
+        enum Move { case off(PlayerID), on(PlayerID) }
+        var moves: [(minute: Int, move: Move)] = []
+        for change in substitutions {
+            moves += change.playersOut.map { (change.minute.value, .off($0)) }
+            moves += change.playersIn.map { (change.minute.value, .on($0)) }
+        }
+        // Las rojas, detrás de los cambios de su minuto: el orden estable lo mantiene.
+        moves += sentOff.map { ($0.minute, .off($0.player)) }
+        moves = moves.enumerated().sorted { ($0.element.minute, $0.offset) < ($1.element.minute, $1.offset) }
+            .map(\.element)
+
+        var since: [PlayerID: Int] = Dictionary(uniqueKeysWithValues: starters.map { ($0, 0) })
+        var total: [PlayerID: Int] = Dictionary(uniqueKeysWithValues: starters.map { ($0, 0) })
+        func close(_ player: PlayerID, at minute: Int) {
+            guard let start = since.removeValue(forKey: player) else { return }
+            total[player, default: 0] += max(min(minute, duration) - min(start, duration), 0)
+        }
+        for (minute, move) in moves {
+            switch move {
+            case .off(let player): close(player, at: minute)
+            case .on(let player):
+                guard since[player] == nil else { continue }
+                since[player] = minute
+                total[player, default: 0] += 0
+            }
+        }
+        for player in Array(since.keys) { close(player, at: duration) }
+        return total.mapValues { max($0, 1) }
+    }
 }
