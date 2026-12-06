@@ -141,7 +141,7 @@ Given('uno de los 3 primeros goleadores ha estado convocado sin minutos en algú
     const first = scorers[0]!
     const appearances = await expectApi<{ id: string; playerId: string }[]>(this.club, 'GET', `/appearances?matchId=${matches[0]!.id}`, undefined, 200)
     const mine = appearances.find((a) => a.playerId === first.player.player.id)!
-    await expectApi(this.club, 'PUT', `/appearances/${mine.id}`, { status: 'convocado_sin_minutos' }, 200)
+    await expectApi(this.club, 'PATCH', `/appearances/${mine.id}`, { status: 'convocado_sin_minutos' }, 200)
     first.played -= 1
     return
   }

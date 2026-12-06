@@ -16,7 +16,7 @@ import { theTeam } from './portada.steps.ts'
 
 // ── Lo que el escenario prepara ──────────────────────────────────────────────────────────────────────────────
 
-interface Expected {
+export interface Expected {
   played?: number
   benchOnly?: number
   goals?: number
@@ -30,7 +30,7 @@ interface Expected {
 }
 
 const expectedOf = new WeakMap<ScenarioWorld, Expected>()
-const expected = (world: ScenarioWorld): Expected => {
+export const expected = (world: ScenarioWorld): Expected => {
   let found = expectedOf.get(world)
   if (!found) expectedOf.set(world, (found = {}))
   return found
@@ -39,7 +39,7 @@ const expected = (world: ScenarioWorld): Expected => {
 const ownTeamId = (world: ScenarioWorld) => theTeam(world).id!
 
 /** El jugador del escenario: uno nuevo de la plantilla del equipo, que ha jugado todas sus jornadas. */
-async function thePlayer(world: ScenarioWorld): Promise<ScenarioPlayer> {
+export async function thePlayer(world: ScenarioWorld): Promise<ScenarioPlayer> {
   if (world.data.player) return world.data.player
   await teamThatPlayed(world, true)
   const player = await addPlayer(world.club, world.random, theTeam(world), currentSeason(), world.data.players)
@@ -50,7 +50,7 @@ async function thePlayer(world: ScenarioWorld): Promise<ScenarioPlayer> {
 
 /** Lo convoca en unos partidos, distintos cada vez, con ese estado. */
 const used = new WeakMap<ScenarioWorld, Set<string>>()
-async function convokeIn(world: ScenarioWorld, count: number, status: StoredStatus): Promise<ActaMatch[]> {
+export async function convokeIn(world: ScenarioWorld, count: number, status: StoredStatus): Promise<ActaMatch[]> {
   const player = await thePlayer(world)
   const taken = used.get(world) ?? new Set<string>()
   used.set(world, taken)
@@ -68,7 +68,7 @@ const card = (world: ScenarioWorld, match: ActaMatch, player: ScenarioPlayer, ty
   addCard(world.club, { playerId: player.id, matchId: match.id, teamId: ownTeamId(world), type, minute: world.random.int(1, 90) })
 
 /** Unas amarillas, cada una en un partido distinto de los del equipo. */
-async function yellows(world: ScenarioWorld, count: number) {
+export async function yellows(world: ScenarioWorld, count: number) {
   const player = await thePlayer(world)
   const matches = await ownMatches(world)
   if (matches.length < count) throw new Error(`El equipo solo tiene ${matches.length} partidos, y hacen falta ${count} amarillas`)
@@ -133,7 +133,7 @@ Given('un jugador de la plantilla del equipo tiene amarillas en la temporada en 
 })
 
 /** Las amarillas que dejan al jugador a `left` del final del primer tramo. */
-async function sanctionYellows(world: ScenarioWorld, left: number) {
+export async function sanctionYellows(world: ScenarioWorld, left: number) {
   const brackets = await expectApi<{ yellowTo: number }[]>(world.club, 'GET', `/sanction-brackets?competitionId=${theCompetition(world).id}`, undefined, 200)
   const end = brackets[0]!.yellowTo
   await yellows(world, end - left)
