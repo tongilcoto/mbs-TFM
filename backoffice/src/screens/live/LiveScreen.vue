@@ -339,10 +339,11 @@ function openSheet(sheet: 'gol' | 'tarjeta' | 'cambio', team?: 'club' | 'rival')
 </template>
 
 <style scoped>
-/* En el ordenador, el ancho de un móvil; en el móvil, la pantalla entera (maqueta). */
+/* En el ordenador, el ancho de un móvil; en el móvil, la pantalla entera (maqueta). Justo el alto de la pantalla: «Lo
+   último» se desplaza por dentro y los cuatro botones no se van nunca hacia abajo. */
 .live {
   max-width: 26rem;
-  min-height: 100dvh;
+  height: 100dvh;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -473,7 +474,9 @@ h1 {
 }
 .middle {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.75rem 1rem;
 }
 h2 {
