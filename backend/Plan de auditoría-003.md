@@ -1,0 +1,405 @@
+# Plan de auditoría-003 · La arquitectura, con el BFF ya de verdad
+
+> Abierto el **2026-12-07**, con el backoffice entregado hasta la **R10** (estadísticas) y el directo en el
+> móvil (#73): **64 de las 99 operaciones** del *spec* generadas e implementadas.
+>
+> **Es la continuación de las auditorías [001](./Plan%20de%20auditor%C3%ADa-001.md) y
+> [002](./Plan%20de%20auditor%C3%ADa-002.md)**, y hereda su convención: `§x` remite al
+> [LLD-001](../docs/API_y_BBDD%20LLD-001.md), `D-nn` a la
+> [bitácora de decisiones](../docs/API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md). **La numeración no se
+> reinicia**: los bloques van de **A-16** en adelante y los hallazgos de **H-101** en adelante.
+>
+> **Plan y libro a la vez**, como sus predecesores: cada bloque de §5 escribe su resultado en §6, aunque sea
+> *"nada"*. Un bloque sin renglón en §6 **no está hecho**.
+
+---
+
+## 0. Qué es esto, y qué no
+
+La auditoría 003 tiene **tres perspectivas**, y este fichero solo planifica la primera:
+
+| # | Perspectiva | Estado |
+|---|---|---|
+| **1** | **Arquitectura limpia**, con dos particularidades: el **agnosticismo de federación** de cada operación y la **división BFF / ingesta** | **Este plan** |
+| 2 | Seguridad de los **datos que entran** por los endpoints ya definidos (validación, límites, inyección, tamaño) | Se planifica **cuando cierre la 1**: si la 1 mueve validaciones de sitio, auditar la 2 antes sería auditar código que va a cambiar |
+| 3 | Seguridad de **accesos** (autenticación, autorización, `ActorResolver`) | **No se puede auditar**: la auth no está hecha (`/me`, `staff-*` y `permissions` siguen fuera del `filter`) |
+
+**Sigue sin ser una caza de bugs.** Lo que se audita es si el código **cumple la arquitectura que dice
+tener**, y el criterio de orden es el de siempre: **coste de descubrirlo tarde**.
+
+**Qué viene detrás, y por qué eso fija qué es "tarde":**
+
+1. **La perspectiva 2**, que va a recorrer las 64 operaciones preguntando *"¿dónde se valida esto?"*. Si la
+   respuesta hoy es *"depende del handler"*, primero hay que decidir **dónde debe** validarse (capa) y luego
+   auditar **si se valida**. Esa decisión es de esta perspectiva.
+2. **La auth**, que entrará por la costura de `ActorResolver` y por la cadena de middleware de `Configure`.
+   Que esa costura siga siendo la única es una pregunta de arquitectura, no de seguridad.
+3. **Una segunda federación.** La FCF está fuera de alcance (`D-95`), pero el proyecto vende conectores. Lo
+   que hoy esté acoplado a la RFFM fuera del adaptador **se va a copiar** en cada rebanada nueva.
+
+### El tamaño de lo que se audita
+
+| | 002 (2026-09-25) | Hoy (2026-12-07, aproximado; A-16 lo mide) |
+|---|---|---|
+| Líneas en `Sources/` (sin generados) | ~15.870 | **~31.700** |
+| Líneas en `Tests/` | ~18.150 | **~41.200** |
+| Operaciones implementadas | 6 de 83 | **64 de 99** |
+| Decisiones en la bitácora | hasta `D-97` | hasta **`D-170`** |
+| Ficheros en `Application` | — | **68** (~10.260 líneas) |
+| Ficheros en `HTTPAdapter` | — | **28** (~4.500 líneas) |
+
+**El BFF casi no existía en la auditoría 002**: A-14 auditó la frontera HTTP con 6 operaciones para que fuese
+copiable. Se ha copiado **58 veces**. Esta es la primera vez que se mira la copia.
+
+---
+
+## 1. La premisa está escrita para poder ser falsa
+
+> Si **A-17** (la regla de dependencia) y **A-20** (la frontera del BFF) juntos producen **más de dos S1**, esta
+> perspectiva deja de ser auditoría y pasa a ser una **fase de reparación** con su entrada en el plan de
+> desarrollo, **antes** de abrir la perspectiva 2.
+
+Son esos dos porque son los que la perspectiva 2 y la auth van a pisar directamente.
+
+---
+
+## 2. Cómo se mide un hallazgo
+
+**La escala de 001 §2 y 002 §2, sin cambios** (S1 cimiento · S2 coste creciente · S3 local · S4 nota). Dos
+precisiones para esta perspectiva:
+
+- **Una violación de capa que compila no es S4 por compilar.** Se clasifica por lo que cuesta moverla
+  *después de* que la perspectiva 2 o la auth se apoyen en ella.
+- **Un acoplamiento a la RFFM fuera del adaptador** se clasifica preguntando *"¿cuántos ficheros toca dar de
+  alta una tercera federación por culpa de esto?"*. Uno que se replica por rebanada es S2 como mínimo.
+
+---
+
+## 3. Las reglas del juego
+
+Las **diez** de 001 §3 y 002 §3 siguen en vigor (reproducción o *sospecha*; auditar, cerrar, *entonces*
+arreglar; `REQUIRE_DB=1 swift test` con `--xunit-output`; si código y diseño discrepan, se dice cuál está
+mal; romper y mirar en vez de `grep`…). Una más, propia de esta perspectiva:
+
+11. **"Arquitectura limpia" se mide contra lo que el proyecto declara, no contra un libro.** La vara es
+    `Package.swift`, LLD §2.2 y §4.3 y las decisiones `D-nn`. Si el proyecto decidió algo distinto de la
+    ortodoxia y lo dejó escrito, **no es hallazgo**; si la ortodoxia tenía razón y la decisión ha salido cara,
+    **es hallazgo contra la decisión**, y se dice.
+
+---
+
+## 4. Las tres partes, y el orden
+
+El backend es **un binario, un núcleo y dos conductores**:
+
+```
+             ┌── HTTPAdapter (BFF: 64 operaciones) ──┐
+  Run ─► App ┤                                       ├─► Application ─► Domain
+             └── IngestCommand / triggerIngestion ───┘        ▲
+                 (ingesta)                                    │ puertos
+                       Persistence · Federation · Storage · Imaging · Tenancy
+```
+
+Por eso el plan se parte en **tres tramos**, no en dos: lo **común** (el núcleo y el grafo, que ambos
+comparten), la **ingesta** y el **BFF**.
+
+| Orden | Bloque | Tramo | Sesión | Por qué ahí |
+|---|---|---|---|---|
+| 1 | **A-16** · El mapa medido | Común | ½ | Sin la tabla de operaciones, A-19 y A-21 no tienen sobre qué escribir |
+| 2 | **A-17** · La regla de dependencia, más allá del compilador | Común | 1 | Premisa. Es lo que todo lo demás da por bueno |
+| 3 | **A-20** · La frontera del BFF, 58 copias después | BFF | 1 | Premisa. Es lo que la perspectiva 2 va a recorrer |
+| 4 | **A-18** · La ingesta como caso de uso | Ingesta | 1 | |
+| 5 | **A-19** · Agnosticismo de la ingesta, puerto a puerto | Ingesta | 1 | El más caro de descubrir tarde **para el TFM**, pero no bloquea la perspectiva 2 |
+| 6 | **A-21** · Los casos de uso del BFF, y su agnosticismo | BFF | 1 | |
+| 7 | **A-22** · Persistencia: ¿adaptador o segundo dominio? | Común | ½–1 | Va al final porque A-18 y A-21 le pasarán sospechas |
+| 8 | **A-23** · Cierre: la matriz de agnosticismo y el alta en papel de una tercera federación | Común | ½ | Consolida A-19 y A-21 |
+
+**~7 sesiones.** Un bloque, una sesión, el contexto se tira al terminar (002 §4-bis).
+
+---
+
+## 4-bis. Cómo se arranca una sesión
+
+**Base común:** este fichero §0–§4 y §6; de 002, solo la tabla de §6 (columnas *#*, *Severidad*, *Estado*);
+de `AGENTS.md`, la sección **«El backend: cómo está montado y cómo se trabaja»** hasta el bloque de comandos
+y la lista de avisos; y la cabecera de `Package.swift`. Lo demás, el «Leer antes» del bloque.
+
+```
+Ejecuta el bloque A-n del plan de auditoría en `backend/Plan de auditoría-003.md`.
+
+Lee primero la base común de §4-bis y el «Leer antes» de tu bloque.
+
+Cuatro límites:
+  1. Audita SOLO tu bloque. Lo que sea de otro, a §6 con su bloque, y sigues.
+  2. NO arregles nada (regla 2).
+  3. Todo hallazgo con reproducción; si no, *sospecha* (regla 1). Un «no lo
+     prueba nada» se confirma mutando (regla 7).
+  4. Rellena la matriz de §6-bis en las filas que tu bloque cubra.
+```
+
+---
+
+## 5. Los bloques
+
+### A-16 · El mapa medido · ½ sesión · **común**
+
+**La pregunta:** ¿qué hay, exactamente, y quién lo conduce?
+
+**Leer antes:** `openapi-generator-config.yaml` (el `filter`), `Configure.swift`, `IngestCommand.swift`.
+
+1. **Medir** la tabla de §0 (líneas, tests con `REQUIRE_DB=1` leídos del XML, operaciones, migraciones).
+2. **La receta de `Package.swift`**: comparar los `import` de cada target con sus `target_dependencies` de
+   `swift package describe --type json`. Resultado esperado: cero diferencias. Cualquier diferencia, a §6.
+3. **El inventario de operaciones**: una fila por cada una de las 64 del `filter` en §6-bis, con *handler*,
+   **caso de uso que invoca** y **puertos que toca**. Las que no invocan caso de uso —que el *handler* hable
+   con un repositorio, o lo componga él— se marcan ya.
+4. **El inventario de conductores de la ingesta**: `ingest`, `triggerIngestion`, el encolado de
+   `linkTeamToFederation`, `roster-sync`, `seed-competition`, `seed-team`, `provision-tenant`. Para cada uno:
+   qué caso de uso llama y desde qué target.
+5. **El mapa de caducidad de 002**: qué hallazgos cerrados de 002 descansan en ficheros que han cambiado
+   desde su cierre (`git diff --stat 06076c2..HEAD`). Solo listarlos; los reabre el bloque que los toque.
+
+**Entrega:** §6-bis con las columnas *Operación · Tramo · Handler · Caso de uso · Puertos* rellenas.
+
+---
+
+### A-17 · La regla de dependencia, más allá del compilador · 1 sesión · **común · premisa**
+
+**La pregunta:** el grafo de `Package.swift` impide que `Domain` importe Vapor. ¿Qué **no** impide?
+
+**Leer antes:** LLD §2.2 y §4.3; cabecera de `Package.swift`.
+
+**Lo que el compilador ya garantiza** (y por tanto no se audita): `Domain` solo importa `Foundation`;
+`Application` solo `Domain` y `Foundation`; ningún adaptador primario importa uno secundario.
+
+**Lo que hay que mirar:**
+
+1. **Pureza del Dominio.** `Date()`, `UUID()`, `TimeZone(identifier:)`, `Locale`, `!` sobre lo que viene de
+   fuera. En particular **`MadridDay` y los tres `Europe/Madrid` de `MatchReport.swift`, más el de
+   `Application/Players.swift`**: ¿es la hora oficial del producto (decisión) o la de una federación
+   (acoplamiento)? Se resuelve en A-19, aquí solo se inventaría.
+2. **Los puertos, ¿con forma de quién?** Un puerto de `Application` debe estar cortado a la medida del caso
+   de uso, no del ORM. Candidatos a revisar: `TeamRepository.lock`, `MatchRepository.reportCopies` /
+   `saveReportCopy` / `clock`, `IngestionRunRepository.record → IngestionRunWrite`. ¿Hablan de negocio o de
+   SQL?
+3. **`Tenancy`, el target que no está en el anillo.** Lo importan `HTTPAdapter` (`ClubHandler`,
+   `ProblemMiddleware`) y `Persistence` (`FluentTenantUnitOfWork`): **dos adaptadores dependiendo de una
+   tercera pieza de infraestructura que trae Vapor**. ¿Es aceptable (infra compartida) o debería
+   `Persistence` no saber nada de Vapor? Medir qué símbolos usa cada uno.
+4. **`Storage`, cohesión.** Además del almacén de fotos tiene `MatchDurationsFile` y `NameDictionaryFile`.
+   ¿Es *"todo lo que lee disco"* (criterio técnico) o *"el almacén de fotos"* (lo que dice `Package.swift`)?
+5. **`TestSupport → App`.** El andamiaje de test depende de la raíz de composición. ¿Obliga a algún test de
+   nivel bajo a arrastrar todo el grafo?
+6. **Lo que se cuela por `public`.** Tipos de `Application` o `Domain` marcados `public` solo para que un
+   adaptador los construya, cuando deberían salir de un caso de uso.
+
+**Entrega:** una tabla *regla · cómo se hace cumplir hoy (compilador / test / disciplina) · violaciones*.
+
+---
+
+### A-18 · La ingesta como caso de uso · 1 sesión · **ingesta**
+
+**La pregunta:** ¿la ingesta es un caso de uso con dos conductores, o dos programas que comparten trozos?
+
+**Leer antes:** LLD §2.3-b, §3.7; `D-18`, `D-21`, `D-55`, `D-83`, `D-85`, `D-87`, `D-94`; `UpsertPolicy.swift`.
+
+1. **Dos conductores, una lógica.** `IngestCommand` (360 líneas) e `IngestionHandler` (387) construyen
+   `IngestClubCalendars` cada uno. ¿Qué hacen además de construirlo y llamarlo? Todo lo que esté en los dos,
+   o en uno y no en el otro, es candidato a vivir en `Application`.
+2. **Dónde vive la orquestación.** Calendario → clasificación → goleadores → actas → plantillas: ¿la
+   secuencia y sus guardas (`D-84`, `D-94`, `requireGoalsDoNotDecrease`) están en `Application`, o alguna
+   en `App` / `Persistence`?
+3. **`UpsertPolicy` en el Dominio.** Las cuatro clases de campo son regla de negocio (`D-18`). ¿Se aplican en
+   `Application` sobre entidades, o las reimplementa el SQL de `FluentIngestionRepositories`? Si están en
+   los dos sitios, ¿cuál manda?
+4. **La frontera BFF ↔ ingesta en los datos.** `D-21`: el BFF solo **corrige** lo que la ingesta trae.
+   Elegir tres entidades (partido, equipo, goleador) y seguir un campo de cada clase por los dos caminos de
+   escritura. ¿Lo hace cumplir el Dominio, el caso de uso o solo el SQL?
+5. **`BackgroundWork` e `IngestionsInFlight`.** Trabajo de ingesta que vive en `HTTPAdapter`. ¿Es estado del
+   conductor (bien) o lógica de la ingesta (mal)?
+6. **Los repositorios compartidos.** `IngestionRepositories.swift` declara `Round`, `Team`, `Match`… que el
+   BFF también usa. ¿Hay métodos que solo tienen sentido para uno de los dos? ¿Haría falta separar puertos?
+
+---
+
+### A-19 · Agnosticismo de la ingesta, puerto a puerto · 1 sesión · **ingesta**
+
+**La pregunta:** si mañana entra el adaptador de la FCF (o de una tercera), ¿qué hay que tocar fuera de
+`Sources/Federation/` y `App/FederationCatalog.swift`?
+
+**Leer antes:** cabecera de `FederationClient.swift`; `docs/API_y_BBDD Guia-Alta-Federacion-001.md`;
+`FederationCode.swift`; Anexo FCF §C (solo lo que cite el bloque); `D-17`, `D-95`, `D-97`, `D-101`, `D-114`.
+
+1. **El puerto, método a método.** Para cada uno de los ocho (`fetchCalendar`, `fetchStandings`,
+   `fetchScorers`, `coordinate(fromCalendarURL:)`, `fetchTeamRoster`, `fetchMatchReport`, `matchPlayers`,
+   `matchLeagueScorers`), una fila en §6-bis-B con: **qué asume de la fuente**, **qué capacidad lo
+   condiciona** (`FederationCapabilities`) y **si el caso de uso que lo llama comprueba la capacidad**.
+   - `fetchTeamRoster` y `fetchMatchReport` son posteriores a A-9: **nadie ha medido** si su firma aguanta la
+     FCF. Aplicar la técnica de A-1/A-9: el volcado de la FCF contra la firma, campo a campo.
+   - `matchPlayers` / `matchLeagueScorers` en el puerto: el emparejamiento de nombres, ¿es de la federación o
+     del dominio (`MatchingChain`, `NormalizedName`)? Si es dominio, no debería ir por el puerto.
+2. **La cabecera del puerto está desfasada** (sospecha comprobada al preparar este plan): *"Lo que este puerto
+   todavía no tiene: el acta"*, y `fetchMatchReport` existe. La lista de **ocho promesas** se escribió con
+   cinco métodos: ¿hay promesas nuevas de los tres añadidos que no estén escritas? Esa lista es lo que la
+   guía de alta da al siguiente conector.
+3. **Vocabulario de la RFFM fuera del adaptador.** Literales `"Grupo Único"` y `"Sin división"` en
+   `PreviewFederationLink` y `LinkTeamToFederation`; `ProblemMiddleware` hablando de *"grupo"*. ¿Son
+   vocabulario del dominio (el fútbol federado español tiene grupos) o de una fuente?
+4. **La hora.** Con el inventario de A-17: ¿`Europe/Madrid` es la zona del producto o de la federación?
+   Canarias es la contraprueba (otra zona, mismo país). Si es de la federación, ¿dónde debería declararse?
+5. **`seed-competition`** llama a `RFFMEndpoints` directamente (H-94, aceptado como herramienta). Revisar si
+   sigue siendo solo herramienta o algún flujo de producción depende ya de él.
+6. **`SeasonLabel`, `Modality`, `CardType`, `GoalPlayType`** cruzan el puerto como tipos de dominio. ¿Los
+   valores son universales o un catálogo RFFM con otro nombre?
+
+---
+
+### A-20 · La frontera del BFF, 58 copias después · 1 sesión · **BFF · premisa**
+
+**La pregunta:** A-14 fijó un patrón para 6 operaciones. ¿Se ha copiado ese patrón, o 58 variantes?
+
+**Leer antes:** nota de cierre de A-14 en 002; `ClubHandler.swift` (`APIHandler`); `ProblemMiddleware.swift`.
+
+**Muestra estratificada**, no las 64: una lectura simple (`getRound`), una lista con filtros (`listGoals`), una
+escritura (`createGoal`), un `PATCH` sobre dato de ingesta (`updateCompetition`), el reloj del directo
+(`/matches/{id}/clock/{mark}`), la foto (subida y enlace firmado), el enganche, `roster-sync`, y una de
+estadísticas. Sobre cada una:
+
+1. **¿Qué hace el handler además de traducir?** Lo legítimo: DTO ↔ dominio, formato (UUID, página), invocar el
+   caso de uso. Todo lo demás —reglas, valores por omisión con significado, decisiones de negocio— es
+   hallazgo. Ejemplo a juzgar: en `listGoals`, *"el ámbito es obligatorio"* ¿es formato o negocio?
+2. **¿Dónde vive cada validación?** Es **la pregunta que la perspectiva 2 necesita contestada**. Para cada
+   operación de la muestra, clasificar cada comprobación en *formato* (adaptador), *invariante* (dominio) o
+   *regla de caso de uso* (aplicación), y marcar las que están en la capa equivocada **o en dos**. No se
+   juzga si basta: eso es la perspectiva 2.
+3. **¿Quién compone el caso de uso?** Hoy el handler construye `ListGoals(matches:teams:players:seasons:goals:)`
+   dentro de `withRepositories`. Eso hace al adaptador conocer el cableado de cada caso de uso. ¿Es aceptable
+   (decisión) o debería salir de una factoría de `Application`?
+4. **`APIHandler`, el objeto que lo sabe todo.** Un único `struct` con ~11 dependencias que implementa las 64
+   operaciones. ¿Necesita la operación de goles el almacén de fotos? Medir, no opinar: cuántas operaciones
+   usan cada dependencia.
+5. **`ProblemMiddleware`, 809 líneas.** Es *el* sitio que traduce errores (`A-14`·H-63). ¿Traduce, o sabe
+   negocio (mensajes que explican reglas, `switch` sobre errores de dominio con lógica)?
+6. **Mapeos `toResponse()` / `toDomain()`.** ¿Todos en el adaptador? ¿Alguno en `Application` o `Domain`?
+7. **La costura de la auth.** `actors.currentActor()` en todas: ¿alguna operación lo omite o lo deriva de otro
+   sitio? (No es auditar la auth: es verificar que la costura de `C-E.2` sigue siendo única.)
+
+---
+
+### A-21 · Los casos de uso del BFF, y su agnosticismo · 1 sesión · **BFF**
+
+**La pregunta:** ¿el núcleo del BFF tiene forma de casos de uso con dominio rico, o de servicios CRUD con
+dominio anémico?
+
+**Leer antes:** LLD §4.3; la tabla de §6-bis rellena por A-16.
+
+1. **Forma de `Application`.** Conviven `ListGoals`/`GetGoal` (un caso de uso por tipo) con ficheros-plural
+   (`Goals.swift`, `Absences.swift`, `Cards.swift`, `Players.swift`…). ¿Hay un criterio? ¿Se ha escrito?
+2. **¿Dónde están los invariantes?** Para tres entidades del directo (`Goal`, `Card`, `Substitution`): ¿la
+   regla *"un gol en propia no lleva asistencia"*, *"el minuto cabe en la duración"* y similares viven en el
+   tipo del dominio o en el caso de uso? 10.260 líneas en `Application` contra 6.740 en `Domain` es una
+   pista, no un veredicto.
+3. **Agnosticismo, operación a operación.** Columna *¿agnóstica?* de §6-bis para las operaciones del BFF. Las
+   sospechosas: `roster-sync`, `federation-link` y su *preview*, `league-scorers`, `standings`,
+   `sanction-brackets`, `sanction-notices`, `competitions/preview`. Para cada una: ¿se condiciona por
+   `FederationCapabilities` o asume que la fuente lo da? ¿Qué devuelve con una federación que no lo da?
+4. **Estadísticas** (`PlayerStatistics`, `TeamStatistics`, `goal-breakdown`, `performance`): ¿se calculan en
+   el dominio, en el caso de uso o en SQL? Se lo pasa a A-22 si es lo último.
+5. **Reglas del directo y reloj.** `MatchClocks`, `LiveMinutes`, `MatchDurationSource`: ¿las duraciones son
+   del dominio, configuración del club o dato de la federación? (`D-1xx` de *Duraciones del partido*.)
+
+---
+
+### A-22 · Persistencia: ¿adaptador o segundo dominio? · ½–1 sesión · **común**
+
+**La pregunta:** con 5.170 líneas y SQL a mano, ¿hay reglas de negocio que solo existen en el SQL?
+
+**Leer antes:** las sospechas que A-18 y A-21 le hayan pasado; `SQLHelpers.swift`.
+
+1. **Cálculos en SQL**: clasificaciones calculadas (`D-15`), estadísticas, agregados de goleadores. Si el
+   resultado depende de una regla de negocio y esa regla solo está en una consulta, el Dominio no la tiene y
+   ningún test de nivel 1–2 la cubre.
+2. **Borrados.** Diez `Record` con `delete`. ¿Cada borrado lo decide un caso de uso, o alguno es cascada
+   implícita en el esquema que nadie ha decidido en `Application`?
+3. **Los `CHECK` y las `UNIQUE`** como segunda línea de invariantes: ¿son copia de una regla del dominio (bien,
+   defensa en profundidad) o la **única** expresión de la regla (hallazgo)?
+4. **Records ↔ dominio.** ¿Hay `Record`s que se devuelven hacia arriba sin pasar a tipo de dominio?
+
+---
+
+### A-23 · Cierre: la matriz y el alta en papel · ½ sesión · **común**
+
+1. **Consolidar §6-bis**: las 64 operaciones y los 8 métodos del puerto con su veredicto de agnosticismo.
+2. **El alta en papel de una tercera federación.** Seguir `Guia-Alta-Federacion-001.md` paso a paso con una
+   federación inventada (zona horaria distinta, sin goleadores, sin plantillas, clasificación solo vigente) y
+   **listar cada fichero que habría que tocar**. El objetivo declarado (cabecera de `FederationCode.swift`)
+   es: `FederationCode.swift`, el `enum` del *spec*, `Sources/Federation/<X>*` y `FederationCatalog.swift`.
+   **Cada fichero de más es un hallazgo**, con el bloque que lo encontró.
+3. **Veredicto de la premisa** (§1) y **puerta de la perspectiva 2**: qué S1/S2 tienen que estar cerrados
+   antes de auditar la seguridad de los datos.
+
+---
+
+## 6. Libro de hallazgos
+
+| # | Bloque | Severidad | Hallazgo | Reproducción | Estado | Se arregla en |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
+*Sospechas registradas al preparar el plan (2026-12-07), sin severidad hasta que su bloque las confirme:*
+
+- **A-19:** la cabecera de `FederationClient` dice que el puerto no tiene el acta; `fetchMatchReport` existe.
+- **A-17 / A-19:** `Europe/Madrid` cableado en `Domain/MadridDay.swift`, `Domain/MatchReport.swift` (×3) y
+  `Application/Players.swift`.
+- **A-19:** literales `"Grupo Único"` / `"Sin división"` en dos casos de uso de `Application`.
+- **A-17:** `Persistence` importa `Tenancy`, que trae Vapor.
+
+---
+
+## 6-bis. La matriz de operaciones
+
+**A. Las operaciones del BFF** (A-16 rellena las cinco primeras columnas; A-20/A-21, el resto).
+
+| Operación | Tramo | Handler | Caso de uso | Puertos | Handler solo traduce | Validación en su capa | ¿Agnóstica? | Hallazgos |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
+
+**B. El puerto de federación** (A-19).
+
+| Método | Lo llama | Qué asume de la fuente | Capacidad que lo condiciona | El llamante la comprueba | Aguanta la FCF (volcado) | Hallazgos |
+|---|---|---|---|---|---|---|
+| `fetchCalendar` | | | | | | |
+| `fetchStandings` | | | `providesRoundStandings` | | | |
+| `fetchScorers` | | | `providesScorers` | | | |
+| `coordinate(fromCalendarURL:)` | | | | | | |
+| `fetchTeamRoster` | | | `providesTeamRoster` | | | |
+| `fetchMatchReport` | | | | | | |
+| `matchPlayers` | | | | | | |
+| `matchLeagueScorers` | | | | | | |
+
+---
+
+## 7. Estado
+
+| Bloque | Estado |
+|---|---|
+| A-16 | Pendiente |
+| A-17 | Pendiente |
+| A-20 | Pendiente |
+| A-18 | Pendiente |
+| A-19 | Pendiente |
+| A-21 | Pendiente |
+| A-22 | Pendiente |
+| A-23 | Pendiente |
+
+---
+
+## 8. Lo que esta perspectiva deja fuera
+
+- **La seguridad de los datos de entrada** (perspectiva 2): A-20 dice *dónde* vive cada validación, no si
+  basta.
+- **La auth** (perspectiva 3): A-20 solo comprueba que la costura de `ActorResolver` sigue siendo única.
+- **Las 35 operaciones fuera del `filter`**: no tienen código.
+- **El frontal del backoffice y las apps móviles**: esta perspectiva es del backend.
+- **Rendimiento**: salvo que una decisión de capa lo explique (p. ej., un cálculo movido a SQL por
+  velocidad), no se mide.
