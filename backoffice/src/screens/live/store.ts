@@ -55,7 +55,9 @@ export interface Live {
 
 // ── Aplicar a la copia lo que se apunta ──
 
-const now = () => new Date().toISOString()
+// La hora del toque, **sin milésimas**: el servidor solo acepta la hora en segundos («2026-12-07T12:45:03Z»), y con
+// ellas contesta 400 y el reloj no se guarda (lo encontró un escenario de AD.14).
+const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
 // Lo que hace el servidor con cada cosa, hecho a mano en la copia, para verlo sin esperar a que llegue.
 export function applyOp(data: LiveData, op: Op): LiveData {

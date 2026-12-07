@@ -99,6 +99,14 @@ describe('la cola', () => {
     expect(live.data?.match.clock.firstHalfEndedAt).toBeTruthy()
     await vi.waitFor(() => expect(writes[0]?.path).toBe(`/matches/${MATCH}/clock/first_half_end`))
   })
+
+  test('la hora de la marca va en segundos, sin milésimas, como la acepta el servidor', async () => {
+    fakeServer()
+    await openLive(SEASON, MATCH, signal())
+    record(MATCH, { kind: 'clock', eventId: `clock:${MATCH}:first_half_end`, mark: 'first_half_end' })
+
+    await vi.waitFor(() => expect(writes[0]?.body).toMatchObject({ at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/) }))
+  })
 })
 
 describe('«Deshacer» (DW-48)', () => {
