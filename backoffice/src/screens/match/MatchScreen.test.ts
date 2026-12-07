@@ -402,6 +402,27 @@ describe('el titular y la demarcación en la convocatoria (DW-56, DW-57)', () =>
   })
 })
 
+describe('el marcador provisional (DW-50)', () => {
+  test('sin el resultado oficial, el de los goles apuntados, «Sin confirmar»', async () => {
+    fakeServer({ match: { status: 'programado', home: side(TEAM, 'Celtic A', true), away: side(RIVAL, 'C.D. Los Almendros B', false) }, goals: [goal('g1'), goal('g2', { scoringTeamId: RIVAL, concedingTeamId: TEAM }), goal('g3')] })
+    await openReport()
+    await title()
+
+    const board = within(screen.getByRole('region', { name: 'Marcador' }))
+    expect(board.getByText('2 - 1')).toBeInTheDocument()
+    expect(screen.getByTestId('estado-marcador')).toHaveTextContent('Sin confirmar')
+  })
+
+  test('con el oficial, el oficial', async () => {
+    fakeServer({ goals: [goal('g1')] })
+    await openReport()
+    await title()
+
+    expect(within(screen.getByRole('region', { name: 'Marcador' })).getByText('3 - 1')).toBeInTheDocument()
+    expect(screen.getByTestId('estado-marcador')).toHaveTextContent('Finalizado')
+  })
+})
+
 describe('«▶ Directo» (DW-54)', () => {
   // El de hoy, con el acta ya abierta: el directo solo se ve el día del partido.
   const today = { matchDate: madridNow(new Date()).slice(0, 10), reportOpensAt: '2020-01-01T00:00:00Z', kickoffTime: '23:59' }

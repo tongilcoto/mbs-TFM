@@ -1175,6 +1175,10 @@ contando los goles apuntados**, con la marca «sin confirmar»; con él, el ofic
 
 **Lo que se asume a cambio.** Si en el directo se olvida un gol, el provisional sale mal hasta que llega el oficial.
 
+**Cómo quedó** (`AD.13`): en la cabecera del acta, «Sin confirmar» en ámbar debajo del marcador, o «En juego · sin
+confirmar» mientras corre el reloj del directo. Solo en el acta, donde están los goles: la portada y Resultados siguen
+con el oficial.
+
 ### DW-51 · En el acta, el reloj del directo, de solo lectura
 
 **Qué hay que decidir** (2026-12-06, fase «Acta en directo», al diseñar `AD.2`). El servidor guarda la hora de cada

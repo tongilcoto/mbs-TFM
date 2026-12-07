@@ -137,20 +137,26 @@ export function clockNotice(clock: MatchClock, timeZone?: string): { mark: strin
 // ── La cabecera ──
 
 // Lo que dice el marcador según el estado del partido: el resultado y «Finalizado», o «Por jugar».
-export function scoreboardOf(match: Match): { score?: string; status: string } {
+//
+// DW-50: **sin el resultado oficial, el de los goles apuntados, «sin confirmar»**, si hay alguno o el directo ya
+// empezó; mientras el reloj del directo corre, «En juego · sin confirmar». El oficial, cuando llega, manda.
+export function scoreboardOf(
+  match: Match,
+  live?: { goals: Goal[]; clock?: MatchClock | null },
+): { score?: string; status: string; provisional?: boolean } {
   const home = match.home.score
   const away = match.away.score
   const score = home == null || away == null ? undefined : `${home} - ${away}`
-  switch (match.status) {
-    case 'finalizado':
-      return score ? { score, status: 'Finalizado' } : { status: 'Por jugar' }
-    case 'aplazado':
-      return { status: 'Aplazado' }
-    case 'suspendido':
-      return { score, status: 'Suspendido' }
-    default:
-      return { status: 'Por jugar' }
+  if (match.status === 'aplazado') return { status: 'Aplazado' }
+  if (match.status === 'suspendido') return { score, status: 'Suspendido' }
+  if (match.status === 'finalizado' && score) return { score, status: 'Finalizado' }
+  const started = live?.clock?.firstHalfStartedAt != null
+  if (live && (live.goals.length > 0 || started)) {
+    const ours = live.goals.filter((goal) => goal.scoringTeamId === match.home.teamId).length
+    const playing = started && live.clock?.secondHalfEndedAt == null
+    return { score: `${ours} - ${live.goals.length - ours}`, status: playing ? 'En juego · sin confirmar' : 'Sin confirmar', provisional: true }
   }
+  return { status: 'Por jugar' }
 }
 
 // Debajo del marcador: «Dom 1 mar · 12:00 · CANAL ISABEL II». Sin hora, «hora por fijar»; sin campo, nada.

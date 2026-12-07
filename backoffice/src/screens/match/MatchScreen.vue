@@ -117,7 +117,8 @@ const liveLink = computed(() => {
   const shown = ready.value
   return shown && liveIsOpen(shown.match, shown.season, shown.now) ? livePath(shown.season.label, shown.match.id) : undefined
 })
-const scoreboard = computed(() => ready.value && scoreboardOf(ready.value.match))
+// DW-50: sin el oficial, el de los goles apuntados, «sin confirmar».
+const scoreboard = computed(() => ready.value && scoreboardOf(ready.value.match, { goals: ready.value.goals, clock: ready.value.match.clock }))
 const lineup = computed(() => {
   const shown = ready.value
   return shown
@@ -345,7 +346,8 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       </div>
       <p
         v-if="scoreboard?.score"
-        class="status"
+        :class="['status', { provisional: scoreboard.provisional }]"
+        data-testid="estado-marcador"
       >
         {{ scoreboard.status }}
       </p>
@@ -541,6 +543,11 @@ h2 {
 .when {
   margin: 0.375rem 0 0;
   color: var(--p-text-muted-color);
+}
+/* El provisional (DW-50), en ámbar y con su palabra: no es el resultado oficial. */
+.status.provisional {
+  color: var(--p-estado-aviso);
+  font-weight: 700;
 }
 .situation {
   margin: 1rem 0;

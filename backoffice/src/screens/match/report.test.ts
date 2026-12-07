@@ -199,6 +199,23 @@ describe('el marcador', () => {
     expect(scoreboardOf(match())).toEqual({ status: 'Por jugar' })
   })
 
+  test('sin el oficial, el de los goles apuntados, «sin confirmar» (DW-50)', () => {
+    const goals = [goal({ scoringTeamId: OWN }), goal({ id: 'g2', scoringTeamId: RIVAL }), goal({ id: 'g3', scoringTeamId: OWN })]
+    expect(scoreboardOf(match(), { goals })).toEqual({ score: '2 - 1', status: 'Sin confirmar', provisional: true })
+  })
+
+  test('con el reloj del directo corriendo, «En juego · sin confirmar», aunque aún no haya goles', () => {
+    const clock = { firstHalfStartedAt: '2026-11-22T11:00:00Z', firstHalfEndedAt: null, secondHalfStartedAt: null, secondHalfEndedAt: null }
+    expect(scoreboardOf(match(), { goals: [], clock })).toEqual({ score: '0 - 0', status: 'En juego · sin confirmar', provisional: true })
+    expect(scoreboardOf(match(), { goals: [], clock: { ...clock, secondHalfEndedAt: '2026-11-22T12:40:00Z' } }).status).toBe('Sin confirmar')
+  })
+
+  test('el oficial manda sobre lo apuntado; sin goles ni directo, «Por jugar»', () => {
+    const played = match({ status: 'finalizado', home: { ...side(OWN), score: 3 }, away: { ...side(RIVAL), score: 1 } })
+    expect(scoreboardOf(played, { goals: [goal()] })).toEqual({ score: '3 - 1', status: 'Finalizado' })
+    expect(scoreboardOf(match(), { goals: [] })).toEqual({ status: 'Por jugar' })
+  })
+
   test('la fecha, la hora y el campo; sin hora, «hora por fijar»', () => {
     expect(whenAndWhere(match({ venue: 'CANAL ISABEL II' }))).toBe('Dom 22 nov · 12:00 · CANAL ISABEL II')
     expect(whenAndWhere(match({ kickoffTime: null }))).toBe('Dom 22 nov · hora por fijar')
