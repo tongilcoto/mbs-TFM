@@ -8,7 +8,7 @@ type Appearance = components['schemas']['AppearanceResponse']
 type Player = components['schemas']['PlayerResponse']
 type MatchClock = components['schemas']['MatchClock']
 type Modality = components['schemas']['Modality']
-type AppearanceStatus = components['schemas']['AppearanceStatus']
+type UpdateAppearance = components['schemas']['UpdateAppearanceRequest']
 
 // DW-54: «▶ Directo» se ve desde que se abre el acta (`reportOpensAt`, D-164) **hasta el final del día del partido**
 // en Madrid, sin el acta de la Federación cargada y nunca en una temporada archivada. Después, lo que falte se completa
@@ -57,7 +57,7 @@ export interface Convoked {
   number?: number
   name: string
   goalkeeper: boolean
-  // Ya tiene «Jugado»: sale marcado al volver (DW-52).
+  // Ya es titular: sale marcado al volver (DW-52, DW-56).
   starter: boolean
 }
 
@@ -75,17 +75,18 @@ export function convoked(appearances: Appearance[], players: Map<string, Player>
         number,
         name: player ? shownName(player.fullName) : '—',
         goalkeeper: player?.position === 'portero',
-        starter: row.status === 'jugado',
+        starter: row.status === 'jugado' && row.starter,
       }
     })
     .sort((a, b) => (a.number ?? 1000) - (b.number ?? 1000) || a.name.localeCompare(b.name, 'es'))
 }
 
-// Al guardar los titulares, solo lo que cambia (D-134: «Convocado sin minutos» ↔ «Jugado»).
-export function startersChanges(list: Convoked[], starters: Set<string>): { appearanceId: string; status: AppearanceStatus }[] {
+// Al guardar los titulares, solo lo que cambia: el nuevo, «Jugado» y titular a la vez (D-170, DW-56); el que deja de
+// serlo, «Convocado sin minutos», que le quita el titular (D-134).
+export function startersChanges(list: Convoked[], starters: Set<string>): { appearanceId: string; body: UpdateAppearance }[] {
   return list.flatMap((c) => {
     const wanted = starters.has(c.playerId)
     if (wanted === c.starter) return []
-    return [{ appearanceId: c.appearanceId, status: wanted ? 'jugado' : 'convocado_sin_minutos' }]
+    return [{ appearanceId: c.appearanceId, body: wanted ? { status: 'jugado', starter: true } : { status: 'convocado_sin_minutos' } }]
   })
 }

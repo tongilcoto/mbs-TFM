@@ -5,8 +5,8 @@ import { convoked, liveIsOpen, livePath, onField, startersChanges, startersPath,
 
 const player = (id: string, fullName: string, shirtNumber: number | null, position: string | null = null) =>
   ({ id, fullName, shirtNumber, position }) as never
-const row = (playerId: string, status: string, shirtNumber: number | null = null) =>
-  ({ id: `a-${playerId}`, playerId, status, shirtNumber }) as never
+const row = (playerId: string, status: string, shirtNumber: number | null = null, starter = status === 'jugado') =>
+  ({ id: `a-${playerId}`, playerId, status, shirtNumber, starter }) as never
 
 describe('cuándo se ve «▶ Directo» (DW-54)', () => {
   const match = { matchDate: '2026-12-13', reportOpensAt: '2026-12-13T09:00:00Z', reportLoadedAt: null }
@@ -63,11 +63,16 @@ describe('los convocados y los titulares (DW-52)', () => {
     expect(list[1]).toMatchObject({ starter: true, goalkeeper: false })
   })
 
-  test('al guardar, solo lo que cambia: el nuevo titular a «Jugado», el que deja de serlo a «Convocado sin minutos»', () => {
+  test('titular es el marcado (D-170): un «Jugado» sin la marca no sale de titular', () => {
+    const list = convoked([row('p9', 'jugado', null, false)], roster)
+    expect(list[0]).toMatchObject({ starter: false })
+  })
+
+  test('al guardar, solo lo que cambia: el nuevo, «Jugado» y titular; el que deja de serlo, «Convocado sin minutos»', () => {
     const list = convoked(rows, roster)
     expect(startersChanges(list, new Set(['p1', 'p9']))).toEqual([
-      { appearanceId: 'a-p1', status: 'jugado' },
-      { appearanceId: 'a-p4', status: 'convocado_sin_minutos' },
+      { appearanceId: 'a-p1', body: { status: 'jugado', starter: true } },
+      { appearanceId: 'a-p4', body: { status: 'convocado_sin_minutos' } },
     ])
     expect(startersChanges(list, new Set(['p9', 'p4']))).toEqual([])
   })

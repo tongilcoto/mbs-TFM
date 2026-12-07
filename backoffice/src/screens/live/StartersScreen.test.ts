@@ -50,7 +50,7 @@ const roster = [
   player('p1', 'MARCOS RUIZ', 1, 'portero'),
   ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => player(`p${n}`, `JUGADOR ${n}`, n)),
 ]
-const row = (playerId: string, status: string) => ({ id: `a-${playerId}`, playerId, matchId: MATCH, teamId: TEAM, status, shirtNumber: null, changedFromReport: false, reportStatus: null, createdAt: 'x', updatedAt: 'x' })
+const row = (playerId: string, status: string) => ({ id: `a-${playerId}`, playerId, matchId: MATCH, teamId: TEAM, status, shirtNumber: null, starter: status === 'jugado', reportStarter: false, changedFromReport: false, reportStatus: null, createdAt: 'x', updatedAt: 'x' })
 
 let writes: { path: string; body: Record<string, unknown> }[] = []
 
@@ -105,7 +105,7 @@ describe('los titulares (DW-52)', () => {
     expect(screen.getByRole('button', { name: 'Faltan 7' })).toBeDisabled()
   })
 
-  test('al volver, los que ya tienen «Jugado» salen marcados', async () => {
+  test('al volver, los titulares salen marcados (DW-52, DW-56)', async () => {
     fakeServer({}, [row('p1', 'jugado'), row('p2', 'jugado'), row('p3', 'convocado_sin_minutos')])
     await open()
     await screen.findByText('2/7')
@@ -127,7 +127,7 @@ describe('los titulares (DW-52)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Al partido →' }))
     await waitFor(() => expect(router.currentRoute.value.path).toBe(`/temporadas/2026-27/partidos/${MATCH}/directo`))
     expect(writes).toEqual([
-      ...[2, 3, 4, 5, 6, 7].map((n) => ({ path: `/appearances/a-p${n}`, body: { status: 'jugado' } })),
+      ...[2, 3, 4, 5, 6, 7].map((n) => ({ path: `/appearances/a-p${n}`, body: { status: 'jugado', starter: true } })),
       { path: '/appearances/a-p9', body: { status: 'convocado_sin_minutos' } },
     ])
   })

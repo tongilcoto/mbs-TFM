@@ -96,7 +96,7 @@ async function goToMatch() {
   saveError.value = undefined
   for (const change of startersChanges(list.value, starters.value)) {
     const result = await asResult(
-      api.PATCH('/appearances/{appearanceId}', { params: { path: { appearanceId: change.appearanceId } }, body: { status: change.status } }),
+      api.PATCH('/appearances/{appearanceId}', { params: { path: { appearanceId: change.appearanceId } }, body: change.body }),
     )
     if (!result.ok) {
       saveError.value = result.error

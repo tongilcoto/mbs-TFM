@@ -360,6 +360,48 @@ describe('el aviso de los minutos (DW-35)', () => {
   })
 })
 
+describe('el titular y la demarcación en la convocatoria (DW-56, DW-57)', () => {
+  test('la columna «Demarcación»; sin ella, una raya', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    expect(screen.getByRole('columnheader', { name: 'Demarcación' })).toBeInTheDocument()
+    const row = screen.getByRole('row', { name: /Luis Pérez/ })
+    expect(within(row).getByRole('cell', { name: '—' })).toBeInTheDocument()
+  })
+
+  test('en un «Jugado», «Titular» se marca y se guarda', async () => {
+    fakeServer({ appearances: [appearance('p1', { starter: false })] })
+    await openReport()
+    await title()
+
+    const toggle = screen.getByRole('button', { name: 'Titular, Luis Pérez' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await fireEvent.click(toggle)
+    await waitFor(() => expect(writes).toContainEqual({ method: 'PATCH', path: '/appearances/a-p1', body: { starter: true } }))
+  })
+
+  test('el titular que trajo el acta no se quita: el botón, marcado y bloqueado', async () => {
+    fakeServer({ match: { reportLoadedAt: '2020-11-22T22:30:00Z' }, appearances: [appearance('p1', { starter: true, reportStarter: true, reportStatus: 'jugado' })] })
+    await openReport()
+    await title()
+
+    const toggle = screen.getByRole('button', { name: 'Titular, Luis Pérez' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(toggle).toBeDisabled()
+  })
+
+  test('en una temporada archivada, solo el texto «Titular»', async () => {
+    fakeServer({ archived: true, appearances: [appearance('p1', { starter: true })] })
+    await openReport()
+    await title()
+
+    expect(screen.queryByRole('button', { name: 'Titular, Luis Pérez' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Luis Pérez/ })).getByText('Titular')).toBeInTheDocument()
+  })
+})
+
 describe('«▶ Directo» (DW-54)', () => {
   // El de hoy, con el acta ya abierta: el directo solo se ve el día del partido.
   const today = { matchDate: madridNow(new Date()).slice(0, 10), reportOpensAt: '2020-01-01T00:00:00Z', kickoffTime: '23:59' }

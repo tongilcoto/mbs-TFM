@@ -19,7 +19,7 @@
 >
 > **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
 > `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, en marcha** en
-> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; `AD.8b` hecho; siguiente, `AD.8c` (el titular y la demarcación en la web).
+> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; `AD.8b` y `AD.8c` hechos; siguiente, `AD.9`.
 
 ---
 
@@ -301,6 +301,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | — | La ficha de las pantallas del móvil (§6: `DW-53` a `DW-55`) |
 | `AD.8` | Por dónde se entra, y los titulares: ya marcados al volver y cambiables hasta el «Comienzo» (`DW-52`) |
 | `AD.8b` | **El titular en el servidor** (`D-170`): el campo en la convocatoria (migración 34ª), en el catálogo y en el alta y la corrección; la carga del acta lo escribe; los minutos del directo lo usan. Pruebas primero; mutación |
+| `AD.8c` | **El titular y la demarcación en la web** (`DW-56`, `DW-57`). En el acta, la columna «Demarcación» detrás de «Jugador» (el nombre, o una raya), y en las filas con «Jugado», el botón «Titular» (marcado con ✓, y bloqueado si lo trajo el acta); sin poder cambiar el acta, solo el texto. Los titulares del directo guardan «Jugado» y titular a la vez, y salen marcados al volver solo los titulares. Pruebas de piezas: **1023** en verde; revisor sin errores; los **170** escenarios del acta en verde | — |
 | `AD.8c` | **El titular y la demarcación en la web** (`DW-56`, `DW-57`): en el acta, la marca de titular y la columna «Demarcación»; los titulares del directo guardan el titular |
 | `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
 | `AD.10` | El gol, en dos pantallas, con «Siguiente» que graba (`DW-49`) |
