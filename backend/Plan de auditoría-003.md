@@ -349,8 +349,12 @@ dominio anémico?
 |---|---|---|---|---|---|---|
 | **H-101** | A-16 | **S3** | **La regla de la cabecera de `Package.swift` —*"cada target declara lo que importa"*— se incumple en ocho targets, y la receta para reauditarla es manual.** Producción: `Storage` importa `Domain` sin declararlo (desde `MatchDurationsFile` y `NameDictionaryFile`, justo los dos ficheros que no son de fotos, ver A-17·4); `App` importa `OpenAPIVapor`, que declara `HTTPAdapter` y **no** importa; `Run` importa `Vapor`; `Persistence` declara `FluentPostgresDriver` y no lo importa. Test: `TestSupport` (Fluent, FluentPostgresDriver, SQLKit, Vapor), `TenancyTests` (Vapor), `PersistenceTests` (Fluent, SQLKit, Vapor), `APITests` (Fluent, Logging, SQLKit, Storage, Vapor). Compila porque `MemberImportVisibility` restringe **miembros**, no el `import` de un módulo transitivo: es exactamente el fallo que la cabecera anuncia. | Script de A-16 sobre `swift package describe --type json` contra los `import` de cada target; cada caso confirmado con `grep`. | Abierto | Al cerrar A-17 (unas líneas de `Package.swift`). **Y la receta, a script versionado con trinquete**, como el censo del contrato de A-15·H-72: si no, se vuelve a desviar |
 | **H-102** | A-16 | **S3** · severidad a revisar en A-20 | **`listIngestionRuns` es la única de las 64 operaciones que no pasa por un caso de uso.** El handler llama a `competitions.find` e `ingestionRuns.list` y decide él la regla del ámbito (*"sin pasadas es 200 vacío; competición inexistente es 404"*). Es la operación más antigua (F6), anterior al patrón de A-14. | §6-bis-A; `grep -nE "\b(r\|repositories)\.\w+\.\w+\(" Sources/HTTPAdapter` da solo `IngestionHandler.swift:74,79`. | Abierto | A-20 decide si la regla del ámbito es de `Application` |
-| **H-103** | A-16 | *sospecha* · para A-17 | **`provision-tenant` escribe la raíz del tenant con un `ClubRecord` de `Persistence` desde `App`**, saltándose el tipo `Club` del Dominio y sus invariantes (`TenantCommands.swift:317-326`). `seed-competition` y `seed-team` construyen entidades de dominio y las guardan con repositorios, sin caso de uso. Los dos *seed* son herramienta (H-94); `provision-tenant` es **camino de producción**: así nace cada club. | Lectura; ver el inventario de conductores en la nota de cierre de A-16. | Sospecha | A-17·2/6 |
+| **H-103** | A-16 → A-17 | **S3** — *confirmada por A-17* | **`provision-tenant` escribe la raíz del tenant con un `ClubRecord` de `Persistence` desde `App`**, saltándose el tipo `Club` del Dominio y sus invariantes (`TenantCommands.swift:317-326`). `seed-competition` y `seed-team` construyen entidades de dominio y las guardan con repositorios, sin caso de uso. Los dos *seed* son herramienta (H-94); `provision-tenant` es **camino de producción**: así nace cada club. | Lectura (A-16). **A-17 completa la cadena**: `provision-tenant` guarda `slug`, `name` y `shortName` como `String` sin pasar por `Slug(_:)` ni por `Club.init` (`TenantCommands.swift:271-276, 320-325`), y `FluentClubRepository.swift:68` **sí** los valida al leer. Un `provision-tenant 'Mal Slug'` o un `--name ' '` crea un club **que existe y no se puede leer**: cada `GET /club` lanzaría `DomainError.invalidValue`. La base no lo para: `clubs.slug` solo lleva `required` y `unique`. *Reproducción en vivo no ejecutada para no crear un schema en la base de trabajo; la cadena es de lectura.* | Abierto | Con H-101: construir el `Club` del Dominio y dárselo a un repositorio, como hace el resto |
 | **H-104** | A-16 | *confirmada* · para A-19 | **La cabecera de `FederationClient` está desfasada en dos sitios, no en uno.** Además de *"todavía no tiene el acta"* con `fetchMatchReport` ya dentro, dice que el puerto lo usan **tres** casos de uso (ingesta, *preview* y enganche). Hoy son **cinco puertas** (`IngestClubCalendars` —que reparte a `IngestCalendar`, `IngestStandings`, `IngestScorers`, `IngestMatchReports`—, `PreviewFederationLink`, `LinkTeamToFederation`, `SyncTeamRoster` y `ListLeagueScorers`), y una de ellas es **una lectura del BFF** (`GET /league-scorers`, que usa `matchLeagueScorers`, puro por `D-157`). | `grep -lE "FederationClientProvider" Sources/Application/*.swift`. | Abierto | A-19 fija la severidad; la cabecera es lo que lee el autor del siguiente conector |
+| **H-105** | A-17 | **S3** (arquitectura) · severidad de agnosticismo, en A-19 | **"La hora de Madrid" está implementada cuatro veces.** Es regla escrita (LLD §3, `Season.is_current`: *"en hora de Madrid"*), así que por la regla 11 la regla no es hallazgo; **su implementación sí**: `MadridDay.of` (Dominio), dos copias propias dentro de `MatchReport` (`reportOpensAt` y `startInstant`, que no usan `MadridDay`) y `currentYear` en `Application/Players.swift`. Y una pista para A-19: `SeasonLabel.swift:104` justifica la zona con *"el `Europe/Madrid` que pide el [Anexo RFFM §F.11]"* — o sea, **la fuente de la regla es el anexo de una federación**, no el producto. | `grep -rn 'TimeZone(identifier: "Europe/Madrid")' Sources` → 4 ficheros, 5 sitios fuera del adaptador. | Abierto | A-19 decide de quién es la zona; el arreglo de capa (un solo sitio) va con él |
+| **H-106** | A-17 | **S2** · dueño: **antes de escribir la auth** (perspectiva 3) — la decisión es del desarrollador | **`Tenancy` es a la vez adaptador primario y secundario, y `Persistence` depende de él.** Dentro conviven `TenantResolutionMiddleware` (Vapor, conductor HTTP) y `TenantRouting`/`TenantResolver`/`TenantRecord` (Fluent, conducido). `Persistence` lo importa y **lee el `@TaskLocal` que pone el middleware** (`FluentTenantUnitOfWork.swift:50`, `TenantContext.current`), así que el comportamiento del adaptador de base de datos depende de si lo llama una petición HTTP o un comando. Hoy es pequeño y está documentado (A-6·H-42). **Por qué S2:** la auth se va a colgar **al lado** de ese middleware (`Configure.swift`, el comentario del oráculo de tenants), y todo lo que entre en `Tenancy` lo arrastra `Persistence`. Partirlo después de la auth cuesta en proporción a la auth. | `grep` de los símbolos de `Tenancy` en `Sources/Persistence` (7 tipos, incluido el middleware en comentarios y `TenantContext` en código) y en `Sources/HTTPAdapter` (`TenancyError`, `TenantContext`). | Abierto | Antes de la auth: separar el plano de control conducido (resolver, *routing*) del middleware |
+| **H-107** | A-17 | **S3** | **`Storage` no es "el almacén de fotos", que es lo que dice `Package.swift`.** Contiene también `MatchDurationsFile` y `NameDictionaryFile`, los lectores de los dos ficheros de configuración en caliente (`D-145`, `D-109`). El propio manifiesto anuncia que en la R16 el almacén pasa a Supabase *"en esta misma pieza"*: ese día los dos lectores de disco quedan en un target cuyo nombre y cuya razón de cambio son otros. Son además **el origen** del `import Domain` sin declarar de H-101. | `grep -m1 "public struct" Sources/Storage/*.swift`. | Abierto | Con H-101 (mover los dos lectores, o reescribir la cabecera del target) |
+| **H-108** | A-17 | **S4** — lo que se sostiene, para no volver a medirlo | **La regla de dependencia aguanta donde importa.** El compilador hace cumplir Dominio → nada, `Application` → Dominio, y que ningún adaptador primario vea uno secundario. Por disciplina, y medido: **cero `Date()`/`UUID()`** en el núcleo fuera de `SystemClock`/`SystemUUIDProvider`, que son las implementaciones de sistema de sus puertos; **cero conceptos HTTP** (códigos, `Problem`, cabeceras) en Dominio o `Application`; **`HTTPAdapter` no construye ninguna entidad** (todo por casos de uso); `Persistence` reconstruye por el `init` que valida (comprobado en `Club`); los métodos de puerto con semántica de concurrencia (`lock`, `record → IngestionRunWrite`, `saveClock`) llevan cada uno su decisión (H-73, H-55, `D-168`); el parseo de los dos ficheros de texto en el Dominio está decidido (*"cero I/O: quien lee el fichero es el adaptador"*); `TestSupport → App` solo lo consumen `PersistenceTests` y `APITests`, los niveles 3–4; y la superficie `public` no se escapa: de 125 tipos públicos del Dominio y 196 de `Application`, 12 y 26 no se usan fuera del módulo, y son tipos anidados o de retorno. | Los `grep` y el script de la nota de cierre de A-17. | — | — |
 
 *Sospechas registradas al preparar el plan (2026-12-07), sin severidad hasta que su bloque las confirme:*
 
@@ -404,6 +408,35 @@ hallazgo, agrupado por el bloque de 003 que lo debe releer:
 | H-59 (`launchd`) | `IngestClubCalendars.swift`, `IngestCommand.swift` | 68 / 50 | A-18 |
 
 Ninguno se reabre aquí: los reabre su bloque si lo que cambió invalida el arreglo.
+
+### Nota de cierre de A-17 · ¿qué no impide el compilador? (2026-12-07)
+
+**Cinco hallazgos: un S2 (H-106), tres S3 (H-103 confirmado, H-105, H-107) y un S4 (H-108).** **Cero S1**: la
+mitad de la premisa de §1 que le toca a este bloque no salta.
+
+| Regla | Cómo se hace cumplir hoy | Violaciones |
+|---|---|---|
+| El Dominio no ve infraestructura | **Compilador** (sin dependencias) | 0 |
+| `Application` solo ve el Dominio | **Compilador** | 0 |
+| Un adaptador primario no ve uno secundario | **Compilador** (grafo) | 0 — salvo que **los dos** ven `Tenancy` (H-106) |
+| Cada target declara lo que importa | Disciplina + receta manual | **8 targets** (H-101) |
+| Sin `Date()`/`UUID()` en el núcleo | Disciplina (puertos `Clock`, `UUIDProvider`) | 0 |
+| Una regla del dominio vive en un sitio | Disciplina | **La hora de Madrid, ×4** (H-105) |
+| Ningún conductor escribe sin pasar por el Dominio | Disciplina | **`provision-tenant`** (H-103); los dos *seed* sí pasan por los `init` |
+| Lo que sale de la base se revalida | Disciplina (`init` que lanza) | 0 en la muestra |
+| Los puertos hablan de negocio, no de SQL | Disciplina | 0 sin decisión: `lock`, `record`, `saveClock` llevan la suya (H-108) |
+| Cada target hace una cosa | Disciplina | **`Storage`** (H-107), **`Tenancy`** (H-106) |
+
+**La lectura.** Lo que el compilador vigila está limpio, y lo que se ha roto es todo de **disciplina**, como
+era de esperar: ninguna de las cinco violaciones la habría parado `swift build`. Dos de ellas (H-101, H-107)
+tienen el mismo arreglo de una tarde. La que importa es **H-106**, por lo que viene detrás y no por lo que hay:
+es el único hallazgo de esta perspectiva, de momento, cuyo coste crece con la auth.
+
+**Para otros bloques.** A-18: `MatchRepository` mezcla en un puerto lo que escribe la ingesta (`save`) y lo que
+escribe el BFF (`saveReportCopy`, `saveClock`), y la frontera es *"`save` no toca esas columnas"*, que solo
+cumple el adaptador. A-19: H-105 y la cita al Anexo RFFM §F.11. A-22: `record` y `saveClock` hacen cumplir en
+SQL reglas que el Dominio no puede (las dos documentadas); comprobar que no hay más de esa clase sin
+documentar.
 
 ---
 
@@ -500,7 +533,7 @@ Rellenada por A-16 con un script sobre `Sources/HTTPAdapter` (sigue un nivel de 
 | Bloque | Estado |
 |---|---|
 | A-16 | **Cerrado** 2026-12-07 — H-101…H-104, cero S1 |
-| A-17 | Pendiente |
+| A-17 | **Cerrado** 2026-12-07 — H-105…H-108 (y H-103 confirmado), cero S1 |
 | A-20 | Pendiente |
 | A-18 | Pendiente |
 | A-19 | Pendiente |
