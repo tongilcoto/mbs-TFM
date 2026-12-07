@@ -1237,6 +1237,31 @@ pedir. **Sin cambios en el servidor.**
 **Lo que se asume a cambio.** Seis peticiones al entrar en vez de una. Si en el campo se nota lento, una petición
 única para el móvil (`D-161`) se añade después sin tocar las pantallas.
 
+### DW-56 · El titular, en el acta y en el directo
+
+**Qué hay que decidir** (2026-12-07, con `D-170`). Cómo ve y apunta la web el titular.
+
+**Decisión** (el desarrollador):
+
+1. **En el acta, la convocatoria enseña quién fue titular**, y en las filas con «Jugado» se marca o se quita a mano,
+   para quien apunta sin el directo. Lo que trajo el acta de la Federación, como el estado, no se quita (enmienda de
+   R7.16).
+2. **Los titulares del directo guardan «Jugado» y titular a la vez**, y salen marcados al volver los que tienen el
+   titular, no todos los «Jugado» (enmienda a `DW-52`).
+
+**Lo que se asume a cambio.** Una marca más que mirar en cada fila de «Jugado».
+
+### DW-57 · La demarcación, una columna de la convocatoria del acta
+
+**Qué hay que decidir** (2026-12-07, al probar la pantalla de titulares, el desarrollador). La demarcación sale en la
+Plantilla y en la ficha del jugador, pero no en el acta.
+
+**Decisión** (el desarrollador): **una columna «Demarcación»** detrás de «Jugador», con el nombre completo («Portero»,
+«Defensa», «Centrocampista», «Delantero») y una raya si no la tiene, también en los refuerzos. Descartado marcar solo
+a los porteros con 🧤: no dice nada de los demás.
+
+**Lo que se asume a cambio.** Una columna más en una tabla que ya tiene seis.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1273,3 +1298,5 @@ pedir. **Sin cambios en el servidor.**
 [DW-53]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-54]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-55]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-56]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-57]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

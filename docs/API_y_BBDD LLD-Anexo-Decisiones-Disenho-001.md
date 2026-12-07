@@ -7044,6 +7044,31 @@ lo cierra; al final se cierra lo que quede), sobre la duración de su línea, si
 [D-147]. Al pulsar «Fin partido», y otra vez si después se apunta, corrige o deshace un cambio. Sin línea de duración,
 no se calcula; con el acta cargada en una categoría con «sí», tampoco: mandan los del acta.
 
+### D-170 · La convocatoria guarda si el jugador fue titular
+
+**Lo que lo obligó a decidirse** (2026-12-07, fase «Acta en directo», al probar la pantalla de titulares de `AD.8`, el
+desarrollador). El titular no se guardaba en ningún sitio: la Federación lo publica en el acta (`titular`, 0 o 1), pero
+la carga solo lo usaba para poner «Jugado» y calcular los minutos ([D-147]); y el directo lo deducía por una regla
+(«Jugado» y su primer movimiento no es una entrada, [D-169]), que no se ve y no vale para las actas de la Federación.
+
+**Decisión** (el desarrollador):
+
+1. **Un campo en cada fila de la convocatoria, «titular»** (sí o no), que **solo es «sí» con «Jugado»**. Al dejar
+   «Jugado», vuelve a «no».
+2. **Lo escriben tres**: la carga del acta, con el `titular` de la Federación (en la convocatoria manda el acta,
+   [D-133]); los titulares del directo, que guardan «Jugado» y titular a la vez; y la web normal, con una marca en el
+   acta (`DW-56`).
+3. **Los minutos del directo lo usan** ([D-169]): titular es quien lo tiene marcado. La regla del primer movimiento
+   sobra.
+4. **Las titularidades en las estadísticas, después de esta fase**, como mejora aparte: el dato queda guardado.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Seguir deduciéndolo | No se ve, y en las actas de la Federación se pierde |
+
+**Lo que se asume a cambio.** Las actas ya cargadas no tienen el dato: la carga no las vuelve a leer ([D-148]). En la
+base de trabajo del desarrollador quedan sin titulares; las instalaciones de los clubes empiezan de cero.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -7253,3 +7278,4 @@ no se calcula; con el acta cargada en una categoría con «sí», tampoco: manda
 [D-167]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-168]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-169]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-170]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

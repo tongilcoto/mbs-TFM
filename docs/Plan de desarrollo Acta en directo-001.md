@@ -19,7 +19,7 @@
 >
 > **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
 > `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, en marcha** en
-> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; siguiente, `AD.9`.
+> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; siguiente, `AD.8b` (el titular, decisiones 12 y 13).
 
 ---
 
@@ -192,6 +192,23 @@ añade casos a la carga del calendario).
 
 ---
 
+### Decisiones al construir
+
+*(Tras probar el desarrollador la pantalla de titulares de `AD.8`, 2026-12-07.)*
+
+### Decisión 12 · La convocatoria guarda si el jugador fue titular (`D-170`, `DW-56`)
+
+**Decidido**: un campo «titular» en cada fila de la convocatoria, solo con «Jugado». Lo escriben la carga del acta (con
+el `titular` que publica la Federación, que hasta ahora se perdía), los titulares del directo y la web normal (una
+marca en el acta). El acta lo enseña, y los minutos del directo lo usan en vez de la regla del primer movimiento
+(`D-169`). Las actas ya cargadas se quedan sin el dato (`D-148`). **Las titularidades en las estadísticas, después de
+esta fase.**
+
+### Decisión 13 · La demarcación, una columna de la convocatoria del acta (`DW-57`)
+
+**Decidido**: una columna «Demarcación» detrás de «Jugador», con el nombre completo y una raya si no la tiene.
+Descartado marcar solo a los porteros con 🧤.
+
 ## 5. Lo que le falta al servidor
 
 | Qué | Paso |
@@ -201,6 +218,7 @@ añade casos a la carga del calendario).
 | Guardar la hora real de cada «Comienzo» y «Fin» de las dos partes, con el primero que llega como bueno (`D-166`, `D-168`), y devolverla en el detalle del partido | `AD.2` |
 | Que un reenvío no grabe dos veces el mismo gol, tarjeta, cambio o «Comienzo» (`D-165`) | `AD.3` |
 | Los cambios del partido, con quién sale y quién entra (`D-169`) | `AD.4a` |
+| El titular en la convocatoria, escrito por la carga del acta, el directo y la web (`D-170`) | `AD.8b` |
 | Los minutos de cada jugador al pulsar «Fin partido» (`D-169`) | `AD.4b` |
 | En la carga del acta, casar los goles con el margen de minutos (`D-167`), fijo en el código | `AD.5` |
 
@@ -282,6 +300,8 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.7` | **La web de «Duraciones del partido»** (su §7): el aviso de los minutos con `minutesFromReport` (`MatchScreen.vue`, `minutesNotice`), sus pruebas de piezas, sus escenarios otra vez en verde y `DW-35` al día. Y **la web normal deja de calcular cuándo se abre el acta**: usa `reportOpensAt` (`report.ts`, `hasStarted`); y **el reloj en el acta, de solo lectura**, con la nota de que se tomó desde el móvil (`DW-51`) |
 | — | La ficha de las pantallas del móvil (§6: `DW-53` a `DW-55`) |
 | `AD.8` | Por dónde se entra, y los titulares: ya marcados al volver y cambiables hasta el «Comienzo» (`DW-52`) |
+| `AD.8b` | **El titular en el servidor** (`D-170`): el campo en la convocatoria (migración 34ª), en el catálogo y en el alta y la corrección; la carga del acta lo escribe; los minutos del directo lo usan. Pruebas primero; mutación |
+| `AD.8c` | **El titular y la demarcación en la web** (`DW-56`, `DW-57`): en el acta, la marca de titular y la columna «Demarcación»; los titulares del directo guardan el titular |
 | `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
 | `AD.10` | El gol, en dos pantallas, con «Siguiente» que graba (`DW-49`) |
 | `AD.11` | La tarjeta y los cambios |
@@ -322,6 +342,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | — | **La ficha de las pantallas del móvil** (§6), decidida una a una: en la misma web (`DW-53`), se entra por el acta y la portada (`DW-54`), y con las operaciones que hay (`DW-55`) | — |
 | — | **`reportOpensAt` en todo partido** (`MatchResponse`), no solo en el detalle: la portada lo necesita para «▶ Directo» (`DW-54`). Fuera del plan; una prueba de la lista de partidos. **1544** tests (la del caso de uso, quitada: ya no es del detalle) | `07e8edc` |
 | `AD.8` | **La entrada y los titulares.** Las direcciones del directo, colgadas del acta y sin el marco (`meta.bare`, `DW-53`), y cada pantalla se descarga al abrirla. **«▶ Directo»** en el acta y junto al «Próximo» de la portada (`DW-54`), con `liveIsOpen`, **solo hasta el final del día del partido** (enmienda a `DW-54`: un escenario de la portada sacó «▶ Directo» en un partido de hace un mes sin acta). **Los titulares** (maqueta 0, `DW-52`): los convocados por dorsal, el portero 🧤, tantos como juegan en la modalidad, los «Jugado» ya marcados, el aviso sin portero, y «Al partido» guarda solo lo que cambia y lleva a la principal; con el «Comienzo» ya pulsado, a la principal; antes de abrirse el acta, cuándo se abre; pasado el día, que el directo ya no se usa. La principal, provisional hasta `AD.9`: lleva a los titulares si no ha empezado. `fetchLive` pide lo que dice `DW-55`. Pruebas de piezas: las reglas (`live.test.ts`), las direcciones, la portada, el acta y la pantalla de titulares: **1016** en verde; revisor sin errores. **La batería entera de escenarios**: 611 de 612 a la primera (semilla 713297), y el que faltaba, en verde con la enmienda | — |
+| — | **Las decisiones 12 y 13**, tras probar el desarrollador los titulares: el titular, guardado en la convocatoria (`D-170`, `DW-56`), y la demarcación en el acta (`DW-57`). Dos pasos nuevos, `AD.8b` y `AD.8c` | — |
 
 ---
 
