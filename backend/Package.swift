@@ -12,6 +12,7 @@ import PackageDescription
 //               ├─► Persistence ────► Application
 //               ├─► Federation ─────► Application   (adaptadores RFFM / FCF)
 //               ├─► Storage ────────► Application   (el almacén de fotos, D-115)
+//               ├─► ConfigFiles ────► Application   (los ficheros en caliente, D-145 y D-123)
 //               ├─► Imaging ────────► Application   (el saneado de la foto, D-116)
 //               ├─► Tenancy
 //               └─► Application ────► Domain
@@ -22,8 +23,9 @@ import PackageDescription
 // que ese vecino deja de arrastrarlo, y entonces rompe **aquí** con un "no such
 // module" que no señala la causa. Es dependencia real, se declara.
 //
-// Para reauditarlo: comparar los `import` de cada target con sus
-// `target_dependencies` en `swift package describe --type json`.
+// **Y lo hace cumplir el build** (A-16·H-101): `DeclaredImportsPlugin`, colgado de todos los targets al final
+// del fichero, convierte un `import` sin declarar en un error de compilación, en `swift build` y en Xcode. Antes
+// era una receta a mano, y ocho targets se desviaron sin que nadie la pasara.
 //
 // Referencias `§x` → docs/API_y_BBDD LLD-001.md
 // Referencias `D-nn` → docs/API_y_BBDD LLD-Anexo-Decisiones-Disenho-001.md
@@ -94,6 +96,10 @@ let package = Package(
         // D-117: la firma del enlace de la foto (HMAC-SHA256). **Ya estaba en el grafo** —Vapor depende de
         // ella— y se declara, como todo lo que se importa. Solo la ve `Storage`.
         .package(url: "https://github.com/apple/swift-crypto.git", from: "4.5.1"),
+        // H-101: `Persistence` escribe SQL a mano con `FluentSQL`, y le llegaba **por el driver de Postgres**, que
+        // no usa. Lo destapó el plugin de los `import` al quitar el driver. Ya estaba en el grafo —lo traen Fluent y
+        // el driver— y se declara, como todo lo que se importa.
+        .package(url: "https://github.com/vapor/fluent-kit.git", from: "1.57.0"),
     ],
     targets: [
         // ── Núcleo ────────────────────────────────────────────────────────────
@@ -144,6 +150,13 @@ let package = Package(
             dependencies: ["EnumNamesTool"]
         ),
 
+        // H-101: el que hace cumplir la regla de la cabecera —cada target declara lo que importa— en cada build.
+        // Se cuelga de todos los targets al final del fichero, no a mano en cada uno: un target nuevo la recibe solo.
+        .plugin(
+            name: "DeclaredImportsPlugin",
+            capability: .buildTool()
+        ),
+
         // ── Adaptadores ───────────────────────────────────────────────────────
         // Primario (driving): traduce DTO generado ↔ dominio e invoca casos de uso.
         .target(
@@ -154,7 +167,6 @@ let package = Package(
                 "Domain",
                 "Tenancy",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
-                .product(name: "OpenAPIVapor", package: "swift-openapi-vapor"),
                 .product(name: "Vapor", package: "vapor"),
                 // H-27: la única salida del trabajo que sobrevive a su respuesta.
                 .product(name: "Logging", package: "swift-log"),
@@ -170,7 +182,7 @@ let package = Package(
                 "Domain",
                 "Tenancy",
                 .product(name: "Fluent", package: "fluent"),
-                .product(name: "FluentPostgresDriver", package: "fluent-postgres-driver"),
+                .product(name: "FluentSQL", package: "fluent-kit"),
             ],
             swiftSettings: commonSwiftSettings
         ),
@@ -198,6 +210,15 @@ let package = Package(
         .target(
             name: "Storage",
             dependencies: ["Application", .product(name: "Crypto", package: "swift-crypto")],
+            swiftSettings: commonSwiftSettings
+        ),
+
+        // Secundario (driven): los puertos `MatchDurationSource` y `NameDictionarySource`. Leen los dos ficheros
+        // de texto que se cambian en caliente (`D-145`, `D-123`) y le pasan su texto al Dominio. **Aparte del
+        // almacén de fotos** (A-16·H-107): cuando las fotos pasen a Supabase (R16), estos siguen en disco.
+        .target(
+            name: "ConfigFiles",
+            dependencies: ["Application", "Domain"],
             swiftSettings: commonSwiftSettings
         ),
 
@@ -238,6 +259,7 @@ let package = Package(
                 // porque el adaptador no tenía llamante. El job de ingesta es ese
                 // llamante (§2.3-b), y la raíz de composición es el único sitio
                 // donde el puerto y su implementación se conocen.
+                "ConfigFiles",
                 "Federation",
                 "HTTPAdapter",
                 "Imaging",
@@ -247,13 +269,15 @@ let package = Package(
                 .product(name: "Vapor", package: "vapor"),
                 .product(name: "Fluent", package: "fluent"),
                 .product(name: "FluentPostgresDriver", package: "fluent-postgres-driver"),
+                // El transporte que registra los handlers (`VaporTransport`): lo usa la raíz, no el adaptador.
+                .product(name: "OpenAPIVapor", package: "swift-openapi-vapor"),
             ],
             swiftSettings: commonSwiftSettings
         ),
 
         .executableTarget(
             name: "Run",
-            dependencies: ["App"],
+            dependencies: ["App", .product(name: "Vapor", package: "vapor")],
             swiftSettings: commonSwiftSettings
         ),
 
@@ -278,7 +302,12 @@ let package = Package(
         // los targets de test, así que no viaja al binario de producción.
         .target(
             name: "TestSupport",
-            dependencies: ["App", "Application", "Domain", "HTTPAdapter", "Persistence", "Storage", "Tenancy"],
+            dependencies: [
+                "App", "Application", "Domain", "HTTPAdapter", "Persistence", "Storage", "Tenancy",
+                .product(name: "Fluent", package: "fluent"),
+                .product(name: "FluentPostgresDriver", package: "fluent-postgres-driver"),
+                .product(name: "Vapor", package: "vapor"),
+            ],
             swiftSettings: commonSwiftSettings
         ),
 
@@ -308,13 +337,18 @@ let package = Package(
             dependencies: ["Storage", "Application", "Domain"],
             swiftSettings: commonSwiftSettings
         ),
+        .testTarget(
+            name: "ConfigFilesTests",
+            dependencies: ["ConfigFiles", "Application", "Domain"],
+            swiftSettings: commonSwiftSettings
+        ),
 
         // `HostSlugExtractor` es lógica **pura** aunque viva en infraestructura:
         // la extracción del slug de §6.1 no toca red ni BD, así que se prueba en
         // el nivel barato y **corre sin Docker**.
         .testTarget(
             name: "TenancyTests",
-            dependencies: ["Tenancy"],
+            dependencies: ["Tenancy", .product(name: "Vapor", package: "vapor")],
             swiftSettings: commonSwiftSettings
         ),
         // Niveles 3 y 4: Postgres real en contenedor efímero, nunca SQLite (§8.1).
@@ -327,6 +361,8 @@ let package = Package(
                 // Sin esta dependencia el test tendría que inventarse el
                 // calendario, que es justo lo que no demostraría nada.
                 "Federation",
+                .product(name: "Fluent", package: "fluent"),
+                .product(name: "Vapor", package: "vapor"),
             ],
             swiftSettings: commonSwiftSettings
         ),
@@ -342,9 +378,18 @@ let package = Package(
                 // F6: los tests del disparador falsean el `FederationClient`.
                 "Application",
                 "HTTPAdapter",
+                // H-107: los dos lectores de los ficheros en caliente, que antes venían con `Storage`.
+                "ConfigFiles",
+                .product(name: "Fluent", package: "fluent"),
                 .product(name: "VaporTesting", package: "vapor"),
             ],
             swiftSettings: commonSwiftSettings
         ),
     ]
 )
+
+// H-101: el plugin de los `import`, en todos los targets con código. Aquí y no en cada `.target(...)` para que
+// ninguno se quede fuera por olvido, que es justo la clase de fallo que vigila.
+for target in package.targets where [.regular, .test, .executable].contains(target.type) {
+    target.plugins = (target.plugins ?? []) + [.plugin(name: "DeclaredImportsPlugin")]
+}

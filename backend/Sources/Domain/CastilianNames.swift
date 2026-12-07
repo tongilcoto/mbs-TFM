@@ -12,7 +12,7 @@ import Foundation
 /// la sincronización la nombre; las demás, sí (decisión 2 de R6.19). De una palabra dos
 /// veces, vale la primera.
 ///
-/// Cero I/O: quien lee el fichero es el adaptador (`Storage`), y le pasa aquí su texto.
+/// Cero I/O: quien lee el fichero es el adaptador (`ConfigFiles`), y le pasa aquí su texto.
 public struct CastilianNames: Sendable, Equatable {
 
     /// Una línea del fichero que no se ha usado, y por qué.

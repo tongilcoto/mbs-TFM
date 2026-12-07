@@ -3,11 +3,11 @@ import Domain
 import Foundation
 import Testing
 
-@testable import Storage
+@testable import ConfigFiles
 
 /// Las duraciones del partido en su fichero (`D-145`, `D-158`), **sin Docker**: el del repositorio, que es el que usa el
 /// servidor, y ficheros temporales para lo que pasa cuando se cambia o falta.
-@Suite("Storage · D-145 · las duraciones del partido en un fichero")
+@Suite("ConfigFiles · D-145 · las duraciones del partido en un fichero")
 struct MatchDurationsFileTests {
 
     /// `backend/duraciones-partido.txt`, buscado desde este fichero: no depende de dónde se lancen las pruebas.

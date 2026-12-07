@@ -396,7 +396,7 @@ al montar `launchd`. Su último bloque, A-9, dejó la
 [guía de alta de una federación nueva](./docs/API_y_BBDD%20Guia-Alta-Federacion-001.md), con las siete
 promesas que el puerto no puede imponer (la séptima, de `D-101`).
 Y la [auditoría 003](./backend/Plan%20de%20auditor%C3%ADa-003.md), **perspectiva 1 cerrada el 2026-12-07** con
-**1.551 tests**: la frontera HTTP es delgada y uniforme, el Dominio es rico, `Persistence` es un adaptador y la
+**1.554 tests**: la frontera HTTP es delgada y uniforme, el Dominio es rico, `Persistence` es un adaptador y la
 ingesta es un caso de uso con tres conductores. **Cero S1.** Los cuatro S2 son tres de agnosticismo —la hora de
 Madrid en el Dominio (H-105), las actas y plantillas sin capacidad declarada (H-115) y el diccionario castellano
 aplicado a cualquier federación (H-121), con dueño *antes del segundo conector*— y `Tenancy` mezclando el
@@ -500,11 +500,13 @@ Run ─► App ─┬─► HTTPAdapter ─┬─► APIContract   (tipos genera
             ├─► Persistence ────► Application
             ├─► Federation ─────► Application   (adaptadores RFFM / FCF)
             ├─► Storage ────────► Application   (el almacén de fotos, D-115)
+            ├─► ConfigFiles ────► Application   (los ficheros en caliente, D-145 y D-123)
             ├─► Imaging ────────► Application   (el saneado de la foto, D-116)
             ├─► Tenancy
             └─► Application ────► Domain        (Domain no depende de nada)
 
 APIContract ◄── EnumNamesPlugin ─► EnumNamesTool ─► EnumNamesCore   (al compilar: los nombres, D-109)
+todos       ◄── DeclaredImportsPlugin                                (al compilar: cada import, declarado; H-101)
 ```
 
 **`Federation` cuelga de `App` desde F6**, y hasta entonces no colgaba: de F2 a F5 lo mantuvo en el grafo de
@@ -520,6 +522,10 @@ APIContract ◄── EnumNamesPlugin ─► EnumNamesTool ─► EnumNamesCore 
 | `HTTPAdapter` | Adaptador primario | Conforma el `APIProtocol` generado; mapea DTO ↔ dominio |
 | `Persistence` | Adaptador secundario | `…Record` de Fluent, repositorios, migraciones |
 | `Federation` | Adaptador secundario | Adaptadores de las APIs de federación. **Sin Vapor ni Fluent**: lo que hace es parsear texto ajeno |
+| `Storage` | Adaptador secundario | **El almacén de fotos** (`PhotoStore`, `D-115`) y la firma de sus enlaces (`D-117`). Hoy una carpeta; en la R16, Supabase Storage. **Solo fotos** (A-16·H-107) |
+| `ConfigFiles` | Adaptador secundario | Los lectores de los dos ficheros que se cambian en caliente: `duraciones-partido.txt` (`D-145`) y `diccionario-nombres.txt` (`D-123`). Le pasan el texto al Dominio. Separados de `Storage` en la auditoría 003 (H-107) porque cambian por otro motivo |
+| `Imaging` | Adaptador secundario | El saneado de la foto (`PhotoSanitizer`, `D-116`): la única pieza que ve las librerías de imágenes |
+| `DeclaredImportsPlugin` | Herramienta de compilación | **Cada target declara lo que importa**, y el build lo hace cumplir: un `import` sin declarar es un error en `swift build` y en Xcode (A-16·H-101). Se cuelga de todos los targets con un bucle al final de `Package.swift` |
 | `Tenancy` | Infraestructura | Plano de control, `SET LOCAL search_path`, middleware |
 | `App` | — | **Raíz de composición**: el único sitio que cablea las capas. Y los `AsyncCommand`: `migrate-tenants`, `provision-tenant`, `ingest` (F6) y las dos herramientas de operación, `seed-competition` y `seed-team` (F10, `C-F.1`) |
 

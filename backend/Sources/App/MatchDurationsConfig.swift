@@ -1,5 +1,5 @@
 public import struct Foundation.URL
-public import Storage
+public import ConfigFiles
 import Foundation
 import Vapor
 

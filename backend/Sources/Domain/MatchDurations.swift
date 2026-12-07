@@ -11,7 +11,7 @@
 /// mal**: si valiera «no», un fichero viejo apagaría el cálculo de senior sin que nadie lo viera. **Una línea mala no se usa** y se apunta con su motivo; las demás, sí. De una
 /// competición dos veces, vale la primera.
 ///
-/// Cero I/O: quien lee el fichero es el adaptador (`Storage`), y le pasa aquí su texto.
+/// Cero I/O: quien lee el fichero es el adaptador (`ConfigFiles`), y le pasa aquí su texto.
 public struct MatchDurations: Sendable, Equatable {
 
     /// Una línea del fichero que no se ha usado, y por qué.
