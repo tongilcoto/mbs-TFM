@@ -69,6 +69,8 @@ function fakeServer(fields: Record<string, unknown> = {}, appearances = roster.m
     if (path === `/teams/${TEAM}`) return Response.json(team)
     if (path === '/players') return Response.json(roster)
     if (path === '/appearances') return Response.json(appearances)
+    if (path === '/goals') return Response.json({ data: [], total: 0, page: 1, perPage: 100 })
+    if (path === '/cards' || path === '/substitutions') return Response.json([])
     throw new Error(`Petición no esperada: ${request.method} ${path}`)
   })
 }

@@ -11,6 +11,9 @@ type Match = components['schemas']['MatchDetailResponse']
 type Team = components['schemas']['TeamResponse']
 type Player = components['schemas']['PlayerResponse']
 type Appearance = components['schemas']['AppearanceResponse']
+type Goal = components['schemas']['GoalResponse']
+type Card = components['schemas']['CardResponse']
+type Substitution = components['schemas']['SubstitutionResponse']
 
 export interface LiveData {
   match: Match
@@ -18,6 +21,9 @@ export interface LiveData {
   team: Team
   players: Map<string, Player>
   appearances: Appearance[]
+  goals: Goal[]
+  cards: Card[]
+  substitutions: Substitution[]
 }
 
 // Como en el acta: el de otra temporada, el de dos rivales y el descanso, «No se ha encontrado el partido».
@@ -40,14 +46,20 @@ export async function fetchLive(seasonAddress: string, matchId: string, signal: 
   const season = seasons.data.find((s) => toAddress(s.label) === seasonAddress)
   if (!season || !own || !hasReport(match)) return { ok: false, error: matchNotFound }
 
-  const [team, roster, appearances] = await Promise.all([
+  const [team, roster, appearances, goals, cards, substitutions] = await Promise.all([
     asResult(api.GET('/teams/{teamId}', { params: { path: { teamId: own.teamId } }, signal })),
     asResult(api.GET('/players', { params: { query: { teamId: own.teamId, seasonId: season.id } }, signal })),
     asResult(api.GET('/appearances', { params: { query: { matchId, teamId: own.teamId } }, signal })),
+    asResult(api.GET('/goals', { params: { query: { matchId, perPage: 100 } }, signal })),
+    asResult(api.GET('/cards', { params: { query: { matchId, teamId: own.teamId } }, signal })),
+    asResult(api.GET('/substitutions', { params: { query: { matchId } }, signal })),
   ])
   if (!team.ok) return { ok: false, error: team.error }
   if (!roster.ok) return { ok: false, error: roster.error }
   if (!appearances.ok) return { ok: false, error: appearances.error }
+  if (!goals.ok) return { ok: false, error: goals.error }
+  if (!cards.ok) return { ok: false, error: cards.error }
+  if (!substitutions.ok) return { ok: false, error: substitutions.error }
 
   const players = new Map(roster.data.map((player) => [player.id, player]))
   const missing = appearances.data.map((row) => row.playerId).filter((id) => !players.has(id))
@@ -55,5 +67,18 @@ export async function fetchLive(seasonAddress: string, matchId: string, signal: 
     missing.map((playerId) => asResult(api.GET('/players/{playerId}', { params: { path: { playerId } }, signal }))),
   )
   for (const answer of extra) if (answer.ok) players.set(answer.data.id, answer.data)
-  return { ok: true, data: { match, season, team: team.data, players, appearances: appearances.data } }
+  return {
+    ok: true,
+    data: {
+      match,
+      season,
+      team: team.data,
+      players,
+      appearances: appearances.data,
+      goals: goals.data.data,
+      cards: cards.data,
+      // Los del equipo de la página: en un derbi, cada uno los suyos.
+      substitutions: substitutions.data.filter((change) => change.teamId === own.teamId),
+    },
+  }
 }

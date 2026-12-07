@@ -1225,6 +1225,10 @@ partido**, en Madrid. Un partido de hace un mes sin acta (la Federación tarda, 
 la portada. Pasado su día, lo que falte se completa en el acta; el servidor sigue aceptando lo que llegue tarde sin
 cobertura (`D-165`).
 
+**Precisión** (2026-12-07, al construir `AD.9`): **la principal manda a los titulares solo si no hay ningún titular
+marcado** (`D-170`), no mientras el reloj no haya empezado: «Al partido», en los titulares, lleva a la principal, donde
+está «▶ Comienzo 1ª parte», y si no, volvería a los titulares.
+
 ### DW-55 · El móvil pide lo que ya hay, una vez al entrar
 
 **Qué hay que decidir** (2026-12-06, decisión 3 de la ficha). Qué pide el directo al servidor.

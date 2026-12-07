@@ -19,7 +19,7 @@
 >
 > **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
 > `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, en marcha** en
-> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; `AD.8b` y `AD.8c` hechos; siguiente, `AD.9`.
+> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; `AD.8b`, `AD.8c` y `AD.9` hechos; siguiente, `AD.10`.
 
 ---
 
@@ -302,6 +302,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.8` | Por dónde se entra, y los titulares: ya marcados al volver y cambiables hasta el «Comienzo» (`DW-52`) |
 | `AD.8b` | **El titular en el servidor** (`D-170`): el campo en la convocatoria (migración 34ª), en el catálogo y en el alta y la corrección; la carga del acta lo escribe; los minutos del directo lo usan. Pruebas primero; mutación |
 | `AD.8c` | **El titular y la demarcación en la web** (`DW-56`, `DW-57`). En el acta, la columna «Demarcación» detrás de «Jugador» (el nombre, o una raya), y en las filas con «Jugado», el botón «Titular» (marcado con ✓, y bloqueado si lo trajo el acta); sin poder cambiar el acta, solo el texto. Los titulares del directo guardan «Jugado» y titular a la vez, y salen marcados al volver solo los titulares. Pruebas de piezas: **1023** en verde; revisor sin errores; los **170** escenarios del acta en verde | — |
+| `AD.9` | **La pantalla principal del directo** (maqueta 1). Arriba, el marcador (de los goles apuntados) y **el reloj**: el minuto sale de la hora real de cada «Comienzo» (`D-166`), la 2ª parte sigue la cuenta y el descuento en rojo («30+2'»), y su botón por fases; terminar una parte pide un segundo toque en 3 s; la marca se apunta con la hora del móvil y lo dice una franja arriba. En medio, «Lo último» (goles, tarjetas y cambios, del minuto más alto al más bajo) y «En el campo · En el banquillo» con los titulares (`D-170`). Abajo, los cuatro botones, que de momento dicen que la hoja llega en el siguiente paso. `clock.ts` (con `eventMinute`, el minuto que se guardará con cada evento: el descuento, el último de la parte) y `events.ts`; `fetchLive` pide también goles, tarjetas y cambios (`DW-55`). Los colores de los botones, en el tema (`--p-directo-…`). **Precisión de `DW-54`**: la principal manda a los titulares solo si no hay ningún titular marcado; si no, «Al partido» volvería a los titulares. Pruebas de piezas: el reloj (12), lo apuntado (6) y la pantalla (6): **1047** en verde; revisor sin errores | — |
 | `AD.8c` | **El titular y la demarcación en la web** (`DW-56`, `DW-57`): en el acta, la marca de titular y la columna «Demarcación»; los titulares del directo guardan el titular |
 | `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
 | `AD.10` | El gol, en dos pantallas, con «Siguiente» que graba (`DW-49`) |
