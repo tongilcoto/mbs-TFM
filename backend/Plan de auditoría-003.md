@@ -777,4 +777,12 @@ su script vigila a los tres siguientes.
    ese día `Storage` tiene que ser solo fotos.
 2. **H-101**: ¿el trinquete del script como test de `swift test`, o como paso de `Tools/` que se corre a mano
    al cerrar fase, como el censo del contrato?
+   → **Decidido (2026-12-07): fuera de la batería del servidor, y si se puede, en el build.** R-2 empieza con
+   una sonda: un *build-tool plugin* (el precedente es `EnumNamesPlugin`) que lee las dependencias declaradas
+   de cada target y los `import` de sus fuentes, y emite `Diagnostics.error`. Si la sonda demuestra que el
+   build se pone rojo —en `swift build` y en Xcode— con un `import` sin declarar, va como plugin colgado de
+   todos los targets. Si no, `Tools/Manifest`, con el patrón de `Tools/Census`. Regla: **estricta** con los
+   targets propios; **dentro de un paquete de terceros declarado**, sus módulos internos valen (los saca el
+   plugin del grafo, sin tabla a mano).
 3. **Ronda 2**: ¿entra en esta rama o en otra?
+   → **Decidido (2026-12-07): en esta rama**, detrás de la ronda 1.
