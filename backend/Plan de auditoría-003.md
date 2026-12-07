@@ -543,14 +543,14 @@ Rellenada por A-16 con un script sobre `Sources/HTTPAdapter` (sigue un nivel de 
 
 | Método | Lo llama | Qué asume de la fuente | Capacidad que lo condiciona | El llamante la comprueba | Aguanta la FCF (volcado) | Hallazgos |
 |---|---|---|---|---|---|---|
-| `fetchCalendar` | | | sí | sí | | |
+| `fetchCalendar` | | | | | | |
 | `fetchStandings` | | | `providesRoundStandings` | | | |
 | `fetchScorers` | | | `providesScorers` | | | |
 | `coordinate(fromCalendarURL:)` | | | | | | |
 | `fetchTeamRoster` | | | `providesTeamRoster` | | | |
-| `fetchMatchReport` | | | sí | sí | | |
-| `matchPlayers` | | | sí | sí | | |
-| `matchLeagueScorers` | | | sí | sí | | |
+| `fetchMatchReport` | | | | | | |
+| `matchPlayers` | | | | | | |
+| `matchLeagueScorers` | | | | | | |
 
 ---
 
