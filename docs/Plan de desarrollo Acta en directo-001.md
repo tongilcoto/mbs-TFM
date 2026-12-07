@@ -18,8 +18,8 @@
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
 > **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
-> `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, en marcha** en
-> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; `AD.8b` a `AD.14` hechos; siguiente, `AD.15` (el cierre).
+> `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, cerrada el 2026-12-07**
+> (`AD.7` a `AD.15`, en `feature/acta-en-directo-backoffice-movil-1`). **La fase entera, cerrada**: queda fusionar.
 
 ---
 
@@ -308,6 +308,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | `AD.12` | **Sin cobertura y «Deshacer»** (`DW-47`, `DW-48`), con el diseño visto con el desarrollador. **El almacén del directo** (`store.ts`), uno por partido y compartido por la principal y las hojas: la copia del partido en el navegador (con red, del servidor; sin red, la copia), **la cola** de lo que falta por enviar (las marcas del reloj, los goles y sus correcciones, las tarjetas, los cambios y los borrados), que se envía en orden al apuntar, al volver la red, cada 15 s y al abrir la página, y **lo apuntado desde este móvil**. Lo apuntado se ve al momento en la copia (`applyOp`); las hojas ya no esperan al servidor. En «Lo último», ⏳ en lo que no ha llegado y ⚠ con su motivo en lo rechazado; arriba, «⏳ N por enviar · sin conexión». **«Deshacer»** quita lo último apuntado desde este móvil: sin enviar, de la cola; enviado, con su borrado; la segunda amarilla vuelve a amarilla con su minuto; el reloj no se deshace. La principal vuelve a pedirlo todo al entrar, y no al volver de una hoja (`DW-55`). Pruebas de piezas: el almacén (10) y la principal (⏳, ⚠, «Deshacer»): **1083** en verde; revisor sin errores; la web se construye | — |
 | `AD.13` | **El marcador provisional en el acta de la web normal** (`DW-50`): sin el resultado oficial, el de los goles apuntados, con «Sin confirmar» en ámbar debajo, o «En juego · sin confirmar» mientras corre el reloj del directo (también 0 - 0 sin goles); con el oficial, el oficial. Solo en el acta, que es donde están los goles; la portada y Resultados siguen con el oficial. Pruebas de piezas: **1088** en verde; revisor sin errores; los **170** escenarios del acta en verde | — |
 | `AD.14` | **Los escenarios** (§7), con la lista de 26 vista antes de escribirlos. **`directo.feature`, nuevo (20)**: entrar por «▶ Directo» desde la portada y el acta, y cuándo no sale; los titulares («Al partido» y al volver); el reloj («Comienzo», el segundo toque para terminar y los minutos de cada jugador al «Fin partido», con un cambio); el gol («Siguiente» graba, «Guardar» completa, el del rival con el portero del campo); la amarilla y la segunda amarilla; un cambio de dos por dos; sin conexión (lo que falta por enviar, y el envío al volver la red); «Deshacer» de un gol y de una segunda amarilla. **«El partido de hoy»**: la Federación falsa mueve la jornada en curso a hoy, con la hora dentro de una hora, y lo trae la ingesta. **Añadidos al acta (10)**: apuntar un gol dos horas antes (`acta`); el estado del marcador «Sin confirmar» y «En juego · sin confirmar» (`acta`); la columna «Demarcación» y el botón «Titular» (`acta-convocatoria`); la carga apunta los titulares del acta, y su «Titular» no se quita; un gol del club a tres minutos del acta y uno del rival sin goleador se casan con el del acta y toman su minuto (`acta-federacion`). Los dos títulos de «antes y después de la hora de comienzo» del acta dicen ahora «de abrirse el acta» (`D-164`). **Hallazgo, en su commit**: la web mandaba la hora del reloj con milésimas y el servidor la rechazaba (400): el reloj del directo no se guardaba; ahora va en segundos, con su prueba de piezas. Se quedan sin escenario, y lo dice la cabecera de `directo.feature`: el descuento y la 2ª parte del reloj, cada caso de las hojas, el reenvío, deshacer cambios y tarjetas nuevas, y recargar con cosas por enviar (pruebas de piezas y del servidor). Pruebas de piezas: **1089** en verde; los **200** escenarios del acta y del directo en verde, y el directo dos veces más con otras semillas. **La pasada entera: 641 de 642** (`SEMILLA=446140`); el que falla es uno de antes, el refuerzo de `acta-convocatoria` con «Álvaro García-Patiño del Río», que falla igual sin los cambios de este paso. **Arreglado en su commit**: el buscador de refuerzos partía el nombre por guiones y apóstrofos, pero lo escrito solo por espacios, y «garcía-patiño» no encontraba a nadie; ahora parte los dos igual (`lineup.ts`, `matchesSearch`), con su prueba de piezas (**1090**) | — |
+| `AD.15` | **El cierre.** En el servidor (fase B y `AD.8`, `AD.8b`): **1551** tests (1548 + 3 omitidos), mutación 8/8 en `AD.8b` y 31/31 en la fase B, censo en verde, 34 migraciones. En la web: **1090** pruebas de piezas en verde, compila y se construye; el revisor, sin errores (los 3 avisos de siempre en `App.test.ts`). Escenarios: **la pasada entera, 642 de 642 en verde** (`SEMILLA=290776`; `directo.feature`, 20 nuevos; 10 nuevos en el acta). El mapa de pantallas, con el acta y el directo en verde y sus dos entradas (el acta y la portada). `AGENTS.md` al día y lo aprendido (§10). **Tras fusionar**: `swift run Run migrate-tenants` (la migración 34ª, `AD.8b`), relanzar el servidor (`swift run Run serve`) y reinstalar la ingesta (`Tools/Deploy/install.sh main`), que ya escribe el titular al cargar el acta | — |
 | `AD.8c` | **El titular y la demarcación en la web** (`DW-56`, `DW-57`): en el acta, la marca de titular y la columna «Demarcación»; los titulares del directo guardan el titular |
 | `AD.9` | La pantalla principal: marcador, reloj y «Lo último» |
 | `AD.10` | El gol, en dos pantallas, con «Siguiente» que graba (`DW-49`) |
@@ -356,4 +357,18 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 
 ## 10. Lo aprendido
 
-*(Al cerrar.)*
+*(2026-12-07, al cerrar.)*
+
+- **Las pruebas de piezas no ven lo que solo exige el servidor de verdad.** La web mandaba la hora del reloj con
+  milésimas, el servidor la rechazaba y en la pantalla no se notaba, porque el móvil se apunta su copia antes de
+  enviar. Lo encontró el primer escenario contra el servidor de verdad, en `AD.14`. En la próxima fase, **un escenario
+  por cada operación nueva que mande la web, en el mismo paso que la pantalla**, no todos al final.
+- **Probar en local con los datos de verdad, pronto.** El titular y la demarcación (decisiones 12 y 13) no estaban en
+  la maqueta ni en las decisiones: salieron cuando el desarrollador probó los titulares con su plantilla. Mejor ahí
+  que después de cerrar.
+- **«El partido de hoy» por los caminos de la aplicación.** Mover la jornada en curso a hoy en la Federación falsa y
+  pasar la ingesta dio un partido de verdad para el directo, sin tocar la base de datos.
+- **La pasada entera con otra semilla saca fallos viejos.** El buscador de refuerzos no encontraba los nombres con
+  guion escritos enteros; salió con una semilla que dio un «García-Patiño». Fue en su propio commit.
+- **Avisar de relanzar el servidor también cuando el cambio del servidor va en otro commit del mismo paso**
+  (`AD.8`): el desarrollador probó con el servidor de antes y no vio «▶ Directo».
