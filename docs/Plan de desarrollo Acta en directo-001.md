@@ -4,8 +4,8 @@
 > [plan de desarrollo del backoffice](./Plan%20de%20desarrollo%20backoffice-001.md): **apuntar el partido desde la
 > banda, con el móvil**, mientras se juega. Lo que se haga en el servidor se apunta **solo aquí**.
 >
-> Parte de: la maqueta del desarrollador, en `spikes/maqueta-directo/` (cinco pantallas en HTML, sin servidor y fuera
-> de git, aprobadas el 2026-12-05); el [LLD del backend](./API_y_BBDD%20LLD-001.md) y su
+> Parte de: la maqueta del desarrollador, en `spikes/maqueta-directo/` (cinco pantallas en HTML, sin servidor,
+> aprobadas el 2026-12-05; en git desde el cierre de la fase); el [LLD del backend](./API_y_BBDD%20LLD-001.md) y su
 > [bitácora de decisiones](./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md) (`D-133`, `D-136`, `D-147`, `D-158` a
 > `D-161`); el [LLD de la web](./Backoffice%20LLD-001.md) y su
 > [anexo](./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md); y la mini-fase

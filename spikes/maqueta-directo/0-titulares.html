@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Directo · titulares</title>
+<!-- Maqueta 0: antes del partido, quién sale de titular. La convocatoria ya está cargada: se tocan los titulares
+     (tantos como juegan en la modalidad: 11 en F11, 7 en F7) y «Al partido» lleva a la principal, con el reloj sin
+     empezar. Los que no se tocan quedan en el banquillo. Sin scroll; peor caso, Fútbol 11 con 18 convocados.
+     Datos inventados. -->
+<style>
+  :root { --fondo:#f8fafc; --superficie:#fff; --texto:#0f172a; --suave:#475569; --borde:#cbd5e1;
+    --club:#2f7d14; --aviso:#b45309; --aviso-t:#fef3c7; --sobre:#fff; --apagado:#e2e8f0;
+    --portero:#fef3c7; --portero-borde:#d97706; }
+  :root[data-tema="oscuro"] { --fondo:#0b1424; --superficie:#131c2c; --texto:#dae3f9; --suave:#9aa5bd; --borde:#334155;
+    --club:#60ca3b; --aviso:#fbbf24; --aviso-t:#3b2a06; --sobre:#0b1424; --apagado:#050a14;
+    --portero:#3b2a06; --portero-borde:#fbbf24; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--apagado); color:var(--texto); font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  .movil { max-width:420px; height:100dvh; margin:0 auto; background:var(--fondo); display:flex; flex-direction:column; overflow:hidden; }
+  .oculto { display:none !important; }
+
+  header { background:var(--superficie); border-bottom:2px solid var(--borde); padding:8px 12px;
+    display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:8px; }
+  header h1 { margin:0; font-size:19px; line-height:1.15; }
+  header h1 small { display:block; font-size:13px; color:var(--suave); font-weight:600; }
+  .cerrar, .tema { width:48px; height:48px; border-radius:12px; border:2px solid var(--borde); background:var(--superficie);
+    color:var(--texto); font-size:22px; }
+  .cuenta { font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .cuenta.completa { color:var(--club); }
+
+  main { flex:1; padding:10px 12px; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+  h2 { font-size:15px; margin:0; color:var(--suave); }
+  .aviso { border-radius:10px; padding:8px 12px; background:var(--aviso-t); color:var(--texto); border-left:5px solid var(--aviso);
+    font-size:15px; font-weight:700; }
+
+  /* La convocatoria: 3 por fila, las filas que hagan falta, del mismo alto. */
+  .jugadores { display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:8px; flex:1; min-height:0; }
+  .jug { border-radius:12px; border:2px solid var(--borde); background:var(--superficie); color:var(--texto);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px; }
+  .jug b { font-size:22px; line-height:1; }
+  .jug span { font-size:14px; margin-top:3px; }
+  .jug small { font-size:12px; font-weight:800; margin-top:1px; text-transform:uppercase; letter-spacing:.5px; }
+  .jug.portero { background:var(--portero); border-color:var(--portero-borde); }
+  .jug.portero span::before { content:"🧤 "; }
+  /* Titular: verde del club, ✓ y la palabra; así no depende del color. */
+  .jug.titular { background:var(--club); border-color:var(--club); color:var(--sobre); }
+  .jug.titular b::before { content:"✓"; font-size:14px; vertical-align:top; }
+  .jug.titular.portero { box-shadow:inset 0 0 0 3px var(--portero-borde); }
+  /* Con los titulares completos, el resto se apaga: hay que quitar a uno para poner a otro. */
+  .jug:disabled { opacity:.4; }
+
+  footer { display:grid; grid-template-columns:1fr; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:var(--superficie); border-top:2px solid var(--borde); }
+  footer button { min-height:62px; border-radius:16px; font-size:19px; font-weight:800; border:none; background:var(--club); color:var(--sobre); }
+  footer button:disabled { background:var(--apagado); color:var(--suave); }
+</style>
+</head>
+<body>
+<div class="movil">
+  <header>
+    <button class="cerrar" aria-label="Volver" onclick="history.back()">✕</button>
+    <h1>Titulares<small>Infantil A · Fútbol 11 · vs CD Rival</small></h1>
+    <div style="display:flex;align-items:center;gap:8px"><span class="cuenta" id="cuenta"></span>
+      <button class="tema" id="tema" aria-label="Cambiar entre claro y oscuro">🌙</button></div>
+  </header>
+
+  <main>
+    <h2 id="instruccion"></h2>
+    <div class="aviso oculto" id="sin-portero">🧤 Ningún portero de titular</div>
+    <div class="jugadores" id="convocados"></div>
+  </main>
+
+  <footer><button id="listo" disabled></button></footer>
+</div>
+
+<script>
+  // La convocatoria de Fútbol 11, el peor caso: 18 convocados. Los porteros, por su demarcación en la plantilla.
+  const convocados = [[1,'Marcos'],[2,'Álex'],[3,'Jorge'],[4,'Hugo'],[5,'Rubén'],[6,'Adrián'],[7,'Dani'],[8,'Mario'],[9,'Pablo'],
+    [10,'Iker'],[11,'Lucas'],[12,'Leo'],[13,'Saúl'],[14,'Óscar'],[15,'Nico'],[16,'Gael'],[17,'Bruno'],[18,'Teo']];
+  const porteros = [1, 13];
+  const JUEGAN = 11;   // de la modalidad del equipo: 11 en F11, 7 en F7
+  let titulares = [];
+  const $ = (id) => document.getElementById(id);
+
+  function pintar() {
+    const n = titulares.length, lleno = n === JUEGAN;
+    $('convocados').innerHTML = convocados.map(([d, nom]) => {
+      const t = titulares.includes(d);
+      return `<button class="jug${porteros.includes(d) ? ' portero' : ''}${t ? ' titular' : ''}" data-jug="${d}"
+        ${lleno && !t ? 'disabled' : ''}><b>${d}</b><span>${nom}</span>${t ? '<small>titular</small>' : ''}</button>`;
+    }).join('');
+    $('cuenta').textContent = `${n}/${JUEGAN}`;
+    $('cuenta').classList.toggle('completa', lleno);
+    $('instruccion').textContent = lleno ? 'Completo. Para cambiar a uno, quítalo primero' : `Toca a los ${JUEGAN} titulares · el resto, al banquillo`;
+    // Sin portero no se bloquea (puede no tener la demarcación puesta), pero se avisa.
+    $('sin-portero').classList.toggle('oculto', !(lleno && !titulares.some((d) => porteros.includes(d))));
+    $('listo').disabled = !lleno;
+    $('listo').textContent = lleno ? 'Al partido →' : `Faltan ${JUEGAN - n}`;
+  }
+
+  document.addEventListener('click', (ev) => {
+    const j = ev.target.closest('[data-jug]'); if (!j) return;
+    const d = Number(j.dataset.jug);
+    titulares = titulares.includes(d) ? titulares.filter((x) => x !== d) : titulares.concat(d);
+    pintar();
+  });
+  // A la principal, con el reloj sin empezar: allí está «▶ Comienzo 1ª parte».
+  $('listo').onclick = () => {
+    const texto = `✓ Titulares: ${titulares.length} · banquillo: ${convocados.length - titulares.length}`;
+    location.href = `1-principal.html?fase=antes&grabado=${encodeURIComponent(texto)}`;
+  };
+
+  function ponerTema(t) {
+    document.documentElement.dataset.tema = t;
+    $('tema').textContent = t === 'oscuro' ? '☀️' : '🌙';
+    try { localStorage.setItem('tema', t); } catch {}
+  }
+  let guardado = null; try { guardado = localStorage.getItem('tema'); } catch {}
+  ponerTema(guardado ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro'));
+  $('tema').onclick = () => ponerTema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro');
+
+  pintar();
+</script>
+</body>
+</html>
