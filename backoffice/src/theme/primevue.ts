@@ -27,10 +27,19 @@ const secondary = {
 // Los botones grandes del directo (AD.9, maqueta 1): el rival en rojo, la tarjeta en amarillo y el cambio en azul; el
 // gol nuestro es el principal. Salen como --p-directo-rival, --p-directo-tarjeta, --p-directo-cambio y el texto encima,
 // --p-directo-sobre (y --p-directo-sobre-tarjeta en el amarillo, siempre oscuro). En claro, tonos oscuros con texto
-// blanco; en oscuro, claros con texto oscuro, como en la maqueta.
+// blanco; en oscuro, claros con texto oscuro, como en la maqueta. Y un tono por sección en el detalle del gol («cómo»),
+// para encontrar cada una de un vistazo: el tipo de jugada en violeta, la zona en verde azulado, la parte del cuerpo en
+// naranja y los lados en celeste (--p-directo-jugada, --p-directo-zona, --p-directo-cuerpo, --p-directo-lado), con el
+// mismo texto encima, --p-directo-sobre.
 const live = {
-  claro: { rival: '{red.700}', tarjeta: '{yellow.400}', cambio: '{blue.700}', sobre: '{surface.0}', sobreTarjeta: '{surface.900}' },
-  oscuro: { rival: '{red.400}', tarjeta: '{yellow.300}', cambio: '{blue.300}', sobre: '{surface.950}', sobreTarjeta: '{surface.950}' },
+  claro: {
+    rival: '{red.700}', tarjeta: '{yellow.400}', cambio: '{blue.700}', sobre: '{surface.0}', sobreTarjeta: '{surface.900}',
+    jugada: '{violet.700}', zona: '{teal.700}', cuerpo: '{orange.700}', lado: '{sky.700}',
+  },
+  oscuro: {
+    rival: '{red.400}', tarjeta: '{yellow.300}', cambio: '{blue.300}', sobre: '{surface.950}', sobreTarjeta: '{surface.950}',
+    jugada: '{violet.300}', zona: '{teal.300}', cuerpo: '{orange.300}', lado: '{sky.300}',
+  },
 }
 
 // Aura con la paleta encima (plan R1, decisión 7). Lo que la paleta no dice —los colores de los estados, los
