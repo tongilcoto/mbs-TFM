@@ -301,7 +301,7 @@ LLD (`D-25`).
 Cada cierre escribe su detalle en su plan y su lección al final de este fichero, y **eso no basta**: la auditoría
 002 (`A-8`·H-51) encontró *"F10 en curso"* cuatro secciones por encima de *"F10 entregada"*, y el README parado
 en F8 con seis cifras viejas. La deriva cae siempre en lo que el cierre no tiene delante, así que el cierre no se
-da por hecho sin estos cinco pasos:
+da por hecho sin estos seis pasos:
 
 1. **El recuento, medido y no copiado**: `REQUIRE_DB=1 swift test --xunit-output /tmp/x.xml`, y el total
    **leído del XML** (`grep -c '<testcase ' /tmp/x-swift-testing.xml`), no de la línea de resumen (H-07).
@@ -314,6 +314,13 @@ da por hecho sin estos cinco pasos:
    que se tocaron: `grep -rn "<cifra vieja>" AGENTS.md backend/*.md docs/ backend/Sources backend/Tests`. Sirve para
    tests, migraciones, operaciones del `filter`, motivos de `IngestionSkip.Reason`, códigos `Problem` afirmados…
    Una cifra que va acompañada de *"los N que faltan"* se mueve **con** ella.
+6. **Si la fase tocó el puerto de federación, o lee algo que publica la federación** (un fichero de datos por
+   federación, una regla sobre nombres u horas…): la **cabecera de `FederationClient.swift`** (quién llama y las
+   promesas), la **[guía de alta](./docs/API_y_BBDD%20Guia-Alta-Federacion-001.md)** (sus métodos, sus pasos y su
+   §10), el **catálogo de capacidades** de `FederationCode`, y la pregunta *¿vale para cualquier federación, o
+   solo para la RFFM?*. La auditoría 003 (A-19, A-23) encontró cinco hallazgos con esta misma causa: tres métodos
+   que escribieron sus promesas solo en su comentario, una capacidad que nadie declaró y dos datos de la RFFM
+   convertidos en regla del núcleo (H-104, H-105, H-115, H-121, H-122).
 
 Las cifras de un registro fechado (*"Hecho el …: 537 → 539 tests"*) **no se tocan**: son historia y son
 correctas. Lo que se actualiza es lo que dice *"hoy"*.

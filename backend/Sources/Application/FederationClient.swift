@@ -6,13 +6,20 @@ public import enum Domain.Modality
 /// Puerto de salida hacia la API de la federación (§4.3, §5.6).
 ///
 /// Lo implementa **un adaptador por federación** —el catálogo en código de
-/// `D-17`— y lo usan tres casos de uso, siempre a través del proveedor
-/// (`FederationClientProvider`): la **ingesta** (`IngestClubCalendars`, §2.3-b),
-/// el ***preview*** del enganche (`PreviewFederationLink`, §2.3-c) y **el
-/// enganche** mismo (`LinkTeamToFederation`, F10). Fuera de eso solo está
-/// `seed-competition`, que es herramienta y no contrato, y llama al adaptador
-/// de la RFFM directamente (A-9·H-94). Este módulo **no expone superficie
-/// HTTP propia** y **no hay proxy a la federación** (§5.6).
+/// `D-17`— y lo usan **cinco puertas**, siempre a través del proveedor
+/// (`FederationClientProvider`):
+///
+/// | Quién | Métodos |
+/// |---|---|
+/// | La **ingesta** (`IngestClubCalendars`, §2.3-b), que reparte a `IngestCalendar`, `IngestStandings`, `IngestScorers` e `IngestMatchReports` | `fetchCalendar`, `fetchStandings`, `fetchScorers`, `fetchMatchReport`, `fetchTeamRoster`, `matchPlayers` |
+/// | El ***preview*** del enganche (`PreviewFederationLink`, §2.3-c) | `coordinate(fromCalendarURL:)`, `fetchCalendar` |
+/// | **El enganche** (`LinkTeamToFederation`, F10) | `coordinate(fromCalendarURL:)`, `fetchCalendar` |
+/// | **La sincronización de la plantilla** (`SyncTeamRoster`, R6.14) | `fetchTeamRoster`, `matchPlayers` |
+/// | **Los goleadores de la liga** (`ListLeagueScorers`, `D-157`): una **lectura del BFF**, sin red | `matchLeagueScorers` |
+///
+/// Fuera de eso solo está `seed-competition`, que es herramienta y no contrato,
+/// y llama al adaptador de la RFFM directamente (A-9·H-94). Este módulo **no
+/// expone superficie HTTP propia** y **no hay proxy a la federación** (§5.6).
 ///
 /// # Lo que cada adaptador promete
 ///
@@ -47,9 +54,42 @@ public import enum Domain.Modality
 ///    reconoce y marca ese partido. Sin la marca, la racha y el resumen de la
 ///    portada no ven el descanso, y nada lo avisa. **Es condición para integrar
 ///    un conector nuevo.**
+/// 9. **La plantilla es la de hoy, y vacía es una respuesta**
+///    (`fetchTeamRoster`, `D-120`): la fuente no dice de qué temporada es, así
+///    que solo se pide para la vigente; una ficha sin jugadores no es error, y
+///    un código que no designa equipo es `coordinateNotFound`.
+/// 10. **El acta llega en nuestros tipos** (`fetchMatchReport`, `D-131`): los
+///     códigos de gol y de tarjeta traducidos, el gol en propia volteado para
+///     que sume al que lo recibe, la doble amarilla como **una** roja con
+///     `isSecondYellow`, y lo que no se entiende a `skipped`, sin adivinar. Sus
+///     dos códigos de equipo son los del calendario (promesa 3): con ellos la
+///     carga comprueba que el acta es de ese partido (`D-138`).
+/// 11. **Un acta sin cerrar es una respuesta**, no un error (`isClosed` falso,
+///     `D-133`): si se carga lo decide quien llama.
+/// 12. **Casar es del conector, y es puro** (`matchPlayers`, `D-126`;
+///     `matchLeagueScorers`, `D-157`): no lee la base ni la red, y elige una
+///     regla de `FederationPlayerMatching`. En el ranking de goleadores, que
+///     está lleno de rivales, la regla puede ser más estricta que en el acta.
 ///
 /// El detalle de cada método, campo a campo, está en la guía de alta de una
 /// federación nueva (`docs/API_y_BBDD Guia-Alta-Federacion-001.md`).
+///
+/// # Lo que el núcleo todavía no sabe preguntar a un conector
+///
+/// La auditoría 003 (A-19, A-23) encontró cuatro cosas que **un conector nuevo
+/// no puede declarar** y el núcleo da por supuestas. Están abiertas, con su
+/// dueño, en `backend/Plan de auditoría-003.md`:
+///
+/// - **Que no publica actas**: `fetchMatchReport` no tiene capacidad, y la
+///   pasada de actas la pide igual (H-115).
+/// - **Que no publica plantillas**, desde la pasada de actas: allí se pide la
+///   ficha sin mirar `providesTeamRoster` (H-115).
+/// - **Su zona horaria**: el núcleo lee las horas en `Europe/Madrid` (H-105).
+/// - **Su idioma**: el diccionario castellano de nombres se aplica a todas
+///   (H-121).
+///
+/// Y una que sí puede, pero sin que el compilador lo exija: `isRestDay` tiene
+/// valor por omisión (H-116).
 ///
 /// # Sin estado, y no es un detalle de estilo
 ///
@@ -61,19 +101,25 @@ public import enum Domain.Modality
 /// pasa**: por eso `fetchCalendar` recibe la coordenada entera y no hay `setUp`
 /// ni propiedades que recordar.
 ///
-/// # Lo que este puerto todavía no tiene
+/// # Cómo entra un método nuevo
 ///
-/// **El acta** (`D-57`), y nada más. Se añade cuando su fase la pida, no antes:
-/// una firma inventada hoy se escribiría contra un anexo y no contra un volcado.
+/// **Cuando su fase lo pida, y contra un volcado, no contra un anexo**: una
+/// firma inventada antes se escribe contra lo que alguien cree que la fuente
+/// publica.
 ///
-/// Las dos que llegaron siguieron esa regla al pie de la letra, y las dos
-/// cobraron: F7 capturó `/api/standings` **antes** de escribir la firma y lo
-/// medido cambió dos decisiones ([Anexo RFFM §F.18]); F8 hizo lo propio con
-/// `/api/scorers` y encontró que **no se comporta como su vecina** —exige los dos
-/// códigos y valida que sean pareja ([Anexo RFFM §F.19])—, que es justo lo que se
-/// habría dado por hecho copiando.
+/// Los que llegaron siguieron esa regla, y cobró: F7 capturó `/api/standings`
+/// **antes** de escribir la firma y lo medido cambió dos decisiones
+/// ([Anexo RFFM §F.18]); F8 hizo lo propio con `/api/scorers` y encontró que
+/// **no se comporta como su vecina** —exige los dos códigos y valida que sean
+/// pareja ([Anexo RFFM §F.19])—, que es justo lo que se habría dado por hecho
+/// copiando. La plantilla (R6.14) y el acta (R7.11) entraron con sus volcados
+/// en `Tests/FederationTests/Fixtures/`.
 ///
-/// > ⚠️ **Antes de añadir el segundo método, leer F6-bis del Plan de desarrollo.**
+/// **Y al cerrar la fase que añade un método**, tres sitios que el cierre no
+/// toca solo: **esta cabecera** (la tabla de quién llama y las promesas), **la
+/// guía de alta** y **el catálogo de capacidades** de `FederationCode` (A-23).
+///
+/// > ⚠️ **Antes de añadir un método, leer F6-bis del Plan de desarrollo.**
 /// > El bloque `A-1` de la auditoría midió este puerto contra el volcado de la FCF
 /// > y el resultado se parte en dos: `FederationMatch` y `FederationTeamRef`
 /// > aguantan **campo a campo**, y el **sobre** de `FederationCalendar` estaba
