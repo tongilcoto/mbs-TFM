@@ -773,6 +773,8 @@ su script vigila a los tres siguientes.
 
 1. **H-107**: ¿los dos lectores de ficheros de configuración salen de `Storage` a un target propio, o se
    reescribe la cabecera de `Storage` como *"lo que lee y escribe disco"*?
+   → **Decidido (2026-12-07): target propio.** La R16 (Supabase Storage) puede adelantarse según el cliente, y
+   ese día `Storage` tiene que ser solo fotos.
 2. **H-101**: ¿el trinquete del script como test de `swift test`, o como paso de `Tools/` que se corre a mano
    al cerrar fase, como el censo del contrato?
 3. **Ronda 2**: ¿entra en esta rama o en otra?
