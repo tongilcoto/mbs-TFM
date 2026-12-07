@@ -364,6 +364,8 @@ dominio anémico?
 | **H-115** | A-19 | **S2** · dueño: **antes del segundo conector** | **El modelo de capacidades (`D-17`) se quedó en los tres métodos de A-9, y los que llegaron después dependen de la federación sin declararlo.** `fetchMatchReport` **no tiene capacidad**: una federación que no publique actas no puede decirlo, y la pasada de actas pediría **cada partido debido, en cada pasada, para siempre**, apuntándolo como `unreadableMatchReport` (`IngestMatchReports.swift:223`). `fetchTeamRoster` **sí** tiene capacidad (`providesTeamRoster`) y `SyncTeamRoster` la comprueba (`:114`), pero **`IngestMatchReports` la llama sin mirarla** y con `try?` (`:74`), lo que además se traga los errores de verdad de la RFFM —una ficha que no llega por red pasa igual que una que no existe—. El puerto dice *"sin implementación por defecto: el adaptador que venga tiene que decir cómo lee el acta"*, así que hoy **no se puede integrar una federación sin actas** sin tocar el núcleo. Cuesta en proporción: cada método nuevo (el directo, las alineaciones…) repetirá el patrón si el primero no lo fija. | `grep -rn "providesTeamRoster\|providesScorers\|providesRoundStandings" Sources/Application` → ninguna línea en `IngestMatchReports.swift`; `grep -n "providesMatchReport" -r Sources` → nada. | Abierto | Una cuarta capacidad (`providesMatchReports`) y que las dos llamadas de `IngestMatchReports` miren la suya, como hacen sus tres hermanas |
 | **H-116** | A-19 | **S3** | **La promesa 8 —*"es condición para integrar un conector nuevo"*— la sostiene un valor por omisión que dice lo contrario.** `FederationMatch.init(…, isRestDay: Bool = false)`: un adaptador que no sepa del descanso compila y entrega `false`, que es exactamente el fallo que la cabecera describe (*"sin la marca, la racha y el resumen no ven el descanso, y nada lo avisa"*). Es el criterio de `D-61` —*la integridad en el sistema de tipos, no en la disciplina*— al revés. | `git diff 06076c2..HEAD -- Sources/Application/FederationClient.swift` muestra `isRestDay: Bool = false`. | Abierto | Quitar el valor por omisión: el compilador obliga a cada adaptador a decidir |
 | **H-117** | A-19 | **S4** — lo que se sostiene, para no volver a medirlo | **Lo agnóstico, que es casi todo.** Los catálogos que cruzan el puerto (`Modality`, `TeamCategory`, `Gender`, `CardType`, `GoalPlayType`, `GoalZone`) son vocabulario del fútbol federado español, **no** de la RFFM, y los códigos propios de ésta (`"101"` → penalti, `"100"` + segunda amarilla → roja…) se traducen **dentro del adaptador** (`RFFMMatchReportParser`, `D-131`). **La coordenada no ha cambiado desde A-9**, así que su veredicto sigue en pie. **Casar jugadores es del conector** (`D-126`, `D-157`) y es puro: `ListLeagueScorers` usa el puerto sin red. **`seed-competition`** sigue siendo herramienta (README, semillas, e2e; ningún camino de producción): H-94 aguanta. **`"Grupo Único"` y `"Sin división"`** son el rótulo por omisión **del producto**, que está en español, no vocabulario de la RFFM (la FCF publica `"GRUP 1"`); lo único reprochable es que estén copiados en dos casos de uso. **Sobre la FCF, lo que se puede decir sin volcado**: su web nueva publica `CODACTA`, `CODEQUIPO` y `codjugador` como identificadores opacos ([Anexo FCF], el volcado de `/api/competition/partidos` y el de goleadores), así que las firmas de un solo id de `fetchMatchReport` y `fetchTeamRoster` **son plausibles**; **no hay volcado** de acta ni de plantilla de la FCF, y por AGENTS.md eso no se rellena de memoria. | Lecturas y `grep` de la nota de cierre de A-19. | — | — |
+| **H-118** | A-21 | **S3** *documental* | **`Application` tiene dos convenciones de fichero y ninguna está escrita.** Hasta la R5, un fichero por caso de uso (`GetRound.swift`, `ListSeasons.swift`…); desde la R6, uno por recurso con su CRUD dentro (`Goals.swift`, `Cards.swift`, `Absences.swift`, `Players.swift`…): **67 casos de uso en 35 ficheros**, 12 de ellos plurales. Lo segundo es razonable, pero sin escribirlo cada rebanada elige, y ya hay un caso perdido: **`GetMatch` —la cabecera del acta— vive en `Appearances.swift`**, donde nadie lo buscaría. | Inventario de A-21 (*script* sobre `public func execute` por fichero); `grep -rn "struct GetMatch" Sources/Application`. | Abierto | Una línea en AGENTS.md (*un fichero por recurso; el de un solo caso de uso, con su nombre*) y `GetMatch` a su fichero |
+| **H-119** | A-21 | **S4** — lo que se sostiene, para no volver a medirlo | **El núcleo del BFF es de casos de uso con Dominio rico, y es agnóstico.** Los invariantes de cada entidad del directo están en el Dominio (29 `throw` en `MatchReport.swift` —`Goal`, `Card`, `Appearance`—, 4 en `Substitution`); los casos de uso lanzan **existencia** (`*NotFound`) y las reglas **entre agregados** que necesitan datos cargados —quién está en el campo en el minuto X (`Substitutions.swift:130-136`), si el equipo juega ese partido (`Goals.swift:196`)—, tipadas como `DomainError` para que salgan como 422 igual que las otras. **Las estadísticas se calculan en el Dominio**, puras (`Domain/PlayerStatistics.swift`, `Domain/TeamStatistics.swift`), con lo que cargan los casos de uso; `Persistence` no tiene un `SUM` ni un `GROUP BY` de estadística. **Lo que depende de la federación, en datos y no en código**: las duraciones por `(federación, modalidad, categoría)` en `duraciones-partido.txt` (`D-145`, `D-158`) y los tramos de sanción por competición, que pone el club (`D-50`, `D-51`). **Las operaciones que dependen del adaptador se condicionan o degradan**: `syncTeamRoster` mira `providesTeamRoster`, `listLeagueScorers` devuelve filas sin casar si no hay adaptador, la clasificación se calcula si no se puede pedir (`D-15`). El único literal de federación fuera del catálogo es el `switch` exhaustivo de `toContract()` (`ClubHandler.swift:168`), que es el que la cabecera de `FederationCode` prevé. | Los `grep` y el inventario de la nota de cierre de A-21. | — | — |
 
 *Sospechas registradas al preparar el plan (2026-12-07), sin severidad hasta que su bloque las confirme:*
 
@@ -514,6 +516,19 @@ descuido de un método: es que **ningún cierre de fase tiene un paso que diga "
 estas tres cosas"**. AGENTS.md tiene la lista *«Al cerrar una fase: los sitios que el cierre no toca solo»*;
 ahí es donde falta la línea.
 
+### Nota de cierre de A-21 · ¿casos de uso con Dominio rico, o servicios CRUD? (2026-12-07)
+
+**Casos de uso con Dominio rico.** Un S3 documental (H-118) y un S4 (H-119). **Cero S1.**
+
+**La pista de §5 —10.260 líneas en `Application` contra 6.740 en el Dominio— no era anemia.** Lo que
+engorda `Application` es **cargar**: cada caso de uso del directo junta partido, competición, temporada,
+equipos y jugadores antes de dejar decidir al Dominio, y lo hace con las comprobaciones de existencia que
+dan los 404. Las decisiones están abajo.
+
+**Agnosticismo del BFF.** La columna *¿Agnóstica?* de §6-bis-A queda rellena: **todas sí**, con dos
+salvedades que no son del BFF sino heredadas — la hora (H-105) en las operaciones que comparan días, y lo
+que la ingesta no sabe declarar (H-115) en las que la disparan.
+
 ---
 
 ## 6-bis. La matriz de operaciones
@@ -524,70 +539,70 @@ Rellenada por A-16 con un script sobre `Sources/HTTPAdapter` (sigue un nivel de 
 
 | Operación | Tramo | Handler | Caso de uso | Puertos | Handler solo traduce | Validación en su capa | ¿Agnóstica? | Hallazgos |
 |---|---|---|---|---|---|---|---|---|
-| `getClub` | BFF | `ClubHandler` | `GetClub` | clubs | sí | sí | | |
-| `updateClub` | BFF | `ClubHandler` | `UpdateClub` | clubs | sí | sí | | |
-| `listIngestionRuns` | BFF (lee la ingesta) | `IngestionHandler` | **ninguno** (H-102) | competitions, ingestionRuns | **No** (H-102) | sí | | |
-| `triggerIngestion` | Ingesta (disparador) | `IngestionHandler` | `IngestClubCalendars` | background, clock, durations, federationClients, ids, inFlight, logger, names | Traduce + política síncrono/`202` y deduplicado (→ A-18) | sí | | |
-| `previewFederationLink` | BFF → federación | `FederationLinkHandler` | `PreviewFederationLink` | federationClients | sí | sí | | |
-| `linkTeamToFederation` | BFF → encola ingesta | `FederationLinkHandler` | `IngestClubCalendars`, `LinkTeamToFederation` | background, clock, durations, federationClients, ids, logger, names | sí | sí | | |
-| `listSeasons` | BFF | `SeasonHandler` | `ListSeasons` | seasons, clock | sí | sí | | |
-| `listCompetitions` | BFF | `CompetitionHandler` | `ListCompetitions` | competitions, ingestionRuns, clock | sí | sí | | |
-| `getCompetition` | BFF | `CompetitionHandler` | `GetCompetition` | competitions, ingestionRuns, clock | sí | sí | | |
-| `updateCompetition` | BFF | `CompetitionHandler` | `UpdateCompetition` | competitions, ingestionRuns, clock | sí | sí | | |
-| `getSanctionBrackets` | BFF | `SanctionBracketHandler` | `GetSanctionBrackets` | competitions, sanctionBrackets | sí | sí | | |
-| `replaceSanctionBrackets` | BFF | `SanctionBracketHandler` | `ReplaceSanctionBrackets` | competitions, sanctionBrackets | sí | sí | | |
-| `listLeagueScorers` | BFF → conector (puro) | `LeagueScorerHandler` | `ListLeagueScorers` | clubs, competitions, leagueScorers, playerProfiles, players, federationClients | sí | sí | | |
-| `getTeamPerformance` | BFF | `TeamStatisticsHandler` | `GetTeamPerformance`, `TeamStatisticsRepositories` | goals, matches, rounds, seasons, teamRegistrations, teams, clock | sí | sí | | |
-| `getTeamGoalBreakdown` | BFF | `TeamStatisticsHandler` | `GetTeamGoalBreakdown`, `TeamStatisticsRepositories` | goals, matches, rounds, seasons, teamRegistrations, teams | sí | sí | | |
-| `listTeamPlayerStats` | BFF | `PlayerStatisticsHandler` | `ListTeamPlayerStats`, `PlayerStatisticsRepositories` | appearances, cards, clubs, goals, matches, opponentClubs, players, sanctionBrackets, seasons, teamRegistrations, teams | sí | sí | | |
-| `getPlayerStats` | BFF | `PlayerStatisticsHandler` | `GetPlayerStats`, `PlayerStatisticsRepositories` | appearances, cards, clubs, goals, matches, opponentClubs, players, sanctionBrackets, seasons, teamRegistrations, teams | sí | sí | | |
-| `listSanctionNotices` | BFF | `SanctionNoticeHandler` | `ListSanctionNotices`, `SanctionNoticeRepositories` | absences, cards, clubs, matches, opponentClubs, players, sanctionBrackets, teams | sí | sí | | |
-| `listSeasonRegistrations` | BFF | `TeamRegistrationHandler` | `CompetitionSummaries`, `ListSeasonRegistrations` | clubs, matches, opponentClubs, rounds, seasons, standingRows, teamRegistrations, teams | sí | sí | | |
-| `createSeason` | BFF | `SeasonHandler` | `CreateSeason` | seasons, clock, ids | sí | sí | | |
-| `createTeam` | BFF | `TeamHandler` | `CreateTeam` | clubs, seasons, teamRegistrations, teams, clock, ids | sí | sí | | |
-| `getTeam` | BFF | `TeamHandler` | `GetTeam` | clubs, opponentClubs, teams | sí | sí | | |
-| `getTeamRegistration` | BFF | `TeamRegistrationHandler` | `CompetitionSummaries`, `GetTeamRegistration` | clubs, matches, opponentClubs, rounds, seasons, standingRows, teamRegistrations, teams | sí | sí | | |
-| `listRounds` | BFF | `RoundHandler` | `ListRounds` | competitions, rounds, clock | sí | sí | | |
-| `getRound` | BFF | `RoundHandler` | `GetRound` | rounds, clock | sí | sí | | |
-| `getStanding` | BFF | `StandingHandler` | `GetStanding` | clubs, matches, opponentClubs, rounds, standingRows, teams | sí | sí | | |
-| `listMatches` | BFF | `MatchHandler` | `ListMatches` | clubs, competitions, matches, opponentClubs, rounds, seasons, standingRows, teams | sí | Ámbito: H-109 | | |
-| `listPlayers` | BFF | `PlayerHandler` | `ListPlayers` | playerProfiles, players, seasons, teams | sí | sí | | |
-| `getPlayer` | BFF | `PlayerHandler` | `GetPlayer` | playerProfiles, players | sí | sí | | |
-| `createPlayer` | BFF | `PlayerHandler` | `CreatePlayer` | playerProfiles, players, seasons, teamRegistrations, teams, clock, ids | sí | sí | | |
-| `updatePlayer` | BFF | `PlayerHandler` | `UpdatePlayer` | playerProfiles, players, seasons, clock | sí | sí | | |
-| `deletePlayer` | BFF | `PlayerHandler` | `DeletePlayer` | players, seasons, clock | sí | sí | | |
-| `searchPlayerProfiles` | BFF | `PlayerHandler` | `SearchPlayerProfiles` | clubs, opponentClubs, playerProfiles, players, seasons, teams | sí | sí | | |
-| `uploadPlayerPhoto` | BFF | `PhotoHandler` | `UploadPlayerPhoto` | clock, ids, photos, sanitizer | sí | sí | | |
-| `deletePlayerPhoto` | BFF | `PhotoHandler` | `DeletePlayerPhoto` | clock, photos | sí | sí | | |
-| `getPlayerPhotoFile` | BFF | `PhotoHandler` | `GetPlayerPhotoFile` | clock, photos | sí | sí | | |
-| `syncTeamRoster` | BFF → federación | `TeamRegistrationHandler` | `SyncTeamRoster` | clock, federationClients, ids, names | sí | sí | | |
-| `recordClockMark` | BFF | `AppearanceHandler` | `LiveMinutes`, `RecordClockMark` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | sí | sí | | |
-| `getMatch` | BFF | `AppearanceHandler` | `GetMatch` | appearances, clubs, competitions, matches, opponentClubs, rounds, seasons, standingRows, teams, clock, durations | sí | sí | | |
-| `listAppearances` | BFF | `AppearanceHandler` | `ListAppearances` | appearances, matches, players, teams | sí | Ámbito: H-109 | | |
-| `getAppearance` | BFF | `AppearanceHandler` | `GetAppearance` | appearances, matches | sí | sí | | |
-| `createAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `CreateAppearance` | appearances, competitions, matches, players, seasons, teams, clock, ids | sí | sí | | |
-| `updateAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `UpdateAppearance` | appearances, competitions, matches, players, seasons, teams, clock | sí | sí | | |
-| `deleteAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `DeleteAppearance` | appearances, competitions, matches, players, seasons, teams | sí | sí | | |
-| `listGoals` | BFF | `GoalHandler` | `ListGoals` | goals, matches, players, seasons, teams | sí | Ámbito: H-109 | | |
-| `getGoal` | BFF | `GoalHandler` | `GetGoal` | goals | sí | sí | | |
-| `createGoal` | BFF | `GoalHandler` | `CreateGoal`, `GoalRepositories` | competitions, goals, matches, players, seasons, teams, clock, ids | sí | sí | | |
-| `updateGoal` | BFF | `GoalHandler` | `GoalRepositories`, `UpdateGoal` | competitions, goals, matches, players, seasons, teams, clock | sí | sí | | |
-| `deleteGoal` | BFF | `GoalHandler` | `DeleteGoal`, `GoalRepositories` | competitions, goals, matches, players, seasons, teams | sí | sí | | |
-| `listCards` | BFF | `CardHandler` | `ListCards` | cards, matches, players, teams | sí | Ámbito: H-109 | | |
-| `getCard` | BFF | `CardHandler` | `GetCard` | cards | sí | sí | | |
-| `createCard` | BFF | `CardHandler` | `CardRepositories`, `CreateCard` | cards, competitions, matches, players, seasons, teams, clock, ids | sí | sí | | |
-| `updateCard` | BFF | `CardHandler` | `CardRepositories`, `UpdateCard` | cards, competitions, matches, players, seasons, teams, clock | sí | sí | | |
-| `listSubstitutions` | BFF | `SubstitutionHandler` | `ListSubstitutions`, `SubstitutionRepositories` | appearances, cards, competitions, matches, seasons, substitutions, teams | sí | sí | | |
-| `createSubstitution` | BFF | `SubstitutionHandler` | `CreateSubstitution`, `LiveMinutes`, `SubstitutionRepositories` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations, ids | sí | sí | | |
-| `updateSubstitution` | BFF | `SubstitutionHandler` | `LiveMinutes`, `SubstitutionRepositories`, `UpdateSubstitution` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | sí | sí | | |
-| `deleteSubstitution` | BFF | `SubstitutionHandler` | `DeleteSubstitution`, `LiveMinutes`, `SubstitutionRepositories` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | sí | sí | | |
-| `deleteCard` | BFF | `CardHandler` | `CardRepositories`, `DeleteCard` | cards, competitions, matches, players, seasons, teams | sí | sí | | |
-| `listTeamReinforcements` | BFF | `ReinforcementHandler` | `ListTeamReinforcements` | appearances, clubs, matches, opponentClubs, playerProfiles, players, rounds, seasons, teamRegistrations, teams | sí | sí | | |
-| `listAbsences` | BFF | `AbsenceHandler` | `CheckSanctionCards`, `ListAbsences` | absences, players, seasons, teams, clock | sí | Ámbito: H-109 | | |
-| `getAbsence` | BFF | `AbsenceHandler` | `CheckSanctionCards`, `GetAbsence` | absences, clock | sí | sí | | |
-| `updateAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `CheckSanctionCards`, `UpdateAbsence` | absences, cards, players, seasons, clock | sí | sí | | |
-| `deleteAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `DeleteAbsence` | absences, cards, players, seasons | sí | sí | | |
-| `createAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `CheckSanctionCards`, `CreateAbsence` | absences, cards, players, seasons, clock, ids | sí | sí | | |
+| `getClub` | BFF | `ClubHandler` | `GetClub` | clubs | sí | sí | Sí | |
+| `updateClub` | BFF | `ClubHandler` | `UpdateClub` | clubs | sí | sí | Sí | |
+| `listIngestionRuns` | BFF (lee la ingesta) | `IngestionHandler` | **ninguno** (H-102) | competitions, ingestionRuns | **No** (H-102) | sí | Sí | |
+| `triggerIngestion` | Ingesta (disparador) | `IngestionHandler` | `IngestClubCalendars` | background, clock, durations, federationClients, ids, inFlight, logger, names | Traduce + política síncrono/`202` y deduplicado (→ A-18) | sí | Hereda H-115 y H-105 | |
+| `previewFederationLink` | BFF → federación | `FederationLinkHandler` | `PreviewFederationLink` | federationClients | sí | sí | Sí (coordenada, A-9) | |
+| `linkTeamToFederation` | BFF → encola ingesta | `FederationLinkHandler` | `IngestClubCalendars`, `LinkTeamToFederation` | background, clock, durations, federationClients, ids, logger, names | sí | sí | Sí; encola ingesta (H-115) | |
+| `listSeasons` | BFF | `SeasonHandler` | `ListSeasons` | seasons, clock | sí | sí | Sí, salvo la hora (H-105) | |
+| `listCompetitions` | BFF | `CompetitionHandler` | `ListCompetitions` | competitions, ingestionRuns, clock | sí | sí | Sí | |
+| `getCompetition` | BFF | `CompetitionHandler` | `GetCompetition` | competitions, ingestionRuns, clock | sí | sí | Sí | |
+| `updateCompetition` | BFF | `CompetitionHandler` | `UpdateCompetition` | competitions, ingestionRuns, clock | sí | sí | Sí | |
+| `getSanctionBrackets` | BFF | `SanctionBracketHandler` | `GetSanctionBrackets` | competitions, sanctionBrackets | sí | sí | Sí | |
+| `replaceSanctionBrackets` | BFF | `SanctionBracketHandler` | `ReplaceSanctionBrackets` | competitions, sanctionBrackets | sí | sí | Sí | |
+| `listLeagueScorers` | BFF → conector (puro) | `LeagueScorerHandler` | `ListLeagueScorers` | clubs, competitions, leagueScorers, playerProfiles, players, federationClients | sí | sí | Sí (degrada sin adaptador; sin filas si no hay `providesScorers`) | |
+| `getTeamPerformance` | BFF | `TeamStatisticsHandler` | `GetTeamPerformance`, `TeamStatisticsRepositories` | goals, matches, rounds, seasons, teamRegistrations, teams, clock | sí | sí | Sí | |
+| `getTeamGoalBreakdown` | BFF | `TeamStatisticsHandler` | `GetTeamGoalBreakdown`, `TeamStatisticsRepositories` | goals, matches, rounds, seasons, teamRegistrations, teams | sí | sí | Sí | |
+| `listTeamPlayerStats` | BFF | `PlayerStatisticsHandler` | `ListTeamPlayerStats`, `PlayerStatisticsRepositories` | appearances, cards, clubs, goals, matches, opponentClubs, players, sanctionBrackets, seasons, teamRegistrations, teams | sí | sí | Sí | |
+| `getPlayerStats` | BFF | `PlayerStatisticsHandler` | `GetPlayerStats`, `PlayerStatisticsRepositories` | appearances, cards, clubs, goals, matches, opponentClubs, players, sanctionBrackets, seasons, teamRegistrations, teams | sí | sí | Sí | |
+| `listSanctionNotices` | BFF | `SanctionNoticeHandler` | `ListSanctionNotices`, `SanctionNoticeRepositories` | absences, cards, clubs, matches, opponentClubs, players, sanctionBrackets, teams | sí | sí | Sí | |
+| `listSeasonRegistrations` | BFF | `TeamRegistrationHandler` | `CompetitionSummaries`, `ListSeasonRegistrations` | clubs, matches, opponentClubs, rounds, seasons, standingRows, teamRegistrations, teams | sí | sí | Sí | |
+| `createSeason` | BFF | `SeasonHandler` | `CreateSeason` | seasons, clock, ids | sí | sí | Sí | |
+| `createTeam` | BFF | `TeamHandler` | `CreateTeam` | clubs, seasons, teamRegistrations, teams, clock, ids | sí | sí | Sí | |
+| `getTeam` | BFF | `TeamHandler` | `GetTeam` | clubs, opponentClubs, teams | sí | sí | Sí | |
+| `getTeamRegistration` | BFF | `TeamRegistrationHandler` | `CompetitionSummaries`, `GetTeamRegistration` | clubs, matches, opponentClubs, rounds, seasons, standingRows, teamRegistrations, teams | sí | sí | Sí | |
+| `listRounds` | BFF | `RoundHandler` | `ListRounds` | competitions, rounds, clock | sí | sí | Sí, salvo la hora (H-105) | |
+| `getRound` | BFF | `RoundHandler` | `GetRound` | rounds, clock | sí | sí | Sí, salvo la hora (H-105) | |
+| `getStanding` | BFF | `StandingHandler` | `GetStanding` | clubs, matches, opponentClubs, rounds, standingRows, teams | sí | sí | Sí (calculada si no hay `providesRoundStandings`, `D-15`) | |
+| `listMatches` | BFF | `MatchHandler` | `ListMatches` | clubs, competitions, matches, opponentClubs, rounds, seasons, standingRows, teams | sí | Ámbito: H-109 | Sí | |
+| `listPlayers` | BFF | `PlayerHandler` | `ListPlayers` | playerProfiles, players, seasons, teams | sí | sí | Sí | |
+| `getPlayer` | BFF | `PlayerHandler` | `GetPlayer` | playerProfiles, players | sí | sí | Sí | |
+| `createPlayer` | BFF | `PlayerHandler` | `CreatePlayer` | playerProfiles, players, seasons, teamRegistrations, teams, clock, ids | sí | sí | Sí | |
+| `updatePlayer` | BFF | `PlayerHandler` | `UpdatePlayer` | playerProfiles, players, seasons, clock | sí | sí | Sí | |
+| `deletePlayer` | BFF | `PlayerHandler` | `DeletePlayer` | players, seasons, clock | sí | sí | Sí | |
+| `searchPlayerProfiles` | BFF | `PlayerHandler` | `SearchPlayerProfiles` | clubs, opponentClubs, playerProfiles, players, seasons, teams | sí | sí | Sí | |
+| `uploadPlayerPhoto` | BFF | `PhotoHandler` | `UploadPlayerPhoto` | clock, ids, photos, sanitizer | sí | sí | Sí | |
+| `deletePlayerPhoto` | BFF | `PhotoHandler` | `DeletePlayerPhoto` | clock, photos | sí | sí | Sí | |
+| `getPlayerPhotoFile` | BFF | `PhotoHandler` | `GetPlayerPhotoFile` | clock, photos | sí | sí | Sí | |
+| `syncTeamRoster` | BFF → federación | `TeamRegistrationHandler` | `SyncTeamRoster` | clock, federationClients, ids, names | sí | sí | Sí (`providesTeamRoster`) | |
+| `recordClockMark` | BFF | `AppearanceHandler` | `LiveMinutes`, `RecordClockMark` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | sí | sí | Sí, salvo la hora (H-105); duraciones en datos | |
+| `getMatch` | BFF | `AppearanceHandler` | `GetMatch` | appearances, clubs, competitions, matches, opponentClubs, rounds, seasons, standingRows, teams, clock, durations | sí | sí | Sí, salvo la hora (H-105); duraciones en datos | |
+| `listAppearances` | BFF | `AppearanceHandler` | `ListAppearances` | appearances, matches, players, teams | sí | Ámbito: H-109 | Sí | |
+| `getAppearance` | BFF | `AppearanceHandler` | `GetAppearance` | appearances, matches | sí | sí | Sí | |
+| `createAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `CreateAppearance` | appearances, competitions, matches, players, seasons, teams, clock, ids | sí | sí | Sí | |
+| `updateAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `UpdateAppearance` | appearances, competitions, matches, players, seasons, teams, clock | sí | sí | Sí | |
+| `deleteAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `DeleteAppearance` | appearances, competitions, matches, players, seasons, teams | sí | sí | Sí | |
+| `listGoals` | BFF | `GoalHandler` | `ListGoals` | goals, matches, players, seasons, teams | sí | Ámbito: H-109 | Sí | |
+| `getGoal` | BFF | `GoalHandler` | `GetGoal` | goals | sí | sí | Sí | |
+| `createGoal` | BFF | `GoalHandler` | `CreateGoal`, `GoalRepositories` | competitions, goals, matches, players, seasons, teams, clock, ids | sí | sí | Sí | |
+| `updateGoal` | BFF | `GoalHandler` | `GoalRepositories`, `UpdateGoal` | competitions, goals, matches, players, seasons, teams, clock | sí | sí | Sí | |
+| `deleteGoal` | BFF | `GoalHandler` | `DeleteGoal`, `GoalRepositories` | competitions, goals, matches, players, seasons, teams | sí | sí | Sí | |
+| `listCards` | BFF | `CardHandler` | `ListCards` | cards, matches, players, teams | sí | Ámbito: H-109 | Sí | |
+| `getCard` | BFF | `CardHandler` | `GetCard` | cards | sí | sí | Sí | |
+| `createCard` | BFF | `CardHandler` | `CardRepositories`, `CreateCard` | cards, competitions, matches, players, seasons, teams, clock, ids | sí | sí | Sí | |
+| `updateCard` | BFF | `CardHandler` | `CardRepositories`, `UpdateCard` | cards, competitions, matches, players, seasons, teams, clock | sí | sí | Sí | |
+| `listSubstitutions` | BFF | `SubstitutionHandler` | `ListSubstitutions`, `SubstitutionRepositories` | appearances, cards, competitions, matches, seasons, substitutions, teams | sí | sí | Sí | |
+| `createSubstitution` | BFF | `SubstitutionHandler` | `CreateSubstitution`, `LiveMinutes`, `SubstitutionRepositories` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations, ids | sí | sí | Sí; duraciones en datos | |
+| `updateSubstitution` | BFF | `SubstitutionHandler` | `LiveMinutes`, `SubstitutionRepositories`, `UpdateSubstitution` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | sí | sí | Sí; duraciones en datos | |
+| `deleteSubstitution` | BFF | `SubstitutionHandler` | `DeleteSubstitution`, `LiveMinutes`, `SubstitutionRepositories` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | sí | sí | Sí; duraciones en datos | |
+| `deleteCard` | BFF | `CardHandler` | `CardRepositories`, `DeleteCard` | cards, competitions, matches, players, seasons, teams | sí | sí | Sí | |
+| `listTeamReinforcements` | BFF | `ReinforcementHandler` | `ListTeamReinforcements` | appearances, clubs, matches, opponentClubs, playerProfiles, players, rounds, seasons, teamRegistrations, teams | sí | sí | Sí | |
+| `listAbsences` | BFF | `AbsenceHandler` | `CheckSanctionCards`, `ListAbsences` | absences, players, seasons, teams, clock | sí | Ámbito: H-109 | Sí, salvo la hora (H-105) | |
+| `getAbsence` | BFF | `AbsenceHandler` | `CheckSanctionCards`, `GetAbsence` | absences, clock | sí | sí | Sí, salvo la hora (H-105) | |
+| `updateAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `CheckSanctionCards`, `UpdateAbsence` | absences, cards, players, seasons, clock | sí | sí | Sí, salvo la hora (H-105) | |
+| `deleteAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `DeleteAbsence` | absences, cards, players, seasons | sí | sí | Sí | |
+| `createAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `CheckSanctionCards`, `CreateAbsence` | absences, cards, players, seasons, clock, ids | sí | sí | Sí, salvo la hora (H-105) | |
 
 **B. El puerto de federación** (A-19).
 
@@ -613,7 +628,7 @@ Rellenada por A-16 con un script sobre `Sources/HTTPAdapter` (sigue un nivel de 
 | A-20 | **Cerrado** 2026-12-07 — H-109…H-111 (y H-102 confirmado), cero S1. **La premisa de §1 no salta** |
 | A-18 | **Cerrado** 2026-12-07 — H-112…H-114, cero S1 |
 | A-19 | **Cerrado** 2026-12-07 — H-115…H-117 (H-104 ampliado, H-105 a S2), cero S1 |
-| A-21 | Pendiente |
+| A-21 | **Cerrado** 2026-12-07 — H-118, H-119, cero S1 |
 | A-22 | Pendiente |
 | A-23 | Pendiente |
 
