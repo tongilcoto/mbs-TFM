@@ -15,7 +15,7 @@ import {
 } from '../support/acta.ts'
 import { categoryLabels, currentSeason, type Team } from '../support/invented.ts'
 import { absent, becomes, contains, shows, SHORT_WAIT_MS } from '../support/look.ts'
-import { addPlayer, shownName, type ScenarioPlayer } from '../support/players.ts'
+import { addPlayer, positionNames, positions, shownName, type ScenarioPlayer } from '../support/players.ts'
 import type { ScenarioWorld } from '../support/world.ts'
 import { addLoadedMatch, matchNamed, openActa, theMatch } from './acta.steps.ts'
 import { theTeam } from './portada.steps.ts'
@@ -588,4 +588,34 @@ Then(/^lo apuntado tiene al jugador convocado sin minutos(, sin minutos)?$/, asy
 Then('lo apuntado tiene al refuerzo, convocado sin minutos, con el equipo del partido', async function (this: ScenarioWorld) {
   const teamId = theTeam(this).id
   await storedAs(this, this.data.acta.reinforcement!, 'convocado sin minutos con el equipo del partido', (a) => isStatus('convocado_sin_minutos')(a) && a!.teamId === teamId)
+})
+
+// ── La demarcación y el titular (DW-56, DW-57) ──
+
+Given('la plantilla del equipo tiene un jugador de cada demarcación y uno sin demarcación', async function (this: ScenarioWorld) {
+  for (const position of [...positions, null]) {
+    const player = await addPlayer(this.club, this.random, theTeam(this), currentSeason(), this.data.players, { position })
+    this.data.players.push(player)
+  }
+})
+
+Then('la fila de cada jugador de la plantilla dice su demarcación, o una raya si no la tiene', async function (this: ScenarioWorld) {
+  for (const player of this.data.players.filter((p) => p.team.id === theTeam(this).id)) {
+    const expected = player.position ? positionNames[player.position] : '—'
+    await this.check(`${shownName(player.fullName)}`, () =>
+      becomes(this.page, async () => (await lineupRow(this, player).locator('td.position').innerText()).trim(), expected, 'la demarcación'),
+    )
+  }
+})
+
+When('pulso "Titular" en la fila del jugador', async function (this: ScenarioWorld) {
+  const player = thePlayer(this)
+  await lineupRow(this, player).getByRole('button', { name: `Titular, ${shownName(player.fullName)}`, exact: true }).click()
+})
+
+Then('lo apuntado tiene al jugador como titular', async function (this: ScenarioWorld) {
+  const player = thePlayer(this)
+  await this.check('titular', () =>
+    becomes(this.page, async () => (await appearancesOf(this.club, theMatch(this).id)).find((a) => a.playerId === player.id)?.starter ?? false, true, 'titular'),
+  )
 })

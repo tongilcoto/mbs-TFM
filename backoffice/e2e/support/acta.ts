@@ -63,6 +63,17 @@ export interface ActaNotes {
   filled?: Record<string, unknown>
   /** El marcador del acta, cuando el calendario aún no lo trae (D-143): el de sus goles, el local primero. */
   actaScore?: { home: number; away: number }
+  /** El directo (directo.feature): los convocados del partido de hoy y la hora de su «Comienzo 1ª parte». */
+  live?: LiveSquad
+}
+
+/** Los convocados del directo: los del campo (el portero, el primero) y los dos del banquillo. */
+export interface LiveSquad {
+  field: ScenarioPlayer[]
+  bench: ScenarioPlayer[]
+  goalkeeper: ScenarioPlayer
+  /** La hora del «Comienzo 1ª parte», si el reloj está en marcha. */
+  start?: Date
 }
 
 /** Un jugador de la plantilla y cómo lo publica la Federación. */
@@ -79,6 +90,9 @@ export interface Appearance {
   status: 'convocado_sin_minutos' | 'jugado' | 'baja_medica' | 'sancionado'
   shirtNumber: number | null
   minutes?: number | null
+  /** Titular (D-170): el que empieza en el campo; y si lo trajo el acta de la Federación. */
+  starter?: boolean
+  reportStarter?: boolean
   changedFromReport: boolean
   reportStatus?: string | null
 }
