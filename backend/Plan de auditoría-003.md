@@ -39,14 +39,17 @@ tener**, y el criterio de orden es el de siempre: **coste de descubrirlo tarde**
 
 ### El tamaño de lo que se audita
 
-| | 002 (2026-09-25) | Hoy (2026-12-07, aproximado; A-16 lo mide) |
+| | 002 (2026-09-25) | Hoy (2026-12-07, medido por A-16) |
 |---|---|---|
-| Líneas en `Sources/` (sin generados) | ~15.870 | **~31.700** |
+| Líneas en `Sources/` (sin generados) | ~15.870 | **~31.700** (535 `TestSupport`) |
 | Líneas en `Tests/` | ~18.150 | **~41.200** |
+| Tests (`REQUIRE_DB=1`, leídos del XML) | ~541 | **1.551** — 1.548 corren, 0 fallos, 3 canarios omitidos |
+| Migraciones | 17 | **35** (34 por tenant + `CreateTenants`) |
 | Operaciones implementadas | 6 de 83 | **64 de 99** |
 | Decisiones en la bitácora | hasta `D-97` | hasta **`D-170`** |
 | Ficheros en `Application` | — | **68** (~10.260 líneas) |
 | Ficheros en `HTTPAdapter` | — | **28** (~4.500 líneas) |
+| Cambio desde el cierre de 002 (`06076c2..HEAD -- Sources Tests`) | — | **292 ficheros, +41.849 / −943** |
 
 **El BFF casi no existía en la auditoría 002**: A-14 auditó la frontera HTTP con 6 operaciones para que fuese
 copiable. Se ha copiado **58 veces**. Esta es la primera vez que se mira la copia.
@@ -344,15 +347,63 @@ dominio anémico?
 
 | # | Bloque | Severidad | Hallazgo | Reproducción | Estado | Se arregla en |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| **H-101** | A-16 | **S3** | **La regla de la cabecera de `Package.swift` —*"cada target declara lo que importa"*— se incumple en ocho targets, y la receta para reauditarla es manual.** Producción: `Storage` importa `Domain` sin declararlo (desde `MatchDurationsFile` y `NameDictionaryFile`, justo los dos ficheros que no son de fotos, ver A-17·4); `App` importa `OpenAPIVapor`, que declara `HTTPAdapter` y **no** importa; `Run` importa `Vapor`; `Persistence` declara `FluentPostgresDriver` y no lo importa. Test: `TestSupport` (Fluent, FluentPostgresDriver, SQLKit, Vapor), `TenancyTests` (Vapor), `PersistenceTests` (Fluent, SQLKit, Vapor), `APITests` (Fluent, Logging, SQLKit, Storage, Vapor). Compila porque `MemberImportVisibility` restringe **miembros**, no el `import` de un módulo transitivo: es exactamente el fallo que la cabecera anuncia. | Script de A-16 sobre `swift package describe --type json` contra los `import` de cada target; cada caso confirmado con `grep`. | Abierto | Al cerrar A-17 (unas líneas de `Package.swift`). **Y la receta, a script versionado con trinquete**, como el censo del contrato de A-15·H-72: si no, se vuelve a desviar |
+| **H-102** | A-16 | **S3** · severidad a revisar en A-20 | **`listIngestionRuns` es la única de las 64 operaciones que no pasa por un caso de uso.** El handler llama a `competitions.find` e `ingestionRuns.list` y decide él la regla del ámbito (*"sin pasadas es 200 vacío; competición inexistente es 404"*). Es la operación más antigua (F6), anterior al patrón de A-14. | §6-bis-A; `grep -nE "\b(r\|repositories)\.\w+\.\w+\(" Sources/HTTPAdapter` da solo `IngestionHandler.swift:74,79`. | Abierto | A-20 decide si la regla del ámbito es de `Application` |
+| **H-103** | A-16 | *sospecha* · para A-17 | **`provision-tenant` escribe la raíz del tenant con un `ClubRecord` de `Persistence` desde `App`**, saltándose el tipo `Club` del Dominio y sus invariantes (`TenantCommands.swift:317-326`). `seed-competition` y `seed-team` construyen entidades de dominio y las guardan con repositorios, sin caso de uso. Los dos *seed* son herramienta (H-94); `provision-tenant` es **camino de producción**: así nace cada club. | Lectura; ver el inventario de conductores en la nota de cierre de A-16. | Sospecha | A-17·2/6 |
+| **H-104** | A-16 | *confirmada* · para A-19 | **La cabecera de `FederationClient` está desfasada en dos sitios, no en uno.** Además de *"todavía no tiene el acta"* con `fetchMatchReport` ya dentro, dice que el puerto lo usan **tres** casos de uso (ingesta, *preview* y enganche). Hoy son **cinco puertas** (`IngestClubCalendars` —que reparte a `IngestCalendar`, `IngestStandings`, `IngestScorers`, `IngestMatchReports`—, `PreviewFederationLink`, `LinkTeamToFederation`, `SyncTeamRoster` y `ListLeagueScorers`), y una de ellas es **una lectura del BFF** (`GET /league-scorers`, que usa `matchLeagueScorers`, puro por `D-157`). | `grep -lE "FederationClientProvider" Sources/Application/*.swift`. | Abierto | A-19 fija la severidad; la cabecera es lo que lee el autor del siguiente conector |
 
 *Sospechas registradas al preparar el plan (2026-12-07), sin severidad hasta que su bloque las confirme:*
 
 - **A-19:** la cabecera de `FederationClient` dice que el puerto no tiene el acta; `fetchMatchReport` existe.
+  → **Confirmada y ampliada por A-16: H-104.**
 - **A-17 / A-19:** `Europe/Madrid` cableado en `Domain/MadridDay.swift`, `Domain/MatchReport.swift` (×3) y
   `Application/Players.swift`.
 - **A-19:** literales `"Grupo Único"` / `"Sin división"` en dos casos de uso de `Application`.
 - **A-17:** `Persistence` importa `Tenancy`, que trae Vapor.
+
+### Nota de cierre de A-16 · el mapa medido (2026-12-07)
+
+**Cuatro hallazgos: un S3 de manifiesto (H-101), un S3 de frontera a juzgar en A-20 (H-102), una sospecha
+para A-17 (H-103) y la sospecha del plan confirmada y ampliada (H-104).** Ningún S1. La premisa de §1 no se
+toca: A-16 no es uno de sus dos bloques.
+
+**Lo que el mapa dice del BFF.** 64 de 64 operaciones resuelven el actor por la misma costura; 63 de 64 pasan
+por un caso de uso y **ninguna llama a un repositorio salvo `listIngestionRuns`**. El patrón de A-14 se ha
+copiado de verdad, al menos en su forma. Lo que el mapa **no** dice —si el handler hace algo más que
+traducir— es A-20. Dos datos para ese bloque: los handlers **componen** cada caso de uso dentro de
+`withRepositories` pasándole hasta **11 repositorios** (`listTeamPlayerStats`, `getPlayerStats`), y hay ya
+**ocho agrupadores** de repositorios en `Application` (`GoalRepositories`, `CardRepositories`,
+`AppearanceRepositories`, `AbsenceRepositories`, `SubstitutionRepositories`, `PlayerStatisticsRepositories`,
+`TeamStatisticsRepositories`, `SanctionNoticeRepositories`)
+que son la respuesta que el propio código se ha dado a ese tamaño.
+
+**Lo que el mapa dice de la ingesta.** Los conductores son siete:
+
+| Conductor | Target | Qué llama | Nota |
+|---|---|---|---|
+| `ingest` | `App` | `IngestClubCalendars` | Recorre `public.tenants` con `TenantRecord.query` — plano de control, esperado |
+| `triggerIngestion` | `HTTPAdapter` | `IngestClubCalendars` (en segundo plano) | Con `BackgroundWork` e `IngestionsInFlight` (A-18·5) |
+| `linkTeamToFederation` | `HTTPAdapter` | `LinkTeamToFederation` + encola `IngestClubCalendars` | Escritura del BFF que termina en ingesta |
+| `syncTeamRoster` | `HTTPAdapter` | `SyncTeamRoster` | El BFF hablando con la federación en la petición |
+| `seed-competition` | `App` | repositorios directos + `RFFMEndpoints` | Herramienta (H-94) |
+| `seed-team` | `App` | repositorios directos | Herramienta |
+| `provision-tenant` | `App` | SQL + `ClubRecord` directo | **Producción** (H-103) |
+
+`ingest` y `triggerIngestion` llaman al **mismo** caso de uso: la pregunta de A-18·1 se reduce a qué hacen
+**además**, no a si comparten la lógica.
+
+**Mapa de caducidad de 002.** Cuánto han cambiado desde `06076c2` los ficheros que tocó el arreglo de cada
+hallazgo, agrupado por el bloque de 003 que lo debe releer:
+
+| Hallazgos de 002 | Fichero que más cambió | Líneas | Los relee |
+|---|---|---|---|
+| H-63…H-70, H-72 (la frontera de A-14) | `ProblemMiddleware.swift` | +/−269 | **A-20** |
+| H-55, H-57, H-58, H-73, H-77 (la fila que transita, el enganche) | `FluentIngestionRepositories.swift`, `LinkTeamToFederation.swift`, `IngestionRepositories.swift` | 170 / 128 / 75 | **A-18** |
+| H-53, H-61, H-91…H-100 (el puerto) | `FederationClient.swift` | 128 | **A-19** |
+| H-81…H-84 (los `CHECK`) | `SQLHelpers.swift` | 28 | **A-22** |
+| H-59 (`launchd`) | `IngestClubCalendars.swift`, `IngestCommand.swift` | 68 / 50 | A-18 |
+
+Ninguno se reabre aquí: los reabre su bloque si lo que cambió invalida el arreglo.
 
 ---
 
@@ -360,9 +411,74 @@ dominio anémico?
 
 **A. Las operaciones del BFF** (A-16 rellena las cinco primeras columnas; A-20/A-21, el resto).
 
+Rellenada por A-16 con un script sobre `Sources/HTTPAdapter` (sigue un nivel de funciones auxiliares). *Puertos* son los repositorios que el handler pasa al caso de uso más las dependencias de `APIHandler` que toca (reloj, ids, fotos, federación…). Las 64 resuelven el actor con `actors.currentActor()`.
+
 | Operación | Tramo | Handler | Caso de uso | Puertos | Handler solo traduce | Validación en su capa | ¿Agnóstica? | Hallazgos |
 |---|---|---|---|---|---|---|---|---|
-| | | | | | | | | |
+| `getClub` | BFF | `ClubHandler` | `GetClub` | clubs | | | | |
+| `updateClub` | BFF | `ClubHandler` | `UpdateClub` | clubs | | | | |
+| `listIngestionRuns` | BFF (lee la ingesta) | `IngestionHandler` | **ninguno** (H-102) | competitions, ingestionRuns | | | | |
+| `triggerIngestion` | Ingesta (disparador) | `IngestionHandler` | `IngestClubCalendars` | background, clock, durations, federationClients, ids, inFlight, logger, names | | | | |
+| `previewFederationLink` | BFF → federación | `FederationLinkHandler` | `PreviewFederationLink` | federationClients | | | | |
+| `linkTeamToFederation` | BFF → encola ingesta | `FederationLinkHandler` | `IngestClubCalendars`, `LinkTeamToFederation` | background, clock, durations, federationClients, ids, logger, names | | | | |
+| `listSeasons` | BFF | `SeasonHandler` | `ListSeasons` | seasons, clock | | | | |
+| `listCompetitions` | BFF | `CompetitionHandler` | `ListCompetitions` | competitions, ingestionRuns, clock | | | | |
+| `getCompetition` | BFF | `CompetitionHandler` | `GetCompetition` | competitions, ingestionRuns, clock | | | | |
+| `updateCompetition` | BFF | `CompetitionHandler` | `UpdateCompetition` | competitions, ingestionRuns, clock | | | | |
+| `getSanctionBrackets` | BFF | `SanctionBracketHandler` | `GetSanctionBrackets` | competitions, sanctionBrackets | | | | |
+| `replaceSanctionBrackets` | BFF | `SanctionBracketHandler` | `ReplaceSanctionBrackets` | competitions, sanctionBrackets | | | | |
+| `listLeagueScorers` | BFF → conector (puro) | `LeagueScorerHandler` | `ListLeagueScorers` | clubs, competitions, leagueScorers, playerProfiles, players, federationClients | | | | |
+| `getTeamPerformance` | BFF | `TeamStatisticsHandler` | `GetTeamPerformance`, `TeamStatisticsRepositories` | goals, matches, rounds, seasons, teamRegistrations, teams, clock | | | | |
+| `getTeamGoalBreakdown` | BFF | `TeamStatisticsHandler` | `GetTeamGoalBreakdown`, `TeamStatisticsRepositories` | goals, matches, rounds, seasons, teamRegistrations, teams | | | | |
+| `listTeamPlayerStats` | BFF | `PlayerStatisticsHandler` | `ListTeamPlayerStats`, `PlayerStatisticsRepositories` | appearances, cards, clubs, goals, matches, opponentClubs, players, sanctionBrackets, seasons, teamRegistrations, teams | | | | |
+| `getPlayerStats` | BFF | `PlayerStatisticsHandler` | `GetPlayerStats`, `PlayerStatisticsRepositories` | appearances, cards, clubs, goals, matches, opponentClubs, players, sanctionBrackets, seasons, teamRegistrations, teams | | | | |
+| `listSanctionNotices` | BFF | `SanctionNoticeHandler` | `ListSanctionNotices`, `SanctionNoticeRepositories` | absences, cards, clubs, matches, opponentClubs, players, sanctionBrackets, teams | | | | |
+| `listSeasonRegistrations` | BFF | `TeamRegistrationHandler` | `CompetitionSummaries`, `ListSeasonRegistrations` | clubs, matches, opponentClubs, rounds, seasons, standingRows, teamRegistrations, teams | | | | |
+| `createSeason` | BFF | `SeasonHandler` | `CreateSeason` | seasons, clock, ids | | | | |
+| `createTeam` | BFF | `TeamHandler` | `CreateTeam` | clubs, seasons, teamRegistrations, teams, clock, ids | | | | |
+| `getTeam` | BFF | `TeamHandler` | `GetTeam` | clubs, opponentClubs, teams | | | | |
+| `getTeamRegistration` | BFF | `TeamRegistrationHandler` | `CompetitionSummaries`, `GetTeamRegistration` | clubs, matches, opponentClubs, rounds, seasons, standingRows, teamRegistrations, teams | | | | |
+| `listRounds` | BFF | `RoundHandler` | `ListRounds` | competitions, rounds, clock | | | | |
+| `getRound` | BFF | `RoundHandler` | `GetRound` | rounds, clock | | | | |
+| `getStanding` | BFF | `StandingHandler` | `GetStanding` | clubs, matches, opponentClubs, rounds, standingRows, teams | | | | |
+| `listMatches` | BFF | `MatchHandler` | `ListMatches` | clubs, competitions, matches, opponentClubs, rounds, seasons, standingRows, teams | | | | |
+| `listPlayers` | BFF | `PlayerHandler` | `ListPlayers` | playerProfiles, players, seasons, teams | | | | |
+| `getPlayer` | BFF | `PlayerHandler` | `GetPlayer` | playerProfiles, players | | | | |
+| `createPlayer` | BFF | `PlayerHandler` | `CreatePlayer` | playerProfiles, players, seasons, teamRegistrations, teams, clock, ids | | | | |
+| `updatePlayer` | BFF | `PlayerHandler` | `UpdatePlayer` | playerProfiles, players, seasons, clock | | | | |
+| `deletePlayer` | BFF | `PlayerHandler` | `DeletePlayer` | players, seasons, clock | | | | |
+| `searchPlayerProfiles` | BFF | `PlayerHandler` | `SearchPlayerProfiles` | clubs, opponentClubs, playerProfiles, players, seasons, teams | | | | |
+| `uploadPlayerPhoto` | BFF | `PhotoHandler` | `UploadPlayerPhoto` | clock, ids, photos, sanitizer | | | | |
+| `deletePlayerPhoto` | BFF | `PhotoHandler` | `DeletePlayerPhoto` | clock, photos | | | | |
+| `getPlayerPhotoFile` | BFF | `PhotoHandler` | `GetPlayerPhotoFile` | clock, photos | | | | |
+| `syncTeamRoster` | BFF → federación | `TeamRegistrationHandler` | `SyncTeamRoster` | clock, federationClients, ids, names | | | | |
+| `recordClockMark` | BFF | `AppearanceHandler` | `LiveMinutes`, `RecordClockMark` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | | | | |
+| `getMatch` | BFF | `AppearanceHandler` | `GetMatch` | appearances, clubs, competitions, matches, opponentClubs, rounds, seasons, standingRows, teams, clock, durations | | | | |
+| `listAppearances` | BFF | `AppearanceHandler` | `ListAppearances` | appearances, matches, players, teams | | | | |
+| `getAppearance` | BFF | `AppearanceHandler` | `GetAppearance` | appearances, matches | | | | |
+| `createAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `CreateAppearance` | appearances, competitions, matches, players, seasons, teams, clock, ids | | | | |
+| `updateAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `UpdateAppearance` | appearances, competitions, matches, players, seasons, teams, clock | | | | |
+| `deleteAppearance` | BFF | `AppearanceHandler` | `AppearanceRepositories`, `DeleteAppearance` | appearances, competitions, matches, players, seasons, teams | | | | |
+| `listGoals` | BFF | `GoalHandler` | `ListGoals` | goals, matches, players, seasons, teams | | | | |
+| `getGoal` | BFF | `GoalHandler` | `GetGoal` | goals | | | | |
+| `createGoal` | BFF | `GoalHandler` | `CreateGoal`, `GoalRepositories` | competitions, goals, matches, players, seasons, teams, clock, ids | | | | |
+| `updateGoal` | BFF | `GoalHandler` | `GoalRepositories`, `UpdateGoal` | competitions, goals, matches, players, seasons, teams, clock | | | | |
+| `deleteGoal` | BFF | `GoalHandler` | `DeleteGoal`, `GoalRepositories` | competitions, goals, matches, players, seasons, teams | | | | |
+| `listCards` | BFF | `CardHandler` | `ListCards` | cards, matches, players, teams | | | | |
+| `getCard` | BFF | `CardHandler` | `GetCard` | cards | | | | |
+| `createCard` | BFF | `CardHandler` | `CardRepositories`, `CreateCard` | cards, competitions, matches, players, seasons, teams, clock, ids | | | | |
+| `updateCard` | BFF | `CardHandler` | `CardRepositories`, `UpdateCard` | cards, competitions, matches, players, seasons, teams, clock | | | | |
+| `listSubstitutions` | BFF | `SubstitutionHandler` | `ListSubstitutions`, `SubstitutionRepositories` | appearances, cards, competitions, matches, seasons, substitutions, teams | | | | |
+| `createSubstitution` | BFF | `SubstitutionHandler` | `CreateSubstitution`, `LiveMinutes`, `SubstitutionRepositories` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations, ids | | | | |
+| `updateSubstitution` | BFF | `SubstitutionHandler` | `LiveMinutes`, `SubstitutionRepositories`, `UpdateSubstitution` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | | | | |
+| `deleteSubstitution` | BFF | `SubstitutionHandler` | `DeleteSubstitution`, `LiveMinutes`, `SubstitutionRepositories` | appearances, cards, clubs, competitions, matches, seasons, substitutions, teams, clock, durations | | | | |
+| `deleteCard` | BFF | `CardHandler` | `CardRepositories`, `DeleteCard` | cards, competitions, matches, players, seasons, teams | | | | |
+| `listTeamReinforcements` | BFF | `ReinforcementHandler` | `ListTeamReinforcements` | appearances, clubs, matches, opponentClubs, playerProfiles, players, rounds, seasons, teamRegistrations, teams | | | | |
+| `listAbsences` | BFF | `AbsenceHandler` | `CheckSanctionCards`, `ListAbsences` | absences, players, seasons, teams, clock | | | | |
+| `getAbsence` | BFF | `AbsenceHandler` | `CheckSanctionCards`, `GetAbsence` | absences, clock | | | | |
+| `updateAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `CheckSanctionCards`, `UpdateAbsence` | absences, cards, players, seasons, clock | | | | |
+| `deleteAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `DeleteAbsence` | absences, cards, players, seasons | | | | |
+| `createAbsence` | BFF | `AbsenceHandler` | `AbsenceRepositories`, `CheckSanctionCards`, `CreateAbsence` | absences, cards, players, seasons, clock, ids | | | | |
 
 **B. El puerto de federación** (A-19).
 
@@ -383,7 +499,7 @@ dominio anémico?
 
 | Bloque | Estado |
 |---|---|
-| A-16 | Pendiente |
+| A-16 | **Cerrado** 2026-12-07 — H-101…H-104, cero S1 |
 | A-17 | Pendiente |
 | A-20 | Pendiente |
 | A-18 | Pendiente |
