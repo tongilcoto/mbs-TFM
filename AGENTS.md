@@ -23,6 +23,11 @@ El caso base es **un único club**. Como ampliación de alcance de negocio, el p
   construido tras la 001** (F6-bis → F10-ter) antes de montar `launchd` y abrir el backoffice: bloques
   A-8 a A-15, hallazgos H-51 a H-100, y una puerta por cada cosa que desbloquea. **Cerrada el
   2026-10-04**, con las tres puertas abiertas.
+- [backend/Plan de auditoría-003.md](./backend/Plan%20de%20auditor%C3%ADa-003.md) — **la arquitectura, con el BFF
+  ya de verdad** (64 operaciones): tres perspectivas, de las que la **1** —arquitectura limpia, agnosticismo de
+  federación y la división BFF/ingesta— está **cerrada el 2026-12-07** (bloques A-16 a A-23, hallazgos H-101 a
+  H-122, cero S1, cuatro S2). La 2 (seguridad de los datos de entrada) se abre tras la puerta de su nota de
+  cierre de A-23; la 3 (accesos) espera a la auth.
 - [backend/Plan launchd-001.md](./backend/Plan%20launchd-001.md) — **la ingesta corriendo sola en el Mac**,
   con `launchd` y contra la base local de desarrollo. **Cerrado el 2026-10-11**: el agente dispara
   sábado, domingo y lunes y avisa si falla. La medida del `null` y el reintento (bloques M y R), **aplazados
@@ -383,6 +388,13 @@ con éxito (H-53) y dos enganches a la vez dejaban dos cascadas (H-73)—, y **l
 al montar `launchd`. Su último bloque, A-9, dejó la
 [guía de alta de una federación nueva](./docs/API_y_BBDD%20Guia-Alta-Federacion-001.md), con las siete
 promesas que el puerto no puede imponer (la séptima, de `D-101`).
+Y la [auditoría 003](./backend/Plan%20de%20auditor%C3%ADa-003.md), **perspectiva 1 cerrada el 2026-12-07** con
+**1.551 tests**: la frontera HTTP es delgada y uniforme, el Dominio es rico, `Persistence` es un adaptador y la
+ingesta es un caso de uso con tres conductores. **Cero S1.** Los cuatro S2 son tres de agnosticismo —la hora de
+Madrid en el Dominio (H-105), las actas y plantillas sin capacidad declarada (H-115) y el diccionario castellano
+aplicado a cualquier federación (H-121), con dueño *antes del segundo conector*— y `Tenancy` mezclando el
+middleware con el enrutado (H-106), *antes de la auth*. Lo que bloquea la perspectiva 2 está en su nota de
+cierre de A-23.
 Y **`launchd` está montado** ([su plan](./backend/Plan%20launchd-001.md), 2026-10-11): la ingesta corre sola
 en el Mac contra la base de desarrollo, con un binario instalado desde un commit (H-85) y un aviso cuando
 falla (H-59). La medida del `null` y su reintento (H-92) quedan **aplazados al despliegue**. Y una lección
