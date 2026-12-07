@@ -730,3 +730,49 @@ Rellenada por A-16 con un script sobre `Sources/HTTPAdapter` (sigue un nivel de 
 - **El frontal del backoffice y las apps móviles**: esta perspectiva es del backend.
 - **Rendimiento**: salvo que una decisión de capa lo explique (p. ej., un cálculo movido a SQL por
   velocidad), no se mide.
+
+---
+
+## 9. Ronda de arreglos de la perspectiva 1
+
+> Rama `feature/auditoria-3-fixes`, abierta el 2026-12-07 tras el merge de #74. **Un arreglo, un commit**, por
+> el bucle de Plan §5.1 (esqueleto y rojo de aserción) cuando toca código; la batería se cierra con
+> `REQUIRE_DB=1 swift test --xunit-output` antes de cada commit. Cada arreglo cierra su fila de §6.
+
+### Ronda 1 · la puerta de la perspectiva 2
+
+| Orden | Arreglo | Hallazgos | Qué | Prueba que lo cierra |
+|---|---|---|---|---|
+| **R-1** | La documentación del puerto | H-104, H-122 | Cabecera de `FederationClient` (el acta, las cinco puertas, las promesas de los tres métodos nuevos); guía de alta (los 8 métodos, tres capacidades, las cuatro afirmaciones falsas, el paso de `duraciones-partido.txt`); y **la línea nueva en AGENTS.md** *«Al cerrar una fase»* (la lección de A-23) | Lectura cruzada guía ↔ puerto: cada método y cada capacidad aparece en los dos |
+| **R-2** | El manifiesto | H-101, H-107 | Declarar lo que se importa en los 8 targets; `Storage` deja de mentir (ver decisión 1); y **la receta a script versionado** con su trinquete | El script en verde, y en rojo al quitar una dependencia declarada |
+| **R-3** | `ListIngestionRuns` | H-102 | Caso de uso nuevo en `Application` con la regla del ámbito; el handler solo traduce | Nivel 2: competición inexistente → `competitionNotFound`; sin pasadas → lista vacía. Los tests de API existentes, sin cambios |
+| **R-4** | El ámbito de las listas | H-109 | Una fila nueva en LLD §5.5 y **el ámbito tipado** de `ListAbsences.Scope` como patrón en `listGoals`, `listCards`, `listAppearances` y `listMatches` | Los tests de API de `MISSING_SCOPE` existentes, intactos (mismo contrato); nivel 2 sobre cada `Scope` |
+| **R-5** | El club que se crea y no se lee | H-103 | `provision-tenant` construye el `Club` del Dominio (con `Slug`) y lo guarda por el repositorio | Nivel 3: `provision-tenant 'Mal Slug'` falla **sin crear schema ni fila** |
+
+**R-1 primero** porque no toca código y deja la guía al día antes de que nadie la lea; **R-2 después** porque
+su script vigila a los tres siguientes.
+
+### Ronda 2 · baratos, sin puerta (si caben en esta rama)
+
+| Arreglo | Hallazgos | Qué |
+|---|---|---|
+| **R-6** | H-116 | Quitar `isRestDay: Bool = false`: el compilador obliga a cada adaptador a decidir |
+| **R-7** | H-112 | `LoggedMatchDurations` a `App` y una fábrica de `IngestClubCalendars` para los tres conductores; `IngestCommand` deja de importar `HTTPAdapter` |
+| **R-8** | H-110 | `init(_ r: any Repositories)` de conveniencia en los casos de uso y los ocho agrupadores |
+| **R-9** | H-118 | `GetMatch` a su fichero y la convención escrita en AGENTS.md |
+
+### Fuera de esta rama, con su dueño
+
+| Hallazgos | Dueño | Por qué no ahora |
+|---|---|---|
+| H-106 | **Antes de la auth** | Partir `Tenancy` es diseño, y su forma depende de dónde se cuelgue la auth |
+| H-105, H-115, H-121 | **Antes del segundo conector** | Los tres piden una decisión `D-nn` (la zona en el catálogo, una cuarta capacidad, el diccionario por federación) y no hay segundo conector a la vista (`D-95`) |
+| H-114 | **Deber de despliegue**, con H-77 | El candado del partido toca BFF e ingesta a la vez; se decide con el *pool* |
+
+### Decisiones del desarrollador antes de empezar
+
+1. **H-107**: ¿los dos lectores de ficheros de configuración salen de `Storage` a un target propio, o se
+   reescribe la cabecera de `Storage` como *"lo que lee y escribe disco"*?
+2. **H-101**: ¿el trinquete del script como test de `swift test`, o como paso de `Tools/` que se corre a mano
+   al cerrar fase, como el censo del contrato?
+3. **Ronda 2**: ¿entra en esta rama o en otra?
