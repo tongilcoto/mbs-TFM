@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { primeVueOptions } from '../../theme/primevue'
 import LiveScreen from './LiveScreen.vue'
 import { pendingBanner } from './sheet'
+import { forgetLives, record } from './store'
 
 // La principal del directo (AD.9, maqueta 1), con un Fútbol 7 de 60 minutos.
 
@@ -60,6 +61,12 @@ function fakeServer(fields: { clock?: Record<string, unknown>; appearances?: unk
     throw new Error(`Petición no esperada: ${request.method} ${path}`)
   })
 }
+
+// Cada prueba, con el almacén vacío: ni copia, ni cola, ni nada en memoria (AD.12).
+beforeEach(() => {
+  localStorage.clear()
+  forgetLives()
+})
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -159,5 +166,52 @@ describe('la principal del directo', () => {
 
     expect(await screen.findByRole('button', { name: 'Partido terminado' })).toBeDisabled()
     expect(screen.getByTestId('minuto')).toHaveTextContent('Final')
+  })
+})
+
+describe('sin cobertura y «Deshacer» (AD.12; DW-47, DW-48)', () => {
+  const goalOp = (id: string) => ({
+    kind: 'goalCreate' as const,
+    eventId: id,
+    body: { id, matchId: MATCH, scoringTeamId: TEAM, scorerPlayerId: 'p9', assisted: false, minute: 34, ownGoal: false },
+  })
+  const offline = () =>
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch')
+    })
+
+  test('sin red, lo apuntado sale al momento con ⏳, y arriba lo que falta por enviar', async () => {
+    fakeServer()
+    await open()
+    await screen.findByTestId('minuto')
+    offline()
+    record(MATCH, goalOp('g1'), { eventId: 'g1', kind: 'goal', title: 'Gol nuestro' })
+
+    expect(await screen.findByText('⏳ 1 por enviar · sin conexión')).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getByRole('listitem')).toHaveTextContent('Gol nuestro ⏳')
+    expect(screen.getByLabelText('Marcador: Celtic A 1, CD Rival 0')).toBeInTheDocument()
+  })
+
+  test('«Deshacer» quita lo último y lo dice; sin nada apuntado desde este móvil, no se puede', async () => {
+    fakeServer()
+    await open()
+    await screen.findByTestId('minuto')
+    expect(screen.getByRole('button', { name: '↶ Deshacer' })).toBeDisabled()
+    offline()
+    record(MATCH, goalOp('g1'), { eventId: 'g1', kind: 'goal', title: 'Gol nuestro' })
+
+    await fireEvent.click(await screen.findByRole('button', { name: '↶ Deshacer' }))
+    expect(await screen.findByText('Deshecho: Gol nuestro')).toBeInTheDocument()
+    expect(screen.getByText('Aún no hay nada apuntado.')).toBeInTheDocument()
+  })
+
+  test('lo que el servidor rechaza, con ⚠ y su motivo', async () => {
+    fakeServer()
+    await open()
+    await screen.findByTestId('minuto')
+    vi.stubGlobal('fetch', async () => Response.json({ type: 'x', title: 'x', status: 422, code: 'MATCH_REPORT_LOADED' }, { status: 422 }))
+    record(MATCH, goalOp('g1'))
+
+    expect(await screen.findByText(/⚠ no se ha guardado/)).toBeInTheDocument()
   })
 })

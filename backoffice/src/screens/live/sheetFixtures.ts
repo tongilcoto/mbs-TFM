@@ -40,6 +40,10 @@ export function fakeServer(fields: { cards?: unknown[] } = {}) {
       writes.push({ method: request.method, path, body })
       return Response.json({ id: body.id ?? path.split('/')[2], ...body }, { status: request.method === 'POST' ? 201 : 200 })
     }
+    if (request.method === 'DELETE') {
+      writes.push({ method: 'DELETE', path, body: {} })
+      return new Response(null, { status: 204 })
+    }
     if (path === `/matches/${MATCH}`) return Response.json(match)
     if (path === '/seasons') return Response.json([{ id: 'id-2026', label: '2026/27', startDate: '2026-07-01', endDate: '2027-06-30', isCurrent: true, archivedAt: null, createdAt: 'x', updatedAt: 'x' }])
     if (path === `/teams/${TEAM}`) return Response.json(team)

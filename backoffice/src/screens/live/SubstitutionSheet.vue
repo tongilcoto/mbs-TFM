@@ -5,15 +5,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
-import { asResult } from '../../api/result'
 import LoadError from '../../components/LoadError.vue'
 import { eventMinute } from './clock'
-import { type LiveData, fetchLive } from './fetchLive'
+import { type LiveData, matchNotFound } from './fetchLive'
 import { livePath } from './live'
+import { openLive, record } from './store'
 import PlayerTiles from './PlayerTiles.vue'
-import { fieldAndBench, newId, pendingBanner } from './sheet'
+import { fieldAndBench, newId, pendingBanner, returningFromSheet } from './sheet'
 
 type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | ({ kind: 'ready' } & LiveData)
 
@@ -24,8 +23,6 @@ const step = ref<1 | 2>(1)
 const leaving = ref<string[]>([])
 const entering = ref<string[]>([])
 const minute = ref(0)
-const sending = ref(false)
-const failure = ref<ShownError>()
 
 let pending: AbortController | undefined
 onBeforeUnmount(() => pending?.abort())
@@ -36,11 +33,13 @@ async function load() {
   pending = controller
   state.value = { kind: 'loading' }
   try {
-    const result = await fetchLive(String(route.params.temporada), String(route.params.id), controller.signal)
-    if (!result.ok) {
-      state.value = { kind: 'error', error: result.error }
+    // La copia del almacén, la misma que la principal: sin red, también (DW-47).
+    const live = await openLive(String(route.params.temporada), String(route.params.id), controller.signal)
+    if (!live.data) {
+      state.value = { kind: 'error', error: live.error ?? matchNotFound }
       return
     }
+    const result = { data: live.data }
     state.value = { kind: 'ready', ...result.data }
     const fromQuery = Number(route.query.minuto)
     minute.value = Number.isInteger(fromQuery) && fromQuery >= 0
@@ -80,22 +79,18 @@ function toggleIn(playerId: string) {
   entering.value = toggled(entering.value, playerId)
 }
 
-async function save() {
+// A la copia y a la cola, sin esperar al servidor (DW-47).
+function save() {
   const shown = ready.value
-  if (!shown || into.value !== out.value || out.value === 0 || sending.value) return
-  sending.value = true
-  failure.value = undefined
-  const result = await asResult(
-    api.POST('/substitutions', {
-      body: { id: newId(), matchId: shown.match.id, teamId: teamId.value, minute: minute.value, playersOut: leaving.value, playersIn: entering.value },
-    }),
+  if (!shown || into.value !== out.value || out.value === 0) return
+  const id = newId()
+  record(
+    shown.match.id,
+    { kind: 'subCreate', eventId: id, body: { id, matchId: shown.match.id, teamId: teamId.value, minute: minute.value, playersOut: leaving.value, playersIn: entering.value } },
+    { eventId: id, kind: 'sub', title: 'Cambio' },
   )
-  sending.value = false
-  if (!result.ok) {
-    failure.value = result.error
-    return
-  }
   pendingBanner.value = `✓ Salen ${leaving.value.map(nameOf).join(', ')} · entran ${entering.value.map(nameOf).join(', ')} · ${minute.value}'`
+  returningFromSheet.value = true
   router.push(backPath.value)
 }
 </script>
@@ -169,13 +164,6 @@ async function save() {
         />
       </main>
 
-      <p
-        v-if="failure"
-        role="alert"
-        class="failure"
-      >
-        {{ failure.message }}
-      </p>
 
       <footer :class="['bottom', { two: step === 2 }]">
         <button
@@ -198,7 +186,7 @@ async function save() {
           <button
             type="button"
             class="main"
-            :disabled="into !== out || sending"
+            :disabled="into !== out"
             @click="save"
           >
             {{ out === 1 ? 'Guardar' : `Guardar ${out} cambios` }}

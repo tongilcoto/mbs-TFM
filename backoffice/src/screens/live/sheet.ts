@@ -112,3 +112,7 @@ export function newId(): string {
 // La franja de la principal al volver de una hoja: «✓ Gol nuestro · 9 · Pablo Gil · 34'» (maqueta). Se guarda aquí y
 // la principal la enseña y la vacía.
 export const pendingBanner = ref<string>()
+
+// Se vuelve a la principal desde una hoja, que ya apuntó en la copia: la principal no vuelve a pedirlo todo (DW-55).
+// Al entrar de otro sitio (los titulares, el acta, la portada), sí.
+export const returningFromSheet = ref(false)

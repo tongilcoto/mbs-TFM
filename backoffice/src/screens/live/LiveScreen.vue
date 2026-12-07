@@ -6,28 +6,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
-import { asResult } from '../../api/result'
 import LoadError from '../../components/LoadError.vue'
 import { namesOf, teamName } from '../../theme/names'
 import { matchPath } from '../team/header'
-import { type ClockMark, clockButton, clockReading, eventMinute, markBanner, phaseOf, withMark } from './clock'
+import { type ClockMark, clockButton, clockReading, eventMinute, markBanner, phaseOf } from './clock'
 import { lastEvents, fieldCounts, scoreOf } from './events'
-import { type LiveData, fetchLive } from './fetchLive'
+import { type LiveData, matchNotFound } from './fetchLive'
 import { livePath, startersPath } from './live'
-import { pendingBanner } from './sheet'
+import { pendingBanner, returningFromSheet } from './sheet'
+import { type Live, openLive, record, undo } from './store'
 
-type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | ({ kind: 'ready' } & LiveData)
+type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | { kind: 'ready'; live: Live }
 
 const route = useRoute()
 const router = useRouter()
 const state = ref<State>({ kind: 'loading' })
 const now = ref(new Date())
 const confirming = ref(false)
-const sending = ref(false)
 const banner = ref<string>()
-const failure = ref<ShownError>()
 const modalityNames = namesOf('Modality')
 
 let pending: AbortController | undefined
@@ -55,18 +52,22 @@ async function load() {
   pending = leaving
   state.value = { kind: 'loading' }
   try {
-    const result = await fetchLive(String(route.params.temporada), String(route.params.id), leaving.signal)
-    if (!result.ok) {
-      state.value = { kind: 'error', error: result.error }
+    // Al entrar, se pide todo otra vez; al volver de una hoja, que ya apuntó en la copia, no (DW-55). Sin red, la copia.
+    const again = !returningFromSheet.value
+    returningFromSheet.value = false
+    const live = await openLive(String(route.params.temporada), String(route.params.id), leaving.signal, again)
+    const data = live.data
+    if (!data) {
+      state.value = { kind: 'error', error: live.error ?? matchNotFound }
       return
     }
     // Sin «Comienzo» y sin ningún titular marcado: primero, los titulares (DW-54).
-    const noStarters = !result.data.appearances.some((row) => row.status === 'jugado' && row.starter)
-    if (!result.data.match.clock.firstHalfStartedAt && noStarters) {
-      router.replace(startersPath(result.data.season.label, result.data.match.id))
+    const noStarters = !data.appearances.some((row) => row.status === 'jugado' && row.starter)
+    if (!data.match.clock.firstHalfStartedAt && noStarters) {
+      router.replace(startersPath(data.season.label, data.match.id))
       return
     }
-    state.value = { kind: 'ready', ...result.data }
+    state.value = { kind: 'ready', live }
   } catch (error) {
     if (leaving.signal.aborted) return
     throw error
@@ -75,7 +76,21 @@ async function load() {
 
 watch([() => route.params.id, () => route.params.temporada], load, { immediate: true })
 
-const ready = computed(() => (state.value.kind === 'ready' ? state.value : undefined))
+const ready = computed<LiveData | undefined>(() => (state.value.kind === 'ready' ? state.value.live.data : undefined))
+const live = computed(() => (state.value.kind === 'ready' ? state.value.live : undefined))
+// Lo que aún no ha llegado (⏳) y lo rechazado (⚠, con su motivo), por evento (DW-47).
+const sendState = computed(() => {
+  const marks = new Map<string, { failed: boolean; error?: string }>()
+  for (const op of live.value?.queue ?? []) {
+    const known = marks.get(op.eventId)
+    if (op.status === 'failed') marks.set(op.eventId, { failed: true, error: op.error })
+    else if (!known) marks.set(op.eventId, { failed: false })
+  }
+  return marks
+})
+const pendingCount = computed(() => live.value?.queue.filter((op) => op.status === 'pending').length ?? 0)
+const failedClock = computed(() => live.value?.queue.find((op) => op.kind === 'clock' && op.status === 'failed'))
+const canUndo = computed(() => (live.value?.mine.length ?? 0) > 0)
 const backLink = computed(() => (ready.value ? matchPath(ready.value.season.label, ready.value.match.id) : '/'))
 const heading = computed(() => {
   const shown = ready.value
@@ -110,7 +125,7 @@ function showBanner(text: string) {
 async function pressClock() {
   const shown = ready.value
   const mark = button.value.mark
-  if (!shown || !mark || sending.value) return
+  if (!shown || !mark) return
   if (button.value.kind === 'end' && !confirming.value) {
     confirming.value = true
     clearTimeout(confirmTimer)
@@ -119,24 +134,21 @@ async function pressClock() {
   }
   clearTimeout(confirmTimer)
   confirming.value = false
-  await record(shown, mark)
+  markClock(shown, mark)
 }
 
-// La hora del toque, la del móvil (D-166); vale la primera (D-168).
-async function record(shown: LiveData, mark: ClockMark) {
-  const at = new Date().toISOString()
-  sending.value = true
-  failure.value = undefined
-  const result = await asResult(
-    api.PUT('/matches/{matchId}/clock/{mark}', { params: { path: { matchId: shown.match.id, mark } }, body: { at } }),
-  )
-  sending.value = false
-  if (!result.ok) {
-    failure.value = result.error
-    return
-  }
-  if (state.value.kind === 'ready') state.value.match = { ...state.value.match, clock: withMark(result.data, mark, at) }
+// La hora del toque, la del móvil (D-166); vale la primera (D-168). A la copia y a la cola (DW-47).
+function markClock(shown: LiveData, mark: ClockMark) {
+  record(shown.match.id, { kind: 'clock', eventId: `clock:${shown.match.id}:${mark}`, mark })
   showBanner(markBanner[mark])
+}
+
+// «Deshacer» (DW-48): lo último apuntado desde este móvil.
+function undoLast() {
+  const shown = ready.value
+  if (!shown) return
+  const title = undo(shown.match.id)
+  showBanner(title ? `Deshecho: ${title}` : 'No queda nada que deshacer')
 }
 
 // Cada hoja, con el minuto del reloj en el momento del toque (D-169).
@@ -168,7 +180,7 @@ function openSheet(sheet: 'gol' | 'tarjeta' | 'cambio', team?: 'club' | 'rival')
         @retry="load"
       />
     </div>
-    <template v-else>
+    <template v-else-if="ready">
       <header class="top">
         <div class="line">
           <RouterLink
@@ -179,15 +191,15 @@ function openSheet(sheet: 'gol' | 'tarjeta' | 'cambio', team?: 'club' | 'rival')
             ✕
           </RouterLink>
           <h1>{{ heading }}</h1>
-          <span>Jornada {{ state.match.roundNumber }}</span>
+          <span>Jornada {{ ready.match.roundNumber }}</span>
         </div>
         <div
           class="board"
-          :aria-label="`Marcador: ${state.match.home.nameWithLetter} ${score.home}, ${state.match.away.nameWithLetter} ${score.away}`"
+          :aria-label="`Marcador: ${ready.match.home.nameWithLetter} ${score.home}, ${ready.match.away.nameWithLetter} ${score.away}`"
         >
-          <span :class="['team', { own: state.match.home.isOwn }]">{{ state.match.home.nameWithLetter }}</span>
+          <span :class="['team', { own: ready.match.home.isOwn }]">{{ ready.match.home.nameWithLetter }}</span>
           <span class="goals">{{ score.home }} – {{ score.away }}</span>
-          <span :class="['team', 'away', { own: state.match.away.isOwn }]">{{ state.match.away.nameWithLetter }}</span>
+          <span :class="['team', 'away', { own: ready.match.away.isOwn }]">{{ ready.match.away.nameWithLetter }}</span>
         </div>
         <div class="clock">
           <p
@@ -200,7 +212,7 @@ function openSheet(sheet: 'gol' | 'tarjeta' | 'cambio', team?: 'club' | 'rival')
           <button
             type="button"
             :class="['clock-button', confirming ? 'confirm' : button.kind]"
-            :disabled="button.kind === 'none' || sending"
+            :disabled="button.kind === 'none'"
             @click="pressClock"
           >
             {{ confirming ? '¿Seguro? Toca otra vez' : button.label }}
@@ -216,16 +228,34 @@ function openSheet(sheet: 'gol' | 'tarjeta' | 'cambio', team?: 'club' | 'rival')
       >
         {{ banner }}
       </p>
+      <!-- La cola (DW-47): lo que falta por enviar, y si no hay red; desaparece cuando todo ha llegado. -->
       <p
-        v-if="failure"
+        v-if="pendingCount || !live?.online"
+        class="queue"
+        data-testid="cola"
+      >
+        {{ pendingCount ? `⏳ ${pendingCount} por enviar` : '' }}{{ pendingCount && !live?.online ? ' · ' : '' }}{{ !live?.online ? 'sin conexión' : '' }}
+      </p>
+      <p
+        v-if="failedClock"
         role="alert"
         class="failure"
       >
-        {{ failure.message }}
+        ⚠ {{ failedClock.error }}
       </p>
 
       <main class="middle">
-        <h2>Lo último</h2>
+        <div class="list-head">
+          <h2>Lo último</h2>
+          <button
+            type="button"
+            class="undo"
+            :disabled="!canUndo"
+            @click="undoLast"
+          >
+            ↶ Deshacer
+          </button>
+        </div>
         <ol
           v-if="events.length"
           class="events"
@@ -242,7 +272,15 @@ function openSheet(sheet: 'gol' | 'tarjeta' | 'cambio', team?: 'club' | 'rival')
             >{{ event.kind === 'sub' ? '🔁' : event.kind === 'yellow' || event.kind === 'red' ? '' : '⚽' }}</span>
             <span>
               <span class="what">{{ event.title }}</span>
+              <span
+                v-if="sendState.get(event.id)"
+                class="sent-state"
+              >{{ sendState.get(event.id)!.failed ? ' ⚠ no se ha guardado' : ' ⏳' }}</span>
               <span class="detail">{{ event.detail }}</span>
+              <span
+                v-if="sendState.get(event.id)?.failed"
+                class="detail failed"
+              >{{ sendState.get(event.id)!.error }}</span>
             </span>
           </li>
         </ol>
@@ -555,5 +593,45 @@ h2 {
 }
 .cards .red {
   background: var(--p-directo-rival);
+}
+.list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.list-head h2 {
+  margin: 0;
+}
+.undo {
+  min-height: 3rem;
+  padding: 0 0.875rem;
+  border: 2px solid var(--p-directo-rival);
+  border-radius: 0.75rem;
+  background: var(--p-content-background);
+  color: var(--p-directo-rival);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.undo:disabled {
+  border-color: var(--p-content-border-color);
+  color: var(--p-text-muted-color);
+  cursor: default;
+}
+.queue {
+  margin: 0;
+  padding: 0.375rem 1rem;
+  background: var(--p-secundario-fondo);
+  color: var(--p-text-color);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+.sent-state {
+  font-weight: 700;
+}
+.detail.failed {
+  color: var(--p-estado-fallo);
 }
 </style>

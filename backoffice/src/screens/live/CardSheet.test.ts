@@ -1,10 +1,17 @@
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import CardSheet from './CardSheet.vue'
 import { pendingBanner } from './sheet'
 import { card, fakeServer, LIVE, MATCH, openSheet, TEAM, writes } from './sheetFixtures'
+import { forgetLives } from './store'
 
 // La hoja de la tarjeta del directo (AD.11, maqueta 3; D-45, DW-46).
+
+// Cada prueba, con el almacén vacío: ni copia, ni cola, ni nada en memoria (AD.12).
+beforeEach(() => {
+  localStorage.clear()
+  forgetLives()
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()

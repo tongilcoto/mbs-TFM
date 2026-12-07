@@ -1135,6 +1135,11 @@ y el motivo.
 **Lo que se asume a cambio.** La web guarda datos en el navegador del móvil, lo que hasta ahora no hacía (`DW-03`: sin
 memoria entre pantallas).
 
+**Cómo quedó** (`AD.12`, visto con el desarrollador): un almacén por partido con **la copia** (al entrar con red; sin red, la
+copia), **la cola** (se envía en orden al apuntar, al volver la red, cada 15 s y al abrir la página; sin red, se para; lo
+rechazado, con ⚠, y se sigue) y lo apuntado desde este móvil. Arriba, «⏳ N por enviar · sin conexión». Si se borran los
+datos del navegador con algo pendiente, se pierde.
+
 ### DW-48 · «Deshacer» quita solo el último evento
 
 **Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 6 del plan). Qué deshace el botón de «Lo
@@ -1145,6 +1150,10 @@ memoria entre pantallas).
 Lo de más atrás, en la oficina.
 
 **Lo que se asume a cambio.** Para quitar un error de hace tres eventos hay que ir a la web normal.
+
+**Cómo quedó** (`AD.12`): «lo último» es lo último **apuntado desde este móvil**, por orden de apuntado, no por minuto. Sin
+enviar, se quita de la cola; enviado, se envía su borrado. **La segunda amarilla vuelve a amarilla** con su minuto de antes
+(se grabó corrigiendo la primera, `D-45`). **Las marcas del reloj no se deshacen** (`D-166`).
 
 ### DW-49 · En el gol del directo, «Siguiente» ya lo graba
 

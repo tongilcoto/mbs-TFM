@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { primeVueOptions } from '../../theme/primevue'
 import GoalSheet from './GoalSheet.vue'
 import { pendingBanner } from './sheet'
+import { forgetLives } from './store'
 
 // La hoja del gol del directo (AD.10, maqueta 2; DW-49).
 
@@ -51,6 +52,12 @@ function fakeServer() {
     throw new Error(`Petición no esperada: ${request.method} ${path}`)
   })
 }
+
+// Cada prueba, con el almacén vacío: ni copia, ni cola, ni nada en memoria (AD.12).
+beforeEach(() => {
+  localStorage.clear()
+  forgetLives()
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -100,6 +107,8 @@ describe('la hoja del gol', () => {
     await fireEvent.click(button('Guardar'))
 
     await waitFor(() => expect(router.currentRoute.value.path).toBe(LIVE))
+    // Por la cola, en orden: el alta y después la corrección (DW-47).
+    await waitFor(() => expect(writes.map((w) => w.method)).toEqual(['POST', 'PUT']))
     const put = writes.find((w) => w.method === 'PUT')!
     expect(put.path).toBe(`/goals/${String(writes[0]!.body.id)}`)
     expect(put.body).toMatchObject({ scorerPlayerId: 'p9', minute: 34, playType: 'juego_abierto', zone: 'area_chica' })

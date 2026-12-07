@@ -7,17 +7,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
-import { asResult } from '../../api/result'
 import LoadError from '../../components/LoadError.vue'
 import { optionsOf } from '../../theme/names'
 import { type GoalDraft, creation, emptyDraft, formShape, goalBody, tidy } from '../match/goals'
 import { eventMinute } from './clock'
-import { type LiveData, fetchLive } from './fetchLive'
+import { type LiveData, matchNotFound } from './fetchLive'
 import { livePath } from './live'
+import { openLive, record } from './store'
 import PlayerTiles from './PlayerTiles.vue'
-import { fieldAndBench, goalkeeperOf, newId, pendingBanner, tileLabel } from './sheet'
+import { fieldAndBench, goalkeeperOf, newId, pendingBanner, returningFromSheet, tileLabel } from './sheet'
 
 type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | ({ kind: 'ready' } & LiveData)
 
@@ -32,8 +31,6 @@ const choosingAssist = ref(false)
 const assistOnBench = ref(false)
 const writingComment = ref(false)
 const recordedId = ref<string>()
-const sending = ref(false)
-const failure = ref<ShownError>()
 
 const bodyParts = optionsOf('GoalBodyPart')
 const sides = optionsOf('GoalSide')
@@ -47,11 +44,13 @@ async function load() {
   pending = leaving
   state.value = { kind: 'loading' }
   try {
-    const result = await fetchLive(String(route.params.temporada), String(route.params.id), leaving.signal)
-    if (!result.ok) {
-      state.value = { kind: 'error', error: result.error }
+    // La copia del almacén, la misma que la principal: sin red, también (DW-47).
+    const live = await openLive(String(route.params.temporada), String(route.params.id), leaving.signal)
+    if (!live.data) {
+      state.value = { kind: 'error', error: live.error ?? matchNotFound }
       return
     }
+    const result = { data: live.data }
     const data = result.data
     state.value = { kind: 'ready', ...data }
     const own = data.match.home.isOwn ? data.match.home : data.match.away
@@ -122,30 +121,28 @@ function pickAssist(playerId: string) {
 }
 
 // «Siguiente» graba (DW-49): la primera vez, el alta con el id del móvil; si se vuelve atrás y se cambia, se corrige.
-async function next() {
+function next() {
   const shown = ready.value
-  if (!shown || sending.value) return
-  if (await send(shown)) step.value = 2
+  if (!shown) return
+  send(shown)
+  step.value = 2
 }
 
-async function send(shown: LiveData): Promise<boolean> {
-  sending.value = true
-  failure.value = undefined
+// A la copia y a la cola, sin esperar al servidor (DW-47): la primera vez, el alta con el id del móvil; después, la
+// corrección.
+function send(shown: LiveData) {
   const body = goalBody(tidy(draft.value, isOwnTeam), minute.value)
-  const result = recordedId.value
-    ? await asResult(api.PUT('/goals/{goalId}', { params: { path: { goalId: recordedId.value } }, body }))
-    : await asResult(
-        api.POST('/goals', {
-          body: { id: newId(), matchId: shown.match.id, scoringTeamId: draft.value.scoringTeamId, ...creation(body) },
-        }),
-      )
-  sending.value = false
-  if (!result.ok) {
-    failure.value = result.error
-    return false
+  if (recordedId.value) {
+    record(shown.match.id, { kind: 'goalUpdate', eventId: recordedId.value, body })
+    return
   }
-  recordedId.value = result.data.id
-  return true
+  const id = newId()
+  recordedId.value = id
+  record(
+    shown.match.id,
+    { kind: 'goalCreate', eventId: id, body: { id, matchId: shown.match.id, scoringTeamId: draft.value.scoringTeamId, ...creation(body) } },
+    { eventId: id, kind: 'goal', title: ourGoal.value ? 'Gol nuestro' : 'Gol rival' },
+  )
 }
 
 function summary(detail: boolean): string {
@@ -154,16 +151,19 @@ function summary(detail: boolean): string {
   return `✓ ${who}${scorer} · ${minute.value}'${detail ? '' : ' · sin detalle'}`
 }
 
-async function save() {
+function save() {
   const shown = ready.value
-  if (!shown || !(await send(shown))) return
+  if (!shown) return
+  send(shown)
   pendingBanner.value = summary(true)
+  returningFromSheet.value = true
   router.push(backPath.value)
 }
 
 // ✕: antes de «Siguiente», nada grabado; después, el gol se queda sin detalle (DW-49).
 function close() {
   if (recordedId.value) pendingBanner.value = summary(false)
+  returningFromSheet.value = true
   router.push(backPath.value)
 }
 </script>
@@ -359,20 +359,12 @@ function close() {
         </button>
       </main>
 
-      <p
-        v-if="failure"
-        role="alert"
-        class="failure"
-      >
-        {{ failure.message }}
-      </p>
 
       <footer :class="['bottom', { two: step === 2 }]">
         <button
           v-if="step === 1"
           type="button"
           :class="['main', ourGoal ? 'own' : 'rival']"
-          :disabled="sending"
           @click="next"
         >
           {{ scorerLabel ? `Siguiente · ${scorerLabel} →` : 'Siguiente →' }}
@@ -381,7 +373,6 @@ function close() {
           <button
             type="button"
             class="secondary"
-            :disabled="sending"
             @click="step = 1"
           >
             ← Atrás
@@ -389,7 +380,6 @@ function close() {
           <button
             type="button"
             :class="['main', ourGoal ? 'own' : 'rival']"
-            :disabled="sending"
             @click="save"
           >
             Guardar

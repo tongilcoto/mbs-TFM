@@ -5,15 +5,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../../api/client'
 import type { ShownError } from '../../api/errors'
-import { asResult } from '../../api/result'
 import LoadError from '../../components/LoadError.vue'
 import { eventMinute } from './clock'
-import { type LiveData, fetchLive } from './fetchLive'
+import { type LiveData, matchNotFound } from './fetchLive'
 import { livePath } from './live'
+import { openLive, record } from './store'
 import PlayerTiles from './PlayerTiles.vue'
-import { type Tile, cardStatus, cardWrite, fieldAndBench, newId, pendingBanner, tileLabel } from './sheet'
+import { type Tile, cardStatus, cardWrite, fieldAndBench, newId, pendingBanner, returningFromSheet, tileLabel } from './sheet'
 
 type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | ({ kind: 'ready' } & LiveData)
 
@@ -26,8 +25,6 @@ const onBench = ref(false)
 const minute = ref(0)
 const comment = ref('')
 const writingComment = ref(false)
-const sending = ref(false)
-const failure = ref<ShownError>()
 
 let pending: AbortController | undefined
 onBeforeUnmount(() => pending?.abort())
@@ -38,11 +35,13 @@ async function load() {
   pending = leaving
   state.value = { kind: 'loading' }
   try {
-    const result = await fetchLive(String(route.params.temporada), String(route.params.id), leaving.signal)
-    if (!result.ok) {
-      state.value = { kind: 'error', error: result.error }
+    // La copia del almacén, la misma que la principal: sin red, también (DW-47).
+    const live = await openLive(String(route.params.temporada), String(route.params.id), leaving.signal)
+    if (!live.data) {
+      state.value = { kind: 'error', error: live.error ?? matchNotFound }
       return
     }
+    const result = { data: live.data }
     state.value = { kind: 'ready', ...result.data }
     const fromQuery = Number(route.query.minuto)
     minute.value = Number.isInteger(fromQuery) && fromQuery >= 0
@@ -98,40 +97,33 @@ function pickPerson(playerId: string) {
   person.value = person.value === playerId ? undefined : playerId
 }
 
-async function save() {
+// A la copia y a la cola, sin esperar al servidor (DW-47).
+function save() {
   const shown = ready.value
-  if (!shown || !color.value || !person.value || !status.value || sending.value) return
-  sending.value = true
-  failure.value = undefined
+  if (!shown || !color.value || !person.value || !status.value) return
   const text = comment.value.trim()
   const write = cardWrite(color.value, status.value)
-  const result = write.kind === 'secondYellow'
-    ? await asResult(
-        api.PUT('/cards/{cardId}', {
-          params: { path: { cardId: write.cardId } },
-          body: { type: 'roja', isSecondYellow: true, minute: minute.value, comment: text === '' ? (status.value.yellow?.comment ?? null) : text },
-        }),
-      )
-    : await asResult(
-        api.POST('/cards', {
-          body: {
-            id: newId(),
-            playerId: person.value,
-            matchId: shown.match.id,
-            teamId: teamId.value,
-            type: write.type,
-            isSecondYellow: false,
-            minute: minute.value,
-            ...(text === '' ? {} : { comment: text }),
-          },
-        }),
-      )
-  sending.value = false
-  if (!result.ok) {
-    failure.value = result.error
-    return
+  if (write.kind === 'secondYellow') {
+    const first = status.value.yellow!
+    record(
+      shown.match.id,
+      { kind: 'cardUpdate', eventId: write.cardId, body: { type: 'roja', isSecondYellow: true, minute: minute.value, comment: text === '' ? (first.comment ?? null) : text } },
+      { eventId: write.cardId, kind: 'secondYellow', title: 'Segunda amarilla', previous: { minute: first.minute ?? null, comment: first.comment ?? null } },
+    )
+  } else {
+    const id = newId()
+    record(
+      shown.match.id,
+      {
+        kind: 'cardCreate',
+        eventId: id,
+        body: { id, playerId: person.value, matchId: shown.match.id, teamId: teamId.value, type: write.type, isSecondYellow: false, minute: minute.value, ...(text === '' ? {} : { comment: text }) },
+      },
+      { eventId: id, kind: 'card', title: cardName.value },
+    )
   }
   pendingBanner.value = `✓ ${cardName.value} · ${chosen.value ? tileLabel(chosen.value) : '—'} · ${minute.value}'`
+  returningFromSheet.value = true
   router.push(backPath.value)
 }
 </script>
@@ -227,13 +219,6 @@ async function save() {
         />
       </main>
 
-      <p
-        v-if="failure"
-        role="alert"
-        class="failure"
-      >
-        {{ failure.message }}
-      </p>
 
       <footer class="bottom">
         <button
@@ -247,7 +232,7 @@ async function save() {
         <button
           type="button"
           class="main"
-          :disabled="!color || !person || sending"
+          :disabled="!color || !person"
           @click="save"
         >
           {{ saveLabel }}
