@@ -637,4 +637,22 @@ los pasos, se plantea en su paso.
 
 ## 9. Lo aprendido
 
-*Al cerrar la rebanada.*
+*(Escrito el 2026-12-07, tras cerrar la fase «Acta en directo»: al cerrar la rebanada se quedó sin escribir.)*
+
+- **Una prueba tiene que volver a leer lo guardado, no fiarse de la respuesta.** En la mutación de la fase B
+  (`R10.11`) sobrevivieron dos cambios: el alta del gol contesta con lo que tiene en memoria, así que la prueba pasaba
+  aunque la marca y el portero no se guardaran. Ahora las pruebas leen el gol otra vez.
+- **Un campo nuevo pide revisar cada sitio que corrige ese registro.** Al corregir una sanción, la web no mandaba
+  `cardId`, y el servidor la dejaba sin su tarjeta (`R10.12`). Al añadir un campo, buscar en la web todas las
+  correcciones de ese registro, no solo la pantalla nueva.
+- **Si el servidor cambia algo que la web ya manda, se dice y se ordena.** El gol con `ownGoal` habría roto la web de
+  entonces: por eso el gol y la ausencia pasaron a sus propios pasos (`R10.5`, `R10.6`), y hasta la fase C no se podía
+  relanzar el servidor ni migrar. Avisarlo en cada paso evitó probar con una mezcla rota.
+- **Enseñar cada pieza en el navegador, con los datos del desarrollador.** Al verlas salieron la portada que lleva al
+  acta (`R10.13b`), el área en nueve casillas (decisión 18) y la racha que empezaba por un descanso de abril
+  (`R10.14b`). Con datos inventados no se habrían visto.
+- **El calendario tiene fechas que todavía no han llegado.** Un descanso no tiene marcador que diga si ya pasó: la
+  racha contaba hasta el final de la temporada. Lo que se lea del calendario, mirarlo contra la fecha de hoy.
+- **Cucumber suma ficheros, no los sustituye.** `npm run e2e -- <fichero>` pasa ese fichero y todos los demás; para
+  pasar unos pocos, una configuración aparte con `-c` (`R10.13d`). Y la pasada entera saca lo que una parcial no ve:
+  en `R10.23`, el paso del gol en propia puerta que seguía con la regla de antes (`R10.23b`).
