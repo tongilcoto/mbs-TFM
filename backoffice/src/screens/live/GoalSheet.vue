@@ -1,8 +1,9 @@
-<!-- La hoja del gol del directo (AD.10, maqueta 2): `…/directo/gol?equipo=club|rival&minuto=34`. Dos pantallas, sin
-     desplazar. La 1ª, quién: el equipo, «En propia puerta» y el goleador (los del campo; el banquillo, tras su tarjeta);
-     en un gol del rival, «Jugador rival». **«Siguiente» ya graba el gol** (DW-49), con el id que pone el móvil (D-165).
-     La 2ª, cómo (opcional): el tipo, la asistencia (de quién, en un gol nuestro), la zona, la parte del cuerpo, los
-     lados y un comentario; «Guardar» lo completa. Salir con ✕ tras «Siguiente» deja el gol sin detalle. Las reglas,
+<!-- La hoja del gol del directo (AD.10, maqueta 2): `…/directo/gol?equipo=club|rival&minuto=34`. Dos pantallas; la 2ª
+     se desplaza si no cabe, con «Guardar» siempre abajo. La 1ª, quién: el equipo, «En propia puerta» y el goleador (los
+     del campo; el banquillo, tras su tarjeta); en un gol del rival, «Jugador rival». **«Siguiente» ya graba el gol**
+     (DW-49), con el id que pone el móvil (D-165). La 2ª, cómo (opcional): el tipo, la asistencia (de quién, en un gol
+     nuestro), la zona, la parte del cuerpo, los lados y un comentario; cada sección con su color y cada opción con su
+     dibujo (GoalOptionIcon). «Guardar» lo completa. Salir con ✕ tras «Siguiente» deja el gol sin detalle. Las reglas,
      las del formulario del acta (goals.ts). El minuto, el del reloj al tocar el botón (D-169). -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -15,6 +16,7 @@ import { eventMinute } from './clock'
 import { type LiveData, matchNotFound } from './fetchLive'
 import { livePath } from './live'
 import { openLive, record } from './store'
+import GoalOptionIcon from './GoalOptionIcon.vue'
 import PlayerTiles from './PlayerTiles.vue'
 import { fieldAndBench, goalkeeperOf, newId, pendingBanner, returningFromSheet, tileLabel } from './sheet'
 
@@ -32,8 +34,10 @@ const assistOnBench = ref(false)
 const writingComment = ref(false)
 const recordedId = ref<string>()
 
+const sideOrder = ['izquierda', 'centro', 'derecha']
 const bodyParts = optionsOf('GoalBodyPart')
-const sides = optionsOf('GoalSide')
+// De izquierda a derecha, como se ven en el campo.
+const sides = optionsOf('GoalSide').sort((a, b) => sideOrder.indexOf(a.value) - sideOrder.indexOf(b.value))
 
 let pending: AbortController | undefined
 onBeforeUnmount(() => pending?.abort())
@@ -258,17 +262,21 @@ function close() {
         v-else
         class="body"
       >
-        <section>
+        <section class="part jugada">
           <h2>Tipo de jugada</h2>
           <div class="row three">
             <button
               v-for="option in shape.playTypeOptions"
               :key="option.value"
               type="button"
-              class="option"
+              class="option pictured"
               :aria-pressed="draft.playType === option.value"
               @click="choose('playType', option.value)"
             >
+              <GoalOptionIcon
+                kind="playType"
+                :value="option.value"
+              />
               {{ option.label }}
             </button>
           </div>
@@ -276,68 +284,87 @@ function close() {
         <button
           v-if="shape.asksAssist"
           type="button"
-          class="option switch"
+          class="option switch assist"
           :aria-pressed="draft.assisted"
           @click="toggleAssist"
         >
-          <span>{{ assistLabel ? `Asistencia de ${assistLabel}` : 'Con asistencia' }}</span><span class="yes-no">{{ draft.assisted ? 'Sí' : 'No' }}</span>
+          <span><span aria-hidden="true">🤝 </span>{{ assistLabel ? `Asistencia de ${assistLabel}` : 'Con asistencia' }}</span><span class="yes-no">{{ draft.assisted ? 'Sí' : 'No' }}</span>
         </button>
-        <section>
+        <section class="part zona">
           <h2>Zona</h2>
           <div class="row three">
             <button
               v-for="option in shape.zoneOptions"
               :key="option.value"
               type="button"
-              class="option"
+              class="option pictured"
               :aria-pressed="draft.zone === option.value"
               @click="choose('zone', option.value)"
             >
+              <GoalOptionIcon
+                kind="zone"
+                :value="option.value"
+              />
               {{ option.label }}
             </button>
           </div>
         </section>
-        <section>
+        <section class="part cuerpo">
           <h2>Parte del cuerpo</h2>
           <div class="row four">
             <button
               v-for="option in bodyParts"
               :key="option.value"
               type="button"
-              class="option"
+              class="option pictured"
               :aria-pressed="draft.bodyPart === option.value"
               @click="choose('bodyPart', option.value)"
             >
+              <GoalOptionIcon
+                kind="bodyPart"
+                :value="option.value"
+              />
               {{ option.label }}
             </button>
           </div>
         </section>
-        <section>
+        <section class="part lado">
           <h2>Lado del ataque · por dónde viene</h2>
           <div class="row three">
             <button
               v-for="option in sides"
               :key="option.value"
               type="button"
-              class="option"
+              class="option pictured"
               :aria-pressed="draft.attackSide === option.value"
               @click="choose('attackSide', option.value)"
             >
+              <GoalOptionIcon
+                kind="attackSide"
+                :value="option.value"
+              />
               {{ option.label }}
             </button>
           </div>
         </section>
-        <section v-if="shape.asksShotSide">
+        <section
+          v-if="shape.asksShotSide"
+          class="part lado"
+        >
           <h2>Lado del remate · desde dónde</h2>
           <div class="row three">
             <button
               v-for="option in sides"
               :key="option.value"
               type="button"
-              class="option"
+              class="option pictured"
               :aria-pressed="draft.shotSide === option.value"
               @click="choose('shotSide', option.value)"
             >
+              <GoalOptionIcon
+                kind="shotSide"
+                :value="option.value"
+              />
               {{ option.label }}
             </button>
           </div>
@@ -355,7 +382,7 @@ function close() {
           class="option add-comment"
           @click="writingComment = true"
         >
-          ＋ Comentario
+          💬 Comentario
         </button>
       </main>
 
@@ -420,10 +447,11 @@ function close() {
 </template>
 
 <style scoped>
+/* Justo el alto de la pantalla: si el detalle no cabe, se desplaza por dentro y «Guardar» no se va hacia abajo. */
 .sheet {
   position: relative;
   max-width: 26rem;
-  min-height: 100dvh;
+  height: 100dvh;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -464,6 +492,9 @@ h1 small {
 }
 .body {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
@@ -548,6 +579,65 @@ h2 {
   color: var(--p-text-muted-color);
   font-size: 1.2rem;
   font-weight: 700;
+}
+/* El detalle del gol: cada sección, con su tono (--p-directo-jugada…), en el título, el borde y los dibujos; la opción
+   elegida, rellena de ese tono. */
+.part {
+  padding: 0.5rem 0.5rem 0.5rem 0.625rem;
+  border-left: 5px solid var(--tono);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--tono) 7%, var(--p-content-background));
+}
+.part.jugada {
+  --tono: var(--p-directo-jugada);
+}
+.part.zona {
+  --tono: var(--p-directo-zona);
+}
+.part.cuerpo {
+  --tono: var(--p-directo-cuerpo);
+}
+.part.lado {
+  --tono: var(--p-directo-lado);
+}
+.part h2 {
+  color: var(--tono);
+  font-weight: 800;
+}
+.option.pictured {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 4rem;
+  padding: 0.375rem 0.25rem;
+  border-color: color-mix(in srgb, var(--tono) 40%, var(--p-content-border-color));
+  font-size: 0.85rem;
+}
+.option.pictured :deep(.icon) {
+  color: var(--tono);
+}
+.option.pictured[aria-pressed='true'] {
+  border-color: var(--tono);
+  background: var(--tono);
+  color: var(--p-directo-sobre);
+}
+.option.pictured[aria-pressed='true'] :deep(.icon) {
+  color: var(--p-directo-sobre);
+}
+.option.pictured[aria-pressed='true']::before {
+  content: '✓';
+  position: absolute;
+  top: 0.125rem;
+  right: 0.375rem;
+  font-weight: 800;
+}
+.option.assist[aria-pressed='true'] {
+  border-color: var(--p-primary-color);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
 }
 .add-comment {
   border-style: dashed;
