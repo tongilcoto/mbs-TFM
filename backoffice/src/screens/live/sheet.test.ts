@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { fieldAndBench, goalkeeperOf, newId, tileLabel } from './sheet'
+import { cardStatus, cardWrite, fieldAndBench, goalkeeperOf, newId, tileLabel } from './sheet'
 
 // Lo que comparten las hojas del directo (AD.10).
 
@@ -43,5 +43,31 @@ describe('el identificador del móvil (D-165)', () => {
     const a = newId()
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(newId()).not.toBe(a)
+  })
+})
+
+describe('las tarjetas que ya lleva (maqueta 3; D-45)', () => {
+  const yellow = { id: 'c1', playerId: 'p9', type: 'amarilla' } as never
+  const red = { id: 'c2', playerId: 'p4', type: 'roja' } as never
+
+  test('la amarilla suelta y si está expulsado', () => {
+    expect(cardStatus([yellow, red], 'p9')).toEqual({ yellow, sentOff: false })
+    expect(cardStatus([yellow, red], 'p4')).toEqual({ sentOff: true })
+    expect(cardStatus([], 'p1')).toEqual({ sentOff: false })
+  })
+
+  test('una amarilla a quien ya tiene una es la segunda: se corrige la primera; una roja directa, aparte', () => {
+    expect(cardWrite('amarilla', { sentOff: false })).toEqual({ kind: 'create', type: 'amarilla', isSecondYellow: false })
+    expect(cardWrite('amarilla', { yellow, sentOff: false })).toEqual({ kind: 'secondYellow', cardId: 'c1' })
+    expect(cardWrite('roja', { yellow, sentOff: false })).toEqual({ kind: 'create', type: 'roja', isSecondYellow: false })
+  })
+})
+
+describe('el último movimiento de cada uno (maqueta 4)', () => {
+  test("«salió en el 27'» y «entró en el 27'»", () => {
+    const { field, bench } = fieldAndBench(appearances, [sub(27, ['p4'], ['p12'])], [], players)
+    expect(field.find((t) => t.playerId === 'p12')?.note).toBe("entró en el 27'")
+    expect(bench.find((t) => t.playerId === 'p4')?.note).toBe("salió en el 27'")
+    expect(field.find((t) => t.playerId === 'p9')?.note).toBeUndefined()
   })
 })

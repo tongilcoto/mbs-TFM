@@ -64,6 +64,16 @@ export const router = createRouter({
       component: () => import('./screens/live/GoalSheet.vue'),
       meta: { title: 'Gol', bare: true },
     },
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo/tarjeta',
+      component: () => import('./screens/live/CardSheet.vue'),
+      meta: { title: 'Tarjeta', bare: true },
+    },
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo/cambio',
+      component: () => import('./screens/live/SubstitutionSheet.vue'),
+      meta: { title: 'Cambio', bare: true },
+    },
     // Cualquier otro camino (LLD-B §6.7).
     { path: '/:anything(.*)*', component: NotFoundScreen, meta: { title: 'Esta página no existe' } },
   ],

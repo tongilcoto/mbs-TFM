@@ -20,10 +20,17 @@ defineEmits<{ pick: [playerId: string]; switch: [] }>()
       type="button"
       :class="['tile', { goalkeeper: t.goalkeeper, picked: picked.includes(t.playerId) }]"
       :aria-pressed="picked.includes(t.playerId)"
+      :disabled="t.disabled"
       @click="$emit('pick', t.playerId)"
     >
+      <span
+        v-if="t.mark"
+        :class="['mark', t.mark]"
+        :aria-label="t.mark === 'roja' ? 'expulsado' : 'con amarilla'"
+      />
       <b>{{ t.number ?? '—' }}</b>
-      <span>{{ t.goalkeeper ? '🧤 ' : '' }}{{ t.name }}</span>
+      <span>{{ t.goalkeeper ? '🧤 ' : '' }}{{ t.name }}{{ t.disabled ? ' · expulsado' : '' }}</span>
+      <small v-if="t.note">{{ t.note }}</small>
     </button>
     <button
       v-if="switchLabel"
@@ -63,6 +70,34 @@ defineEmits<{ pick: [playerId: string]; switch: [] }>()
 .tile span {
   margin-top: 0.2rem;
   font-size: 0.85rem;
+}
+.tile {
+  position: relative;
+}
+.tile small {
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+}
+.tile.picked small {
+  color: inherit;
+}
+.tile:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mark {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.375rem;
+  width: 0.7rem;
+  height: 0.95rem;
+  border-radius: 2px;
+}
+.mark.amarilla {
+  background: var(--p-directo-tarjeta);
+}
+.mark.roja {
+  background: var(--p-directo-rival);
 }
 .tile.goalkeeper {
   border-color: var(--p-estado-aviso);

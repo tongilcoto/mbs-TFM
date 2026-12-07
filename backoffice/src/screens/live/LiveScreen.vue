@@ -139,16 +139,12 @@ async function record(shown: LiveData, mark: ClockMark) {
   showBanner(markBanner[mark])
 }
 
-function notYet() {
-  showBanner('Esta hoja llega en el siguiente paso')
-}
-
-// La hoja del gol, con el minuto del reloj en el momento del toque (D-169).
-function openGoal(team: 'club' | 'rival') {
+// Cada hoja, con el minuto del reloj en el momento del toque (D-169).
+function openSheet(sheet: 'gol' | 'tarjeta' | 'cambio', team?: 'club' | 'rival') {
   const shown = ready.value
   if (!shown) return
-  const minute = eventMinute(shown.match.clock, new Date(), shown.match.matchDurationMinutes)
-  router.push({ path: `${livePath(shown.season.label, shown.match.id)}/gol`, query: { equipo: team, minuto: String(minute) } })
+  const minute = String(eventMinute(shown.match.clock, new Date(), shown.match.matchDurationMinutes))
+  router.push({ path: `${livePath(shown.season.label, shown.match.id)}/${sheet}`, query: team ? { equipo: team, minuto: minute } : { minuto: minute } })
 }
 </script>
 
@@ -271,21 +267,21 @@ function openGoal(team: 'club' | 'rival') {
         <button
           type="button"
           class="big own"
-          @click="openGoal('club')"
+          @click="openSheet('gol', 'club')"
         >
           <span aria-hidden="true">⚽</span>Gol nuestro
         </button>
         <button
           type="button"
           class="big rival"
-          @click="openGoal('rival')"
+          @click="openSheet('gol', 'rival')"
         >
           <span aria-hidden="true">⚽</span>Gol rival
         </button>
         <button
           type="button"
           class="big card"
-          @click="notYet"
+          @click="openSheet('tarjeta')"
         >
           <span
             aria-hidden="true"
@@ -295,7 +291,7 @@ function openGoal(team: 'club' | 'rival') {
         <button
           type="button"
           class="big sub"
-          @click="notYet"
+          @click="openSheet('cambio')"
         >
           <span aria-hidden="true">🔁</span>Cambio
         </button>
