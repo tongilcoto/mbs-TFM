@@ -168,6 +168,13 @@ describe('el buscador de refuerzos', () => {
     expect(matchesSearch('ÍÑIGO MARTÍN-PEÑA', 'pena')).toBe(true)
   })
 
+  test('el nombre escrito entero, con su guion o su apóstrofo, también lo encuentra', () => {
+    expect(matchesSearch('ÁLVARO GARCÍA-PATIÑO DEL RÍO', 'álvaro garcía-patiño del río')).toBe(true)
+    expect(matchesSearch('ÍÑIGO MARTÍN-PEÑA', 'martin-pe')).toBe(true)
+    expect(matchesSearch("SEAN O'DONNELL", "o'donnell")).toBe(true)
+    expect(matchesSearch('ÍÑIGO MARTÍN-PEÑA', 'martin-gar')).toBe(false)
+  })
+
   test('sin nada escrito, nadie', () => {
     expect(matchesSearch('LUIS PÉREZ', '  ')).toBe(false)
   })

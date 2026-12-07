@@ -191,10 +191,13 @@ export function folded(text: string): string {
     .toLowerCase()
 }
 
-// Cada palabra escrita, el comienzo de una palabra del nombre (R6.7). Sin nada escrito, nadie.
+// Cada palabra escrita, el comienzo de una palabra del nombre (R6.7). Sin nada escrito, nadie. Lo escrito se parte
+// igual que el nombre, también por guiones y apóstrofos: «garcía-patiño» son «garcia» y «patino», como en el nombre.
+const wordsOf = (text: string) => folded(text).split(/[\s'-]+/).filter(Boolean)
+
 export function matchesSearch(fullName: string, typed: string): boolean {
-  const words = folded(typed).split(/\s+/).filter(Boolean)
+  const words = wordsOf(typed)
   if (words.length === 0) return false
-  const nameWords = folded(fullName).split(/[\s'-]+/).filter(Boolean)
+  const nameWords = wordsOf(fullName)
   return words.every((word) => nameWords.some((nameWord) => nameWord.startsWith(word)))
 }
