@@ -43,6 +43,9 @@ test('el directo y sus titulares cuelgan del acta, sin el marco (DW-53)', async 
   await router.push('/temporadas/2026-27/partidos/a1b2/directo/titulares')
   expect(router.currentRoute.value.meta).toMatchObject({ title: 'Titulares', bare: true })
 
+  await router.push('/temporadas/2026-27/partidos/a1b2/directo/gol?equipo=club&minuto=34')
+  expect(router.currentRoute.value.meta).toMatchObject({ title: 'Gol', bare: true })
+
   await router.push('/temporadas/2026-27/partidos/a1b2')
   expect(router.currentRoute.value.meta.bare).toBeUndefined()
 })

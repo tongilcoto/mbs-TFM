@@ -12,10 +12,11 @@ import { asResult } from '../../api/result'
 import LoadError from '../../components/LoadError.vue'
 import { namesOf, teamName } from '../../theme/names'
 import { matchPath } from '../team/header'
-import { type ClockMark, clockButton, clockReading, markBanner, phaseOf, withMark } from './clock'
+import { type ClockMark, clockButton, clockReading, eventMinute, markBanner, phaseOf, withMark } from './clock'
 import { lastEvents, fieldCounts, scoreOf } from './events'
 import { type LiveData, fetchLive } from './fetchLive'
-import { startersPath } from './live'
+import { livePath, startersPath } from './live'
+import { pendingBanner } from './sheet'
 
 type State = { kind: 'loading' } | { kind: 'error'; error: ShownError } | ({ kind: 'ready' } & LiveData)
 
@@ -35,6 +36,11 @@ let confirmTimer: ReturnType<typeof setTimeout> | undefined
 let bannerTimer: ReturnType<typeof setTimeout> | undefined
 onMounted(() => {
   tick = setInterval(() => (now.value = new Date()), 1000)
+  // Lo que se acaba de grabar en una hoja: la franja arriba, una vez (maqueta).
+  if (pendingBanner.value) {
+    showBanner(pendingBanner.value)
+    pendingBanner.value = undefined
+  }
 })
 onBeforeUnmount(() => {
   pending?.abort()
@@ -135,6 +141,14 @@ async function record(shown: LiveData, mark: ClockMark) {
 
 function notYet() {
   showBanner('Esta hoja llega en el siguiente paso')
+}
+
+// La hoja del gol, con el minuto del reloj en el momento del toque (D-169).
+function openGoal(team: 'club' | 'rival') {
+  const shown = ready.value
+  if (!shown) return
+  const minute = eventMinute(shown.match.clock, new Date(), shown.match.matchDurationMinutes)
+  router.push({ path: `${livePath(shown.season.label, shown.match.id)}/gol`, query: { equipo: team, minuto: String(minute) } })
 }
 </script>
 
@@ -257,14 +271,14 @@ function notYet() {
         <button
           type="button"
           class="big own"
-          @click="notYet"
+          @click="openGoal('club')"
         >
           <span aria-hidden="true">⚽</span>Gol nuestro
         </button>
         <button
           type="button"
           class="big rival"
-          @click="notYet"
+          @click="openGoal('rival')"
         >
           <span aria-hidden="true">⚽</span>Gol rival
         </button>

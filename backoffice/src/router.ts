@@ -58,6 +58,12 @@ export const router = createRouter({
       component: () => import('./screens/live/StartersScreen.vue'),
       meta: { title: 'Titulares', bare: true },
     },
+    // Las hojas de la principal (AD.10, AD.11): `?equipo=club|rival&minuto=34` en la del gol.
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo/gol',
+      component: () => import('./screens/live/GoalSheet.vue'),
+      meta: { title: 'Gol', bare: true },
+    },
     // Cualquier otro camino (LLD-B §6.7).
     { path: '/:anything(.*)*', component: NotFoundScreen, meta: { title: 'Esta página no existe' } },
   ],

@@ -5,6 +5,7 @@ import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { primeVueOptions } from '../../theme/primevue'
 import LiveScreen from './LiveScreen.vue'
+import { pendingBanner } from './sheet'
 
 // La principal del directo (AD.9, maqueta 1), con un Fútbol 7 de 60 minutos.
 
@@ -71,6 +72,7 @@ async function open() {
       { path: '/temporadas/:temporada/partidos/:id', component: landing('Acta') },
       { path: '/temporadas/:temporada/partidos/:id/directo', component: LiveScreen },
       { path: '/temporadas/:temporada/partidos/:id/directo/titulares', component: landing('Titulares') },
+      { path: '/temporadas/:temporada/partidos/:id/directo/gol', component: landing('Gol') },
     ],
   })
   await router.push(ADDRESS)
@@ -123,6 +125,25 @@ describe('la principal del directo', () => {
     expect(puts).toHaveLength(0)
     await fireEvent.click(clockButton())
     await waitFor(() => expect(puts.map((p) => p.path)).toEqual([`/matches/${MATCH}/clock/first_half_end`]))
+  })
+
+  test('«Gol nuestro» y «Gol rival» abren la hoja del gol con el minuto del reloj (D-169)', async () => {
+    fakeServer({ clock: { ...emptyClock, firstHalfStartedAt: minutesAgo(26.5) } })
+    const router = await open()
+    await screen.findByTestId('minuto')
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Gol rival' }))
+    await waitFor(() => expect(router.currentRoute.value.path).toBe(`${ADDRESS}/gol`))
+    expect(router.currentRoute.value.query).toEqual({ equipo: 'rival', minuto: '27' })
+  })
+
+  test('al volver de una hoja, la franja con lo grabado, una vez', async () => {
+    pendingBanner.value = "✓ Gol nuestro · 9 · Pablo Gil · 34'"
+    fakeServer()
+    await open()
+
+    expect(await screen.findByText("✓ Gol nuestro · 9 · Pablo Gil · 34'")).toHaveAttribute('role', 'status')
+    expect(pendingBanner.value).toBeUndefined()
   })
 
   test("en el descuento, «30+2'»", async () => {

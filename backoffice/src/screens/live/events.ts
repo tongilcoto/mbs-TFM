@@ -3,6 +3,7 @@
 import type { components } from '../../api/schema'
 import { shownName } from '../../components/playerName'
 import { namesOf } from '../../theme/names'
+import { fieldAndBench } from './sheet'
 
 type Goal = components['schemas']['GoalResponse']
 type Card = components['schemas']['CardResponse']
@@ -81,18 +82,8 @@ function playTypeLabel(type: PlayType | null | undefined): string | undefined {
   return type ? playTypeNames[type].toLowerCase() : undefined
 }
 
-// Cuántos hay en el campo y en el banquillo ahora: los titulares (D-170), con los cambios y sin los expulsados.
-// Banquillo, el resto de los convocados que no han sido expulsados.
+// Cuántos hay en el campo y en el banquillo ahora (las listas, en `sheet.ts`).
 export function fieldCounts(appearances: Appearance[], substitutions: Substitution[], cards: Card[]): { field: number; bench: number } {
-  const field = new Set(appearances.filter((row) => row.status === 'jugado' && row.starter).map((row) => row.playerId))
-  const ordered = [...substitutions].sort((a, b) => a.minute - b.minute || a.createdAt.localeCompare(b.createdAt))
-  for (const change of ordered) {
-    change.playersOut.forEach((id) => field.delete(id))
-    change.playersIn.forEach((id) => field.add(id))
-  }
-  const sentOff = new Set(cards.filter((card) => card.type === 'roja').map((card) => card.playerId))
-  sentOff.forEach((id) => field.delete(id))
-  const called = appearances.filter((row) => row.status === 'jugado' || row.status === 'convocado_sin_minutos')
-  const bench = called.filter((row) => !field.has(row.playerId) && !sentOff.has(row.playerId)).length
-  return { field: field.size, bench }
+  const { field, bench } = fieldAndBench(appearances, substitutions, cards, new Map())
+  return { field: field.length, bench: bench.length }
 }
