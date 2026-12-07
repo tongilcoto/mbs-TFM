@@ -472,10 +472,10 @@ struct MigrationIntegrityTests {
     /// **nombre** ([D-90]), así que dos migraciones homónimas serían una sola
     /// aplicada y la otra saltada **en silencio** — sin error y sin nada que lo
     /// diga, que es la misma forma de fallar de H-31.
-    @Test("las migraciones por tenant son 33, y ningún nombre se repite (C-D.7, D-90)")
+    @Test("las migraciones por tenant son 34, y ningún nombre se repite (C-D.7, D-90)")
     func theTenantMigrationListIsAnchored() throws {
         let nombres = TenantMigrations.all().map(\.name)
-        #expect(nombres.count == 33,
+        #expect(nombres.count == 34,
                 "cambió el número de migraciones: \(nombres.joined(separator: " · "))")
         #expect(Set(nombres).count == nombres.count,
                 "hay nombres repetidos: Fluent aplicaría una y saltaría la otra en silencio")
@@ -645,7 +645,9 @@ struct MigrationIntegrityTests {
             //
             // **57 con los cambios del directo** (AD.4a, [D-169]): el minuto, y
             // tantos entran como salen.
-            #expect(before.filter { $0.hasPrefix("c chk_") }.count == 57,
+            //
+            // **58 con el titular** (AD.8b, [D-170]): solo con «Jugado».
+            #expect(before.filter { $0.hasPrefix("c chk_") }.count == 58,
                     "faltan CHECK: \(before.filter { $0.hasPrefix("c chk_") })")
             #expect(before.contains { $0.contains("uq_teams_identity") && $0.contains("NULLS NOT DISTINCT") },
                     "la clave de Team perdió el NULLS NOT DISTINCT: acepta dos «Cadete A» propios (§3.5)")

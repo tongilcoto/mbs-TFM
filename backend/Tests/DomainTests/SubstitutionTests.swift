@@ -42,19 +42,19 @@ struct SubstitutionTests {
         }
     }
 
-    @Test("titular es quien tiene «Jugado» y su primer movimiento no es una entrada")
-    func startersAreThePlayedWhoDidNotComeOnFirst() throws {
-        // a y b, titulares; c entró en el 27 por a; a vuelve en el 40 por b.
-        let lineup = Lineup(played: [Self.a, Self.b, Self.c], substitutions: [
-            try Self.change(40, out: [Self.b], in: [Self.a]),
+    @Test("los titulares son los que dice la convocatoria (D-170), aunque luego salgan y vuelvan")
+    func startersAreTheMarkedOnes() throws {
+        let lineup = Lineup(starters: [Self.a, Self.b], substitutions: [
             try Self.change(27, out: [Self.a], in: [Self.c]),
+            try Self.change(40, out: [Self.b], in: [Self.a]),
         ])
         #expect(lineup.starters == [Self.a, Self.b])
+        #expect(lineup.onField(atMinute: 0) == [Self.a, Self.b])
     }
 
     @Test("quién está en el campo en cada minuto, con los cambios en orden y la vuelta del que salió")
     func onFieldMinuteByMinute() throws {
-        let lineup = Lineup(played: [Self.a, Self.b, Self.c], substitutions: [
+        let lineup = Lineup(starters: [Self.a, Self.b], substitutions: [
             try Self.change(40, out: [Self.b], in: [Self.a]),
             try Self.change(27, out: [Self.a], in: [Self.c]),
         ])
@@ -65,14 +65,14 @@ struct SubstitutionTests {
 
     @Test("la roja saca del campo desde su minuto")
     func aRedCardTakesThePlayerOff() throws {
-        let lineup = Lineup(played: [Self.a, Self.b], substitutions: [], sentOff: [(Self.b, 15)])
+        let lineup = Lineup(starters: [Self.a, Self.b], substitutions: [], sentOff: [(Self.b, 15)])
         #expect(lineup.onField(atMinute: 14) == [Self.a, Self.b])
         #expect(lineup.onField(atMinute: 15) == [Self.a])
     }
 
     @Test("en el mismo minuto, en el orden en que se apuntaron")
     func sameMinuteInTheOrderTheyWereRecorded() throws {
-        let lineup = Lineup(played: [Self.a], substitutions: [
+        let lineup = Lineup(starters: [Self.a], substitutions: [
             try Self.change(30, out: [Self.d], in: [Self.e], at: 2),
             try Self.change(30, out: [Self.a], in: [Self.d], at: 1),
         ])
@@ -91,20 +91,20 @@ struct SubstitutionTests {
 
     @Test("el titular que no sale juega el partido entero")
     func aStarterWhoStaysPlaysItAll() {
-        let minutes = Lineup(played: [Self.a], substitutions: []).minutesPlayed(duration: 60)
+        let minutes = Lineup(starters: [Self.a], substitutions: []).minutesPlayed(duration: 60)
         #expect(minutes == [Self.a: 60])
     }
 
     @Test("el que sale, hasta su minuto; el que entra, desde el suyo")
     func whoLeavesAndWhoComesOn() throws {
-        let minutes = Lineup(played: [Self.a, Self.c], substitutions: [try Self.change(27, out: [Self.a], in: [Self.c])])
+        let minutes = Lineup(starters: [Self.a], substitutions: [try Self.change(27, out: [Self.a], in: [Self.c])])
             .minutesPlayed(duration: 60)
         #expect(minutes == [Self.a: 27, Self.c: 33])
     }
 
     @Test("el que sale y vuelve a entrar suma sus dos tramos")
     func aComebackAddsBothStretches() throws {
-        let minutes = Lineup(played: [Self.a, Self.c], substitutions: [
+        let minutes = Lineup(starters: [Self.a], substitutions: [
             try Self.change(20, out: [Self.a], in: [Self.c]),
             try Self.change(40, out: [Self.c], in: [Self.a]),
         ]).minutesPlayed(duration: 60)
@@ -113,21 +113,21 @@ struct SubstitutionTests {
 
     @Test("el expulsado, hasta la roja")
     func sentOffUntilTheRedCard() {
-        let minutes = Lineup(played: [Self.a, Self.b], substitutions: [], sentOff: [(Self.b, 15)])
+        let minutes = Lineup(starters: [Self.a, Self.b], substitutions: [], sentOff: [(Self.b, 15)])
             .minutesPlayed(duration: 60)
         #expect(minutes == [Self.a: 60, Self.b: 15])
     }
 
     @Test("si da 0, es 1: el que entra en el descuento, guardado como el último minuto (D-42)")
     func zeroIsOne() throws {
-        let minutes = Lineup(played: [Self.a, Self.c], substitutions: [try Self.change(60, out: [Self.a], in: [Self.c])])
+        let minutes = Lineup(starters: [Self.a], substitutions: [try Self.change(60, out: [Self.a], in: [Self.c])])
             .minutesPlayed(duration: 60)
         #expect(minutes == [Self.a: 60, Self.c: 1])
     }
 
     @Test("un minuto pasado el final cuenta como el final; el que no pisa el campo no sale")
     func pastTheEndCountsAsTheEnd() throws {
-        let minutes = Lineup(played: [Self.a, Self.c], substitutions: [try Self.change(70, out: [Self.a], in: [Self.c])])
+        let minutes = Lineup(starters: [Self.a], substitutions: [try Self.change(70, out: [Self.a], in: [Self.c])])
             .minutesPlayed(duration: 60)
         #expect(minutes == [Self.a: 60, Self.c: 1])
         #expect(minutes[Self.e] == nil)

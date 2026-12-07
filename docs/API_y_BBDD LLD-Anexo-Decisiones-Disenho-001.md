@@ -7069,6 +7069,11 @@ la carga solo lo usaba para poner «Jugado» y calcular los minutos ([D-147]); y
 **Lo que se asume a cambio.** Las actas ya cargadas no tienen el dato: la carga no las vuelve a leer ([D-148]). En la
 base de trabajo del desarrollador quedan sin titulares; las instalaciones de los clubes empiezan de cero.
 
+**Cómo quedó** (`AD.8b`): la columna `appearances.is_starter` (migración 34ª, «no» por defecto, `CHECK` solo con
+`jugado`); la copia del acta guarda también el titular (`starter` en su documento; las de antes, «no»). En la API,
+`starter` en el alta y la corrección, y `starter` y `reportStarter` en la respuesta; quitar el titular que trajo el
+acta es 422 `LOCKED_BY_MATCH_REPORT`.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

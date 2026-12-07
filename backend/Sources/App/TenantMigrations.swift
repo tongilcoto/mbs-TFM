@@ -165,6 +165,9 @@ public enum TenantMigrations {
             // AD.4a: los cambios del directo ([D-169]). Sus FK, `Match` y `Team`,
             // están ya aplicadas: al final ([D-90]).
             CreateSubstitutions(),
+            // AD.8b: el titular de la convocatoria ([D-170]). Altera `appearances`,
+            // ya aplicada: al final ([D-90]).
+            AddStarterToAppearances(),
         ]
     }
 }

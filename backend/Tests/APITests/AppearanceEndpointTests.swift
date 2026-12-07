@@ -150,11 +150,12 @@ struct AppearanceEndpointTests {
     }
 
     static func appearanceJSON(player: PlayerID, match: MatchID, team: TeamID, status: String,
-                               minutes: Int? = nil, shirt: Int? = nil) -> String {
+                               minutes: Int? = nil, shirt: Int? = nil, starter: Bool? = nil) -> String {
         var fields = [#""playerId": "\#(player)""#, #""matchId": "\#(match)""#, #""teamId": "\#(team)""#,
                       #""status": "\#(status)""#]
         if let minutes { fields.append(#""minutes": \#(minutes)"#) }
         if let shirt { fields.append(#""shirtNumber": \#(shirt)"#) }
+        if let starter { fields.append(#""starter": \#(starter)"#) }
         return "{" + fields.joined(separator: ", ") + "}"
     }
 
@@ -295,6 +296,34 @@ struct AppearanceEndpointTests {
                 #expect(row.shirtNumber == 7)
                 #expect(row.changedFromReport == false)
                 #expect(row.reportStatus == nil)
+            }
+        }
+    }
+
+    @Test("el titular: POST con «Jugado» lo apunta, PATCH lo quita; sin acta, reportStarter es false (D-170)")
+    func starter() async throws {
+        try await Self.withSeededClub { app, s in
+            let box = Box()
+            try await Self.send(app, .POST, "/v1/appearances", json: Self.appearanceJSON(
+                player: s.juan, match: s.played, team: s.cadeteA, status: "jugado", starter: true)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .created)
+                let row = try Self.decode(Components.Schemas.AppearanceResponse.self, response)
+                #expect(row.starter == true)
+                #expect(row.reportStarter == false)
+                box.id = row.id
+            }
+            try await Self.send(app, .PATCH, "/v1/appearances/\(box.id)", json: #"{"starter": false}"#) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
+                #expect(try Self.decode(Components.Schemas.AppearanceResponse.self, response).starter == false)
+            }
+            // Titular con otro estado: 422.
+            try await Self.send(app, .POST, "/v1/appearances", json: Self.appearanceJSON(
+                player: s.pedro, match: s.played, team: s.cadeteA, status: "convocado_sin_minutos", starter: true)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try Self.code(response) == "INVALID_VALUE")
             }
         }
     }

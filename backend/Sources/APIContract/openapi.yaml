@@ -7892,6 +7892,11 @@ components:
             El tope de 120 cubre la prórroga; no se acota por modalidad porque la duración del partido
             depende de la categoría (§3.6) y meter esa tabla aquí sería validar reglamento en el borde.
           examples: [67]
+        starter:
+          type: boolean
+          description: |
+            **Titular** (D-170), opcional: «no» si no llega. **Solo con `status = jugado`**, o 422
+            `INVALID_VALUE`. Lo manda la pantalla de titulares del directo, y la marca del acta.
 
     UpdateAppearanceRequest:
       type: object
@@ -7917,6 +7922,11 @@ components:
           type: [integer, 'null']
           minimum: 1
           maximum: 120
+        starter:
+          type: [boolean, 'null']
+          description: |
+            **Titular** (D-170). Solo con `jugado`; **al dejar `jugado`, se quita solo**, como los minutos. El
+            titular que trajo el acta no se quita: 422 `LOCKED_BY_MATCH_REPORT` (DW-56).
 
     AppearanceResponse:
       type: object
@@ -7929,7 +7939,7 @@ components:
         cruza por id. Es el criterio de D-32 (*embeber lo que varía dentro de la página*) aplicado a una
         entidad que se lee por sus dos lados, así que embeber cualquiera de los dos sobraría en la mitad de
         las pantallas.
-      required: [id, playerId, matchId, teamId, status, shirtNumber, changedFromReport, reportStatus, createdAt, updatedAt]
+      required: [id, playerId, matchId, teamId, status, shirtNumber, starter, changedFromReport, reportStatus, reportStarter, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -7959,6 +7969,18 @@ components:
             **Dorsal en este partido** (D-129), el que puso la carga del acta. `null` si no lo hay: la web
             enseña entonces el de la plantilla.
           examples: [7]
+        starter:
+          type: boolean
+          readOnly: true
+          description: |
+            **Titular** (D-170): solo con `jugado`. Lo escriben la carga del acta (el `titular` que publica la
+            Federación), los titulares del directo y la marca del acta. Las actas cargadas antes de AD.8b no lo
+            tienen.
+        reportStarter:
+          type: boolean
+          readOnly: true
+          description: |
+            **Si el acta cargada lo trajo de titular** (D-170): no se le quita (DW-56). `false` sin acta cargada.
         changedFromReport:
           type: boolean
           readOnly: true

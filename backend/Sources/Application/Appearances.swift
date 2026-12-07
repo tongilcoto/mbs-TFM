@@ -43,11 +43,15 @@ public struct AppearanceLine: Equatable, Sendable {
     public let appearance: Appearance
     public let changedFromReport: Bool
     public let reportStatus: AppearanceStatus?
+    /// Si el acta cargada lo trajo de titular (`D-170`): no se le quita (`DW-56`).
+    public let reportStarter: Bool
 
-    public init(appearance: Appearance, changedFromReport: Bool, reportStatus: AppearanceStatus? = nil) {
+    public init(appearance: Appearance, changedFromReport: Bool, reportStatus: AppearanceStatus? = nil,
+                reportStarter: Bool = false) {
         self.appearance = appearance
         self.changedFromReport = changedFromReport
         self.reportStatus = reportStatus
+        self.reportStarter = reportStarter
     }
 }
 
@@ -55,7 +59,8 @@ func lines(_ rows: [Appearance], copies: [MatchID: MatchReportCopy]) -> [Appeara
     rows.map {
         let copy = copies[$0.matchID]
         return AppearanceLine(appearance: $0, changedFromReport: copy?.changed($0) ?? false,
-                              reportStatus: copy?.status(of: $0.playerID))
+                              reportStatus: copy?.status(of: $0.playerID),
+                              reportStarter: copy?.isStarter($0.playerID) ?? false)
     }
 }
 
@@ -249,6 +254,11 @@ public struct AppearanceRepositories: Sendable {
     func reportStatus(of row: Appearance) async throws -> AppearanceStatus? {
         try await matches.reportCopies(of: [row.matchID])[row.matchID]?.status(of: row.playerID)
     }
+
+    /// Si el acta cargada lo trajo de titular (`D-170`).
+    func reportStarter(of row: Appearance) async throws -> Bool {
+        try await matches.reportCopies(of: [row.matchID])[row.matchID]?.isStarter(row.playerID) ?? false
+    }
 }
 
 /// `POST /v1/appearances` (R7.6): apuntar a un jugador en la convocatoria de un
@@ -273,9 +283,11 @@ public struct CreateAppearance: Sendable {
         public let status: AppearanceStatus
         public let shirtNumber: Int?
         public let minutes: Int?
+        /// Titular (`D-170`): solo con «Jugado».
+        public let isStarter: Bool
 
         public init(id: AppearanceID? = nil, playerID: PlayerID, matchID: MatchID, teamID: TeamID,
-                    status: AppearanceStatus, shirtNumber: Int? = nil, minutes: Int? = nil) {
+                    status: AppearanceStatus, shirtNumber: Int? = nil, minutes: Int? = nil, isStarter: Bool = false) {
             self.id = id
             self.playerID = playerID
             self.matchID = matchID
@@ -283,6 +295,7 @@ public struct CreateAppearance: Sendable {
             self.status = status
             self.shirtNumber = shirtNumber
             self.minutes = minutes
+            self.isStarter = isStarter
         }
     }
 
@@ -317,6 +330,7 @@ public struct CreateAppearance: Sendable {
         let shirt = try command.shirtNumber.map(ShirtNumber.init)
         let minutes = try command.minutes.map(MinutesPlayed.init)
         try MatchReportRules.requireMinutes(minutes, for: command.status)
+        try MatchReportRules.requireStarter(command.isStarter, for: command.status)
 
         // **Mirado antes de escribir**, como el dorsal (R6.6): la base lo sostiene
         // con su índice, y este es el 409 con su código.
@@ -326,7 +340,7 @@ public struct CreateAppearance: Sendable {
         let appearance = Appearance(
             id: command.id ?? AppearanceID(raw: ids.next()), playerID: player.id, matchID: command.matchID,
             teamID: command.teamID, status: command.status, shirtNumber: shirt, minutes: minutes,
-            createdAt: now, updatedAt: now)
+            isStarter: command.isStarter, createdAt: now, updatedAt: now)
         try await r.appearances.save(appearance)
         return Recorded(try await r.line(appearance), created: true)
     }
@@ -350,14 +364,17 @@ public struct UpdateAppearance: Sendable {
         public let status: AppearanceStatus?
         public let shirtNumber: Int?
         public let minutes: Int?
+        /// Titular (`D-170`); sin él, no cambia.
+        public let isStarter: Bool?
 
-        public init(status: AppearanceStatus? = nil, shirtNumber: Int? = nil, minutes: Int? = nil) {
+        public init(status: AppearanceStatus? = nil, shirtNumber: Int? = nil, minutes: Int? = nil, isStarter: Bool? = nil) {
             self.status = status
             self.shirtNumber = shirtNumber
             self.minutes = minutes
+            self.isStarter = isStarter
         }
 
-        public var isEmpty: Bool { status == nil && shirtNumber == nil && minutes == nil }
+        public var isEmpty: Bool { status == nil && shirtNumber == nil && minutes == nil && isStarter == nil }
     }
 
     public func execute(_ id: AppearanceID, _ command: Command) async throws -> AppearanceLine {
@@ -378,10 +395,15 @@ public struct UpdateAppearance: Sendable {
         let sentMinutes = try command.minutes.map(MinutesPlayed.init)
         try MatchReportRules.requireMinutes(sentMinutes, for: status)
         let minutes = MatchReportRules.minutes(sentMinutes ?? row.minutes, after: status)
+        // El titular (`D-170`): uno que llega con otro estado que no es «Jugado» es un error; al dejar «Jugado», se
+        // quita; y el que trajo el acta, no (`DW-56`).
+        if let sent = command.isStarter { try MatchReportRules.requireStarter(sent, for: status) }
+        let isStarter = MatchReportRules.isStarter(command.isStarter ?? row.isStarter, after: status)
+        try MatchReportRules.requireKeepsReportStarter(isStarter, reportStarter: try await r.reportStarter(of: row))
         let updated = Appearance(
             id: row.id, playerID: row.playerID, matchID: row.matchID, teamID: row.teamID, status: status,
             shirtNumber: try command.shirtNumber.map(ShirtNumber.init) ?? row.shirtNumber, minutes: minutes,
-            createdAt: row.createdAt, updatedAt: now)
+            isStarter: isStarter, createdAt: row.createdAt, updatedAt: now)
         try await r.appearances.save(updated)
         return try await r.line(updated)
     }

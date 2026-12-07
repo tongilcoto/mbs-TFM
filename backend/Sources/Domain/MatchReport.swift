@@ -181,12 +181,14 @@ public struct Appearance: Identifiable, Equatable, Sendable {
     public let shirtNumber: ShirtNumber?
     /// Solo con `jugado` (`D-42`); nulo es «jugó, no sé cuánto» (`D-14`).
     public let minutes: MinutesPlayed?
+    /// **Titular** (`D-170`): solo con `jugado`.
+    public let isStarter: Bool
     public let createdAt: Date
     public let updatedAt: Date
 
     public init(id: AppearanceID, playerID: PlayerID, matchID: MatchID, teamID: TeamID,
                 status: AppearanceStatus, shirtNumber: ShirtNumber? = nil, minutes: MinutesPlayed? = nil,
-                createdAt: Date, updatedAt: Date) {
+                isStarter: Bool = false, createdAt: Date, updatedAt: Date) {
         self.id = id
         self.playerID = playerID
         self.matchID = matchID
@@ -194,6 +196,7 @@ public struct Appearance: Identifiable, Equatable, Sendable {
         self.status = status
         self.shirtNumber = shirtNumber
         self.minutes = minutes
+        self.isStarter = isStarter
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -204,11 +207,14 @@ public struct ReportLineupEntry: Equatable, Sendable {
     public let playerID: PlayerID
     public let teamID: TeamID
     public let status: AppearanceStatus
+    /// Titular en el acta (`D-170`). Las copias de antes no lo guardaban: «no».
+    public let isStarter: Bool
 
-    public init(playerID: PlayerID, teamID: TeamID, status: AppearanceStatus) {
+    public init(playerID: PlayerID, teamID: TeamID, status: AppearanceStatus, isStarter: Bool = false) {
         self.playerID = playerID
         self.teamID = teamID
         self.status = status
+        self.isStarter = isStarter
     }
 }
 
@@ -234,6 +240,11 @@ public struct MatchReportCopy: Equatable, Sendable {
     /// `D-134`, R7.16): lo que no se le puede quitar.
     public func status(of player: PlayerID) -> AppearanceStatus? {
         lineup.first { $0.playerID == player }?.status
+    }
+
+    /// Si el acta lo trajo de titular (`D-170`): lo que no se le puede quitar (`DW-56`).
+    public func isStarter(_ player: PlayerID) -> Bool {
+        lineup.first { $0.playerID == player }?.isStarter ?? false
     }
 
     /// **Los que el acta traía y ya no tienen fila**: los que ha quitado el club.
@@ -457,6 +468,23 @@ public enum MatchReportRules {
         guard minutes == nil || status == .jugado else {
             throw DomainError.invalidValue(field: "minutes", reason: "solo con «Jugado»")
         }
+    }
+
+    /// **Titular, solo con «Jugado»** (`D-170`).
+    public static func requireStarter(_ isStarter: Bool, for status: AppearanceStatus) throws {
+        guard !isStarter || status == .jugado else {
+            throw DomainError.invalidValue(field: "starter", reason: "solo con «Jugado»")
+        }
+    }
+
+    /// Si sigue siendo titular tras un cambio de estado: **dejar «Jugado» lo quita**, como los minutos (`D-170`).
+    public static func isStarter(_ isStarter: Bool, after status: AppearanceStatus) -> Bool {
+        status == .jugado && isStarter
+    }
+
+    /// **El titular que trajo el acta no se quita** (`D-170`, `DW-56`), como su «Jugado».
+    public static func requireKeepsReportStarter(_ isStarter: Bool, reportStarter: Bool) throws {
+        guard !reportStarter || isStarter else { throw DomainError.lockedByMatchReport(field: "starter") }
     }
 
     /// Los minutos que se quedan tras un cambio de estado: **dejar «Jugado» los

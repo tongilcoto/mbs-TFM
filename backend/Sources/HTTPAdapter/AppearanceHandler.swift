@@ -122,7 +122,8 @@ extension APIHandler {
                 playerID: PlayerID(raw: try Self.uuid(body.playerId, field: "playerId")),
                 matchID: MatchID(raw: try Self.uuid(body.matchId, field: "matchId")),
                 teamID: TeamID(raw: try Self.uuid(body.teamId, field: "teamId")),
-                status: body.status.toDomain(), shirtNumber: body.shirtNumber, minutes: body.minutes)
+                status: body.status.toDomain(), shirtNumber: body.shirtNumber, minutes: body.minutes,
+                isStarter: body.starter ?? false)
         } catch let error as InvalidUUID {
             return .badRequest(Self.invalidUUID(error))
         }
@@ -153,7 +154,8 @@ extension APIHandler {
         // **Un campo que no llega no cambia, y un `null` tampoco** (R7.6): el
         // generador no los distingue (`D-65`).
         let command = UpdateAppearance.Command(
-            status: body.status?.toDomain(), shirtNumber: body.shirtNumber, minutes: body.minutes)
+            status: body.status?.toDomain(), shirtNumber: body.shirtNumber, minutes: body.minutes,
+            isStarter: body.starter)
         // `minProperties: 1`, que el generador ignora (`D-65`): un `PATCH {}` no pide nada.
         guard !command.isEmpty else {
             return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
@@ -206,7 +208,8 @@ extension AppearanceLine {
         .init(
             id: "\(appearance.id)", playerId: "\(appearance.playerID)", matchId: "\(appearance.matchID)",
             teamId: "\(appearance.teamID)", status: appearance.status.toContract(),
-            shirtNumber: appearance.shirtNumber?.value, changedFromReport: changedFromReport,
+            shirtNumber: appearance.shirtNumber?.value, starter: appearance.isStarter, reportStarter: reportStarter,
+            changedFromReport: changedFromReport,
             reportStatus: reportStatus.map { .init(value1: $0.toContract()) },
             minutes: appearance.minutes?.value, createdAt: appearance.createdAt, updatedAt: appearance.updatedAt)
     }

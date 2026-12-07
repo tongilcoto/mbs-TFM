@@ -123,11 +123,12 @@ struct AppearanceUseCaseTests {
     /// Una fila ya apuntada, sin pasar por el caso de uso.
     @discardableResult
     static func recorded(_ s: Seeded, _ player: Player, _ status: AppearanceStatus, team: Team? = nil,
-                         shirt: Int? = nil, minutes: Int? = nil, match: Match? = nil) async throws -> Appearance {
+                         shirt: Int? = nil, minutes: Int? = nil, match: Match? = nil,
+                         starter: Bool = false) async throws -> Appearance {
         let row = Appearance(id: AppearanceID(raw: UUID()), playerID: player.id, matchID: (match ?? s.match).id,
                              teamID: (team ?? s.cadeteA).id, status: status,
                              shirtNumber: try shirt.map(ShirtNumber.init), minutes: try minutes.map(MinutesPlayed.init),
-                             createdAt: epoch, updatedAt: epoch)
+                             isStarter: starter, createdAt: epoch, updatedAt: epoch)
         await s.store.save(row)
         return row
     }
@@ -180,6 +181,38 @@ struct AppearanceUseCaseTests {
         #expect(!again.created)
         #expect(again.value == first.value)
         #expect(await s.store.appearances.count == 1)
+    }
+
+    @Test("el titular se apunta con «Jugado»; con otro estado, no (D-170)")
+    func starterOnCreate() async throws {
+        let s = try await Self.seed()
+        let line = try await Self.create(s).execute(.init(
+            playerID: s.juan.id, matchID: s.match.id, teamID: s.cadeteA.id, status: .jugado, isStarter: true))
+        #expect(line.appearance.isStarter)
+        await #expect(throws: DomainError.invalidValue(field: "starter", reason: "solo con «Jugado»")) {
+            try await Self.create(s).execute(.init(
+                playerID: s.pedro.id, matchID: s.match.id, teamID: s.cadeteA.id, status: .convocadoSinMinutos,
+                isStarter: true))
+        }
+    }
+
+    @Test("corregir el titular; dejar «Jugado» lo quita; el que trajo el acta no se quita (D-170, DW-56)")
+    func starterOnUpdate() async throws {
+        let s = try await Self.seed()
+        let row = try await Self.recorded(s, s.juan, .jugado)
+        let marked = try await Self.update(s).execute(row.id, .init(isStarter: true))
+        #expect(marked.appearance.isStarter)
+        let benched = try await Self.update(s).execute(row.id, .init(status: .convocadoSinMinutos))
+        #expect(!benched.appearance.isStarter)
+
+        let fromReport = try await Self.recorded(s, s.pedro, .jugado, starter: true)
+        await s.store.seed(reportCopy: MatchReportCopy(loadedAt: Self.after, lineup: [
+            ReportLineupEntry(playerID: s.pedro.id, teamID: s.cadeteA.id, status: .jugado, isStarter: true)]), for: s.match.id)
+        await #expect(throws: DomainError.lockedByMatchReport(field: "starter")) {
+            try await Self.update(s).execute(fromReport.id, .init(isStarter: false))
+        }
+        let line = try await Self.update(s).execute(fromReport.id, .init(minutes: 60))
+        #expect(line.reportStarter && line.appearance.isStarter)
     }
 
     @Test("un refuerzo de otro equipo del club se apunta con el equipo del partido (D-128)")

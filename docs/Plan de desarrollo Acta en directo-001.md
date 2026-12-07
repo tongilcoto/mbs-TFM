@@ -19,7 +19,7 @@
 >
 > **Estado del documento: fase B, el servidor, cerrada el 2026-12-06** (`AD.0` a `AD.6`, en
 > `feature/acta-en-directo-backend-1`, fusionada). **Fase C, la web, en marcha** en
-> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; siguiente, `AD.8b` (el titular, decisiones 12 y 13).
+> `feature/acta-en-directo-backoffice-movil-1`: `AD.7`, la ficha (§6) y `AD.8` hechos; `AD.8b` hecho; siguiente, `AD.8c` (el titular y la demarcación en la web).
 
 ---
 
@@ -343,6 +343,7 @@ servidor); el guardado en el móvil sin red (pruebas de piezas).
 | — | **`reportOpensAt` en todo partido** (`MatchResponse`), no solo en el detalle: la portada lo necesita para «▶ Directo» (`DW-54`). Fuera del plan; una prueba de la lista de partidos. **1544** tests (la del caso de uso, quitada: ya no es del detalle) | `07e8edc` |
 | `AD.8` | **La entrada y los titulares.** Las direcciones del directo, colgadas del acta y sin el marco (`meta.bare`, `DW-53`), y cada pantalla se descarga al abrirla. **«▶ Directo»** en el acta y junto al «Próximo» de la portada (`DW-54`), con `liveIsOpen`, **solo hasta el final del día del partido** (enmienda a `DW-54`: un escenario de la portada sacó «▶ Directo» en un partido de hace un mes sin acta). **Los titulares** (maqueta 0, `DW-52`): los convocados por dorsal, el portero 🧤, tantos como juegan en la modalidad, los «Jugado» ya marcados, el aviso sin portero, y «Al partido» guarda solo lo que cambia y lleva a la principal; con el «Comienzo» ya pulsado, a la principal; antes de abrirse el acta, cuándo se abre; pasado el día, que el directo ya no se usa. La principal, provisional hasta `AD.9`: lleva a los titulares si no ha empezado. `fetchLive` pide lo que dice `DW-55`. Pruebas de piezas: las reglas (`live.test.ts`), las direcciones, la portada, el acta y la pantalla de titulares: **1016** en verde; revisor sin errores. **La batería entera de escenarios**: 611 de 612 a la primera (semilla 713297), y el que faltaba, en verde con la enmienda | — |
 | — | **Las decisiones 12 y 13**, tras probar el desarrollador los titulares: el titular, guardado en la convocatoria (`D-170`, `DW-56`), y la demarcación en el acta (`DW-57`). Dos pasos nuevos, `AD.8b` y `AD.8c` | — |
+| `AD.8b` | **El titular en el servidor** (`D-170`): `isStarter` en la convocatoria y en la copia del acta (que ahora guarda el `titular` de la Federación), **la migración 34ª** (`is_starter`, con su `CHECK`: solo con «Jugado»); `starter` en el alta y la corrección, y `starter` y `reportStarter` en la respuesta; dejar «Jugado» lo quita, y el del acta no se quita (`LOCKED_BY_MATCH_REPORT`). La carga del acta lo escribe; **los minutos y quién está en el campo usan el titular marcado**, no la regla del primer movimiento (`Lineup(starters:)`). Pruebas: el dominio, los casos de uso, la carga, los cambios (el que entró no está en el campo antes de su minuto) y por HTTP; integridad con 34 migraciones y 58 `CHECK`. **Mutación 8/8** (`Tools/Mutate/Catalogs/AD-8b.json`). **1551** tests (1548 + 3 omitidos); censo en verde; la web compila y pasan sus 1016 pruebas de piezas; escenarios de la convocatoria y de la carga del acta (89) en verde | — |
 
 ---
 
