@@ -45,7 +45,7 @@ public struct LiveMinutes: Sendable {
             guard let team = try await teams.find(teamID), team.isOwn else { continue }
             let rows = try await appearances.list(matchID: matchID, teamID: teamID)
             let lineup = Lineup(
-                played: Set(rows.filter { $0.status == .jugado }.map(\.playerID)),
+                starters: Set(rows.filter { $0.status == .jugado && $0.isStarter }.map(\.playerID)),
                 substitutions: try await substitutions.list(matchID: matchID, teamID: teamID),
                 sentOff: try await cards.list(matchID: matchID, teamID: teamID, playerID: nil)
                     .filter { $0.type == .roja }
@@ -57,7 +57,8 @@ public struct LiveMinutes: Sendable {
                 guard row.minutes != played else { continue }
                 try await appearances.save(Appearance(
                     id: row.id, playerID: row.playerID, matchID: row.matchID, teamID: row.teamID, status: .jugado,
-                    shirtNumber: row.shirtNumber, minutes: played, createdAt: row.createdAt, updatedAt: now))
+                    shirtNumber: row.shirtNumber, minutes: played, isStarter: row.isStarter,
+                    createdAt: row.createdAt, updatedAt: now))
             }
         }
     }

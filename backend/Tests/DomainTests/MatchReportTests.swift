@@ -206,6 +206,35 @@ struct MatchReportTests {
         }
     }
 
+    @Test("el titular, solo con «Jugado» (D-170)")
+    func starterOnlyWhenPlayed() throws {
+        try MatchReportRules.requireStarter(true, for: .jugado)
+        try MatchReportRules.requireStarter(false, for: .convocadoSinMinutos)
+        #expect(throws: DomainError.invalidValue(field: "starter", reason: "solo con «Jugado»")) {
+            try MatchReportRules.requireStarter(true, for: .convocadoSinMinutos)
+        }
+    }
+
+    @Test("dejar «Jugado» quita el titular, como los minutos (D-170)")
+    func leavingPlayedClearsTheStarter() {
+        #expect(MatchReportRules.isStarter(true, after: .jugado))
+        #expect(!MatchReportRules.isStarter(true, after: .convocadoSinMinutos))
+    }
+
+    @Test("el titular que trajo el acta no se quita (D-170, DW-56)")
+    func theReportStarterStays() throws {
+        try MatchReportRules.requireKeepsReportStarter(true, reportStarter: true)
+        try MatchReportRules.requireKeepsReportStarter(false, reportStarter: false)
+        #expect(throws: DomainError.lockedByMatchReport(field: "starter")) {
+            try MatchReportRules.requireKeepsReportStarter(false, reportStarter: true)
+        }
+        let player = PlayerID(raw: UUID())
+        let copy = MatchReportCopy(loadedAt: Self.may18, lineup: [
+            ReportLineupEntry(playerID: player, teamID: TeamID(raw: UUID()), status: .jugado, isStarter: true)])
+        #expect(copy.isStarter(player))
+        #expect(!copy.isStarter(PlayerID(raw: UUID())))
+    }
+
     @Test("los minutos, solo con «Jugado» (D-42)")
     func minutesOnlyWhenPlayed() throws {
         let minutes = try MinutesPlayed(60)

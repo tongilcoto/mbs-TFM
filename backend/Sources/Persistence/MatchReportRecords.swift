@@ -27,6 +27,8 @@ public final class AppearanceRecord: Model, @unchecked Sendable {
     @OptionalField(key: "shirt_number") public var shirtNumber: Int?
     /// Solo con `jugado` ([D-42]), de 1 a 120 ([D-134]).
     @OptionalField(key: "minutes") public var minutes: Int?
+    /// Titular, solo con `jugado` ([D-170]). La pone `AddStarterToAppearances`.
+    @Field(key: "is_starter") public var isStarter: Bool
 
     @Timestamp(key: "deleted_at", on: .delete) public var deletedAt: Date?
     @Timestamp(key: "created_at", on: .create) public var createdAt: Date?
@@ -322,6 +324,8 @@ struct ReportLineupDocument: Codable, Sendable {
         let playerId: UUID
         let teamId: UUID
         let status: String
+        /// Titular en el acta ([D-170]). Las copias de antes no lo llevan: «no».
+        let starter: Bool?
     }
     let players: [Entry]
 }
@@ -342,6 +346,7 @@ extension AppearanceRecord {
             // una fila que no, es la base tocada a mano.
             shirtNumber: try shirtNumber.map(ShirtNumber.init),
             minutes: try minutes.map(MinutesPlayed.init),
+            isStarter: isStarter,
             createdAt: createdAt, updatedAt: updatedAt)
     }
 
@@ -352,6 +357,7 @@ extension AppearanceRecord {
         status = appearance.status.rawValue
         shirtNumber = appearance.shirtNumber?.value
         minutes = appearance.minutes?.value
+        isStarter = appearance.isStarter
     }
 }
 
@@ -456,7 +462,8 @@ extension FluentMatchRepository {
                         table: MatchRecord.schema, column: "report_lineup", value: entry.status)
                 }
                 return ReportLineupEntry(playerID: PlayerID(raw: entry.playerId),
-                                         teamID: TeamID(raw: entry.teamId), status: status)
+                                         teamID: TeamID(raw: entry.teamId), status: status,
+                                         isStarter: entry.starter ?? false)
             }
             copies[MatchID(raw: id)] = MatchReportCopy(loadedAt: loadedAt, lineup: lineup)
         }
@@ -469,7 +476,8 @@ extension FluentMatchRepository {
             throw PersistenceError.schemaHelperNeedsSQL(helper: "saveReportCopy", object: MatchRecord.schema)
         }
         let document = ReportLineupDocument(players: copy.lineup.map {
-            ReportLineupDocument.Entry(playerId: $0.playerID.raw, teamId: $0.teamID.raw, status: $0.status.rawValue)
+            ReportLineupDocument.Entry(playerId: $0.playerID.raw, teamId: $0.teamID.raw, status: $0.status.rawValue,
+                                       starter: $0.isStarter)
         })
         let json = String(decoding: try JSONEncoder().encode(document), as: UTF8.self)
         try await sql.raw("""

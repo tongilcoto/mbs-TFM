@@ -52,9 +52,9 @@ const playTypeValues: Record<string, string> = {
   'Tras un córner': 'tras_corner',
   Penalti: 'penalti',
 }
-const zones: Record<string, string> = { 'Área pequeña': 'area_chica', 'Área grande': 'area_penalti', 'Fuera del área': 'fuera_area' }
+export const zones: Record<string, string> = { 'Área pequeña': 'area_chica', 'Área grande': 'area_penalti', 'Fuera del área': 'fuera_area' }
 const sides: Record<string, string> = { Derecha: 'derecha', Izquierda: 'izquierda', Centro: 'centro' }
-const bodyParts: Record<string, string> = { 'Pie izquierdo': 'pie_izquierdo', 'Pie derecho': 'pie_derecho', Cabeza: 'cabeza', Otra: 'otro' }
+export const bodyParts: Record<string, string> = { 'Pie izquierdo': 'pie_izquierdo', 'Pie derecho': 'pie_derecho', Cabeza: 'cabeza', Otra: 'otro' }
 
 /** Lo que el escenario rellenó en el formulario: el valor que guarda el servidor y cómo lo pinta la tabla. */
 interface Filled {

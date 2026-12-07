@@ -293,6 +293,12 @@ struct IngestMatchReportsLoadTests {
         #expect(await appearance("11")?.shirtNumber?.value == 9)
         #expect(await appearance("13")?.shirtNumber?.value == 16)
         #expect(await Self.appearances(f).allSatisfy { $0.minutes == nil }, "los minutos no se calculan (D-132)")
+        // El titular, el del acta (D-170): el que entra en un cambio juega, pero no es titular.
+        #expect(await appearance("11")?.isStarter == true)
+        #expect(await appearance("12")?.isStarter == false)
+        #expect(await appearance("13")?.isStarter == false)
+        let copy = try #require(await f.store.reportCopies.values.first)
+        #expect(copy.lineup.filter(\.isStarter).count == 1, "la copia del acta guarda el titular")
     }
 
     /// `D-133`, punto 5: en la convocatoria manda el acta. Su estado y su dorsal; los minutos del club, si jugó,

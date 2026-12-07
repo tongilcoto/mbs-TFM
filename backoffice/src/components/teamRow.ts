@@ -57,6 +57,8 @@ export type NextMatchCell =
       opponentPosition?: number
       // La jornada de ese puesto, si va por detrás de la racha, como el del equipo (DW-37).
       opponentPositionRound?: number
+      // Ya se abrió su acta: al lado, «▶ Directo» (DW-54).
+      live?: boolean
     }
   | { kind: 'rest'; round: number }
 

@@ -34,6 +34,9 @@
 #   minutos de los cambios y de la expulsión del acta (D-147).
 # - «el acta publica a un jugador como <titular que sale en un cambio | suplente que entra y sale en dos cambios |
 #   titular expulsado>»: con el minuto de cada cambio y de la tarjeta roja.
+# - «titular» en lo apuntado: el jugador empieza en el campo (D-170); «titular del acta», si lo trajo así el acta.
+# - Un gol del club y uno del acta son el mismo si los separan tres minutos o menos (D-167): el del club toma el
+#   minuto del acta. Del mismo goleador si cuenta para el club; en los que cuentan para el rival, no se mira.
 Feature: La carga del acta de la Federación
 
   # ── El acta entera ──
@@ -106,6 +109,25 @@ Feature: La carga del acta de la Federación
       | titular                     | jugado                |
       | suplente que entra en un cambio | jugado            |
       | suplente sin cambio         | convocado sin minutos |
+
+  @e2e
+  Scenario Outline: Un <cómo juega> del acta queda <titular o no>
+    Given el equipo tiene un partido jugado sin acta
+    And la Federación cierra el acta del partido, con un jugador de la plantilla como <cómo juega> y un dorsal distinto del de la plantilla
+    When pasa la ingesta
+    Then lo apuntado tiene al jugador <titular o no> del acta
+
+    Examples:
+      | cómo juega                      | titular o no |
+      | titular                         | titular      |
+      | suplente que entra en un cambio | no titular   |
+
+  @ui
+  Scenario: En la convocatoria, «Titular» está bloqueado en un titular del acta, y no en el suplente que entró
+    Given el equipo tiene un partido con el acta cargada
+    When abro el acta del partido con el acta cargada
+    Then en la fila de un titular del acta, «Titular» está marcado y bloqueado
+    And en la fila del suplente del acta que entró en un cambio, «Titular» está sin marcar y no está bloqueado
 
   # ── Los minutos de cada jugador (D-146, D-147) ──
 
@@ -225,6 +247,22 @@ Feature: La carga del acta de la Federación
     When pasa la ingesta
     Then los goles apuntados tienen ese gol una sola vez
     And el gol conserva el desglose y el comentario que tenía
+
+  @e2e
+  Scenario: Un gol del club tres minutos antes que el del acta no se repite y toma el minuto del acta
+    Given el equipo tiene un partido jugado sin acta
+    And en el partido jugado sin acta hay apuntado un gol del club con su goleador y su minuto
+    And la Federación cierra el acta del partido, con ese gol, del mismo goleador tres minutos después
+    When pasa la ingesta
+    Then los goles apuntados tienen ese gol una sola vez, con el minuto del acta
+
+  @e2e
+  Scenario: Un gol del rival apuntado sin goleador se casa con el del acta y toma su minuto
+    Given el equipo tiene un partido jugado sin acta
+    And en el partido jugado sin acta hay apuntado un gol del rival, sin goleador, en un minuto
+    And la Federación cierra el acta del partido, con un gol del rival dos minutos después
+    When pasa la ingesta
+    Then los goles apuntados tienen un solo gol del rival, con el minuto del acta
 
   @e2e
   Scenario: Un gol del mismo goleador en otro minuto se carga aparte

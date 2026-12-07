@@ -28,11 +28,12 @@ struct SubstitutionEndpointTests {
         try await A.send(app, method, path, json: json, slug: slug, check)
     }
 
-    /// Juan, «Jugado»; Pedro, «Convocado sin minutos».
+    /// Juan, titular con «Jugado» (`D-170`); Pedro, «Convocado sin minutos».
     static func lineup(_ app: Application, _ s: A.Seeded) async throws {
-        for (player, status) in [(s.juan, "jugado"), (s.pedro, "convocado_sin_minutos")] {
+        for (player, status, starter) in [(s.juan, "jugado", true), (s.pedro, "convocado_sin_minutos", false)] {
             try await send(app, .POST, "/v1/appearances",
-                           json: A.appearanceJSON(player: player, match: s.played, team: s.cadeteA, status: status)) {
+                           json: A.appearanceJSON(player: player, match: s.played, team: s.cadeteA, status: status,
+                                                  starter: starter)) {
                 (response: TestingHTTPResponse) async throws in
                 #expect(response.status == .created)
             }

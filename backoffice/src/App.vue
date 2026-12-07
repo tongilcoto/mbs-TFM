@@ -58,6 +58,28 @@ function exampleAddress(): string {
     :hint="failure.code === 'TENANT_NOT_RESOLVED' ? `Por ejemplo: ${exampleAddress()}` : undefined"
     @retry="loadClub"
   />
+  <!-- El directo en el móvil (DW-53): la pantalla entera, sin la cabecera ni el menú lateral. -->
+  <main
+    v-else-if="route.meta.bare"
+    id="contenido"
+    class="bare"
+    tabindex="-1"
+  >
+    <p
+      role="status"
+      class="notice"
+      :class="{ shown: notice }"
+    >
+      {{ notice }}
+    </p>
+    <RouterView v-if="club" />
+    <p
+      v-else
+      role="status"
+    >
+      Cargando…
+    </p>
+  </main>
   <div
     v-else
     class="frame"
@@ -163,6 +185,13 @@ function exampleAddress(): string {
     max-width: none;
     transform: none;
   }
+}
+/* El directo: la pantalla entera, sin márgenes; cada pantalla pone los suyos. */
+.bare {
+  min-height: 100dvh;
+}
+.bare:focus {
+  outline: none;
 }
 /* Fuera de la vista hasta que recibe el foco con el tabulador. */
 .skip-link {

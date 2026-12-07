@@ -113,3 +113,22 @@ public struct CreateSubstitutions: AsyncMigration {
         try await database.schema(SubstitutionRecord.schema).delete()
     }
 }
+
+/// **La migración 34ª** (`AD.8b`): el titular de la convocatoria ([D-170]). Por defecto «no»: las filas de antes no lo
+/// sabían. Solo con `jugado`, como los minutos ([D-42]).
+public struct AddStarterToAppearances: AsyncMigration {
+    public init() {}
+
+    public func prepare(on database: any Database) async throws {
+        try await database.schema(AppearanceRecord.schema)
+            .field("is_starter", .bool, .required, .sql(.default(false)))
+            .update()
+        try await database.checkConstraint(
+            table: AppearanceRecord.schema, name: "chk_appearances_starter_played",
+            expression: "NOT is_starter OR status = 'jugado'")
+    }
+
+    public func revert(on database: any Database) async throws {
+        try await database.schema(AppearanceRecord.schema).deleteField("is_starter").update()
+    }
+}

@@ -3,11 +3,13 @@
 // de si ha llegado la hora de comienzo.
 import type { components } from '../../api/schema'
 import { shownName } from '../../components/playerName'
+import { namesOf } from '../../theme/names'
 
 type Player = components['schemas']['PlayerResponse']
 type Appearance = components['schemas']['AppearanceResponse']
 type AppearanceStatus = components['schemas']['AppearanceStatus']
 type ReportLineupEntry = components['schemas']['ReportLineupEntry']
+type PlayerPosition = components['schemas']['PlayerPosition']
 
 // «Convocado» antes de la hora y «Convocado sin minutos» después son el mismo estado guardado (D-132); `none` es no
 // tener fila, «No convocado» (D-134).
@@ -32,7 +34,14 @@ export interface LineupRow {
   changed: boolean
   // Cómo lo trajo el acta cargada, o nada (enmienda a D-134, R7.16): lo que no se le puede quitar.
   fromReport?: LineupState
+  // La demarcación, con su nombre; sin ella, una raya (DW-57).
+  position: string
+  // Titular (D-170), y si lo trajo así el acta, que no se le quita (DW-56).
+  starter: boolean
+  reportStarter: boolean
 }
+
+const positionNames = namesOf('PlayerPosition')
 
 const stateNames: Record<Exclude<LineupState, 'convocado'>, string> = {
   none: 'No convocado',
@@ -89,6 +98,9 @@ export function lineupRows(input: {
         reinforcement: reinforcement ? (player ? (input.teamNames.get(player.teamId) ?? 'Otro equipo') : 'Otro equipo') : undefined,
         changed: appearance ? appearance.changedFromReport : removed.has(playerId),
         fromReport: appearance?.reportStatus == null ? undefined : stateOf(appearance.reportStatus as AppearanceStatus),
+        position: player?.position ? positionNames[player.position as PlayerPosition] : '—',
+        starter: appearance?.status === 'jugado' && appearance.starter === true,
+        reportStarter: appearance?.reportStarter === true,
       } satisfies LineupRow,
     }
   })
@@ -179,10 +191,13 @@ export function folded(text: string): string {
     .toLowerCase()
 }
 
-// Cada palabra escrita, el comienzo de una palabra del nombre (R6.7). Sin nada escrito, nadie.
+// Cada palabra escrita, el comienzo de una palabra del nombre (R6.7). Sin nada escrito, nadie. Lo escrito se parte
+// igual que el nombre, también por guiones y apóstrofos: «garcía-patiño» son «garcia» y «patino», como en el nombre.
+const wordsOf = (text: string) => folded(text).split(/[\s'-]+/).filter(Boolean)
+
 export function matchesSearch(fullName: string, typed: string): boolean {
-  const words = folded(typed).split(/\s+/).filter(Boolean)
+  const words = wordsOf(typed)
   if (words.length === 0) return false
-  const nameWords = folded(fullName).split(/[\s'-]+/).filter(Boolean)
+  const nameWords = wordsOf(fullName)
   return words.every((word) => nameWords.some((nameWord) => nameWord.startsWith(word)))
 }

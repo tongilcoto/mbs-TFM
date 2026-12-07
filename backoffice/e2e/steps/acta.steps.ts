@@ -74,7 +74,7 @@ export async function ensureTeam(world: ScenarioWorld) {
   if (!world.data.competition?.schedule) await addTeamThatPlayed(world)
 }
 
-function remember(world: ScenarioWorld, name: string, match: ActaMatch) {
+export function remember(world: ScenarioWorld, name: string, match: ActaMatch) {
   world.data.matches[name] = match
   world.data.match = match
   world.data.round = match.round.number
@@ -181,7 +181,7 @@ Given('en la competición del equipo hay un partido entre dos rivales', async fu
   this.data.acta.filled = { betweenRivals: between.id }
 })
 
-const MATCH_NAMES = 'partido por jugar|partido jugado sin acta|partido con el acta cargada'
+const MATCH_NAMES = 'partido por jugar|partido jugado sin acta|partido con el acta cargada|partido de hoy'
 
 Given(new RegExp(`^estoy en el acta (?:de el|del) (${MATCH_NAMES})$`), async function (this: ScenarioWorld, name: string) {
   await openActa(this, matchNamed(this, `el ${name}`))

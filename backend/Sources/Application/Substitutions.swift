@@ -30,15 +30,15 @@ public struct SubstitutionRepositories: Sendable {
                                     teams: teams, notFound: notFound)
     }
 
-    /// Quién está en el campo de un equipo: sus «Jugado», sus cambios y sus rojas con minuto.
+    /// Quién está en el campo de un equipo: sus titulares (`D-170`), sus cambios y sus rojas con minuto.
     func lineup(matchID: MatchID, teamID: TeamID, without excluded: SubstitutionID? = nil) async throws -> Lineup {
-        let played = Set(try await appearances.list(matchID: matchID, teamID: teamID)
-            .filter { $0.status == .jugado }.map(\.playerID))
+        let starters = Set(try await appearances.list(matchID: matchID, teamID: teamID)
+            .filter { $0.status == .jugado && $0.isStarter }.map(\.playerID))
         let changes = try await substitutions.list(matchID: matchID, teamID: teamID).filter { $0.id != excluded }
         let sentOff = try await cards.list(matchID: matchID, teamID: teamID, playerID: nil)
             .filter { $0.type == .roja }
             .compactMap { card in card.minute.map { (player: card.playerID, minute: $0.value) } }
-        return Lineup(played: played, substitutions: changes, sentOff: sentOff)
+        return Lineup(starters: starters, substitutions: changes, sentOff: sentOff)
     }
 }
 

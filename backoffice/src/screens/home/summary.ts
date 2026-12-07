@@ -4,19 +4,21 @@ import type { components } from '../../api/schema'
 import type { LastMatchCell, NextMatchCell, SummaryCell } from '../../components/teamRow'
 import { formatKickoff, formatMatchDay } from '../../theme/format'
 import { streakBoxes } from '../competition/round'
+import { liveIsOpen } from '../live/live'
 import { restDayName } from '../team/matches'
 
 type Summary = components['schemas']['TeamCompetitionSummary']
 type Match = components['schemas']['MatchResponse']
 
 // `teamId`, el equipo de la fila: dice de qué lado del partido está.
-export function summaryCell(summary: Summary, teamId: string): SummaryCell {
+// `now`, para «▶ Directo» en el próximo (DW-54); las pruebas lo fijan.
+export function summaryCell(summary: Summary, teamId: string, now = new Date()): SummaryCell {
   return {
     position: summary.position ?? undefined,
     positionRound: lagging(summary),
     streak: streakBoxes(summary.form),
     last: summary.lastMatch ? lastCell(summary.lastMatch, teamId, summary.positionRoundNumber) : undefined,
-    next: summary.nextMatch ? nextCell(summary.nextMatch, teamId, summary.nextOpponentPosition, lagging(summary)) : undefined,
+    next: summary.nextMatch ? nextCell(summary.nextMatch, teamId, now, summary.nextOpponentPosition, lagging(summary)) : undefined,
   }
 }
 
@@ -53,7 +55,8 @@ function lastCell(match: Match, teamId: string, tableRound?: number | null): Las
 
 // El descanso (D-105) es el partido contra el equipo ficticio, que la web reconoce por el nombre, como en Resultados.
 // El puesto del rival es de la última clasificación; si va por detrás de la racha, con su jornada (DW-37).
-function nextCell(match: Match, teamId: string, opponentPosition?: number | null, round?: number): NextMatchCell {
+// DW-54: con el acta ya abierta, «▶ Directo» al lado. El próximo es de la temporada que se ve, y aún sin acta cargada.
+function nextCell(match: Match, teamId: string, now: Date, opponentPosition?: number | null, round?: number): NextMatchCell {
   const { atHome, other } = sides(match, teamId)
   if (other.nameWithLetter.includes(restDayName)) return { kind: 'rest', round: match.roundNumber }
   return {
@@ -66,5 +69,6 @@ function nextCell(match: Match, teamId: string, opponentPosition?: number | null
     opponent: other.nameWithLetter,
     opponentPosition: opponentPosition ?? undefined,
     ...(round !== undefined && opponentPosition != null ? { opponentPositionRound: round } : {}),
+    ...(liveIsOpen(match, undefined, now) ? { live: true } : {}),
   }
 }

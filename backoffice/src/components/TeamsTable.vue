@@ -78,6 +78,13 @@ function streakLink(competition: CompetitionCell): ((box: StreakBox) => StreakTa
   return toRound && ((box) => reportTarget(box, (id) => reportPath(id)!, toRound))
 }
 
+// «▶ Directo», junto al próximo, con su acta ya abierta (DW-54).
+function liveTarget(competition: CompetitionCell): string | undefined {
+  const next = competition.summary.next
+  if (!next || next.kind !== 'match' || !next.live || !props.seasonAddress) return undefined
+  return `/temporadas/${props.seasonAddress}/partidos/${next.matchId}/directo`
+}
+
 function nextTarget(competition: CompetitionCell): string | undefined {
   const next = competition.summary.next
   if (!next) return undefined
@@ -255,6 +262,13 @@ function nextTarget(competition: CompetitionCell): string | undefined {
                 v-else
                 class="muted"
               >–</span>
+              <RouterLink
+                v-if="liveTarget(competition)"
+                :to="liveTarget(competition)!"
+                class="live-link"
+              >
+                ▶ Directo
+              </RouterLink>
             </td>
             <td>
               <!-- El estado a la izquierda y ↻ a la derecha (plan R4, decisión 7). Bloqueado mientras está «En marcha»:
@@ -399,6 +413,18 @@ a.last:hover > span:last-child {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* «▶ Directo» (DW-54), debajo del próximo: un botón para tocarlo en el móvil. */
+.live-link {
+  display: inline-block;
+  margin-top: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-weight: 800;
+  text-decoration: none;
   white-space: nowrap;
 }
 </style>

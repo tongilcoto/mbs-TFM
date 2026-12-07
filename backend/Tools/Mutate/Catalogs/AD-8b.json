@@ -1,0 +1,70 @@
+{
+  "title": "AD.8b · el titular en la convocatoria (D-170)",
+  "filter": "MatchReportTests|AppearanceUseCaseTests|IngestMatchReportsLoadTests|SubstitutionUseCaseTests",
+  "mutations": [
+    {
+      "id": "T1-titular-sin-jugado",
+      "description": "titular con cualquier estado",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "        guard !isStarter || status == .jugado else {\n            throw DomainError.invalidValue(field: \"starter\", reason: \"solo con «Jugado»\")",
+      "replace": "        guard true else {\n            throw DomainError.invalidValue(field: \"starter\", reason: \"solo con «Jugado»\")",
+      "filter": "MatchReportTests|AppearanceUseCaseTests"
+    },
+    {
+      "id": "T2-no-se-quita-al-dejar-jugado",
+      "description": "dejar «Jugado» no quita el titular",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "        status == .jugado && isStarter",
+      "replace": "        isStarter",
+      "filter": "MatchReportTests|AppearanceUseCaseTests"
+    },
+    {
+      "id": "T3-el-del-acta-se-quita",
+      "description": "el titular que trajo el acta se quita",
+      "file": "Sources/Domain/MatchReport.swift",
+      "find": "guard !reportStarter || isStarter else { throw DomainError.lockedByMatchReport(field: \"starter\") }",
+      "replace": "guard true else { throw DomainError.lockedByMatchReport(field: \"starter\") }",
+      "filter": "MatchReportTests|AppearanceUseCaseTests"
+    },
+    {
+      "id": "T4-carga-sin-titular",
+      "description": "la carga del acta no apunta el titular",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "isStarter: stored == .jugado && published.isStarter,",
+      "replace": "isStarter: false,",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "T5-carga-todos-titulares",
+      "description": "la carga hace titular a todo el que jugó",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "isStarter: stored == .jugado && published.isStarter,",
+      "replace": "isStarter: stored == .jugado,",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "T6-copia-sin-titular",
+      "description": "la copia del acta no guarda el titular",
+      "file": "Sources/Application/IngestMatchReports.swift",
+      "find": "                                                       isStarter: published.isStarter))",
+      "replace": "                                                       isStarter: false))",
+      "filter": "IngestMatchReportsLoadTests"
+    },
+    {
+      "id": "T7-minutos-todos-titulares",
+      "description": "los minutos cuentan como titular a todo «Jugado»",
+      "file": "Sources/Application/LiveMinutes.swift",
+      "find": "starters: Set(rows.filter { $0.status == .jugado && $0.isStarter }.map(\\.playerID)),",
+      "replace": "starters: Set(rows.filter { $0.status == .jugado }.map(\\.playerID)),",
+      "filter": "SubstitutionUseCaseTests"
+    },
+    {
+      "id": "T8-campo-todos-titulares",
+      "description": "en el campo está todo «Jugado», también el que no ha entrado",
+      "file": "Sources/Application/Substitutions.swift",
+      "find": ".filter { $0.status == .jugado && $0.isStarter }.map(\\.playerID))",
+      "replace": ".filter { $0.status == .jugado }.map(\\.playerID))",
+      "filter": "SubstitutionUseCaseTests"
+    }
+  ]
+}

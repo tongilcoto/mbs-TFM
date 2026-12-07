@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/vue'
 import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { primeVueOptions } from '../../theme/primevue'
 import MatchScreen from './MatchScreen.vue'
+import { madridNow } from './report'
 
 // La pantalla del acta, de solo lectura (plan R7, §3 y decisiones 4, 5, 8 y 11; R7.14).
 
@@ -43,15 +44,25 @@ function match(fields: Record<string, unknown> = {}) {
     away: side(RIVAL, 'C.D. Los Almendros B', false, 1),
     reportLoadedAt: null,
     removedFromReport: [],
-    // Un cadete: sin línea en el fichero de duraciones (DW-35).
-    matchDurationMinutes: null,
+    // Un cadete: su duración, y el acta no calcula los minutos (D-160, DW-35).
+    matchDurationMinutes: 80,
+    minutesFromReport: false,
+    // Se abre dos horas antes de las 12:00 de Madrid (D-164); sin reloj del directo (DW-51).
+    reportOpensAt: '2020-11-22T09:00:00Z',
+    clock: { firstHalfStartedAt: null, firstHalfEndedAt: null, secondHalfStartedAt: null, secondHalfEndedAt: null },
     createdAt: 'x',
     updatedAt: 'x',
     ...fields,
   }
 }
 
-const notPlayed = { matchDate: '2099-11-22', status: 'programado', home: side(TEAM, 'Celtic A', true), away: side(RIVAL, 'C.D. Los Almendros B', false) }
+const notPlayed = {
+  matchDate: '2099-11-22',
+  reportOpensAt: '2099-11-22T09:00:00Z',
+  status: 'programado',
+  home: side(TEAM, 'Celtic A', true),
+  away: side(RIVAL, 'C.D. Los Almendros B', false),
+}
 
 const competition = { id: COMPETITION, seasonId: 'id-2026', divisionLabel: 'PRIMERA CADETE', groupLabel: 'Grupo 4', displayName: 'x', createdAt: 'x', updatedAt: 'x' }
 const team = { id: TEAM, category: 'cadete', letter: 'A', gender: 'masculino', modality: 'futbol_11', isOwn: true, clubName: 'Celtic', displayName: 'Celtic Cadete A', createdAt: 'x', updatedAt: 'x' }
@@ -207,6 +218,7 @@ async function openReport(address = `/temporadas/2026-27/partidos/${MATCH}`) {
       { path: '/temporadas/:temporada/equipos/:id/resultados', component: landing('Resultados') },
       { path: '/temporadas/:temporada/competiciones/:id', component: landing('Competición') },
       { path: '/temporadas/:temporada/partidos/:id', component: MatchScreen },
+      { path: '/temporadas/:temporada/partidos/:id/directo', component: landing('Directo') },
     ],
   })
   await router.push(address)
@@ -281,6 +293,19 @@ describe('la situación del acta', () => {
     expect(asked).toContain(`/appearances?matchId=${MATCH}&teamId=${TEAM}`)
   })
 
+  test('abierta antes de la hora (D-164): goles y tarjetas, y la convocatoria aún «Convocado»', async () => {
+    // Abierta desde hace mucho, aunque el partido es dentro de muchos años: lo que manda es `reportOpensAt` (AD.7).
+    fakeServer({ match: { ...notPlayed, reportOpensAt: '2020-01-01T00:00:00Z' }, appearances: [appearance('p1', { status: 'convocado_sin_minutos' })] })
+    await openReport()
+    await title()
+
+    expect(screen.getByTestId('situacion')).toHaveTextContent('El acta se cargará sola en cuanto la Federación la cierre.')
+    expect(screen.getByRole('heading', { level: 2, name: 'Goles' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Tarjetas' })).toBeInTheDocument()
+    expect(screen.getAllByText('Convocado').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Convocado sin minutos')).not.toBeInTheDocument()
+  })
+
   test('jugado sin acta: que se cargará sola, y con goles y tarjetas', async () => {
     fakeServer()
     await openReport()
@@ -318,8 +343,8 @@ describe('el aviso de los minutos (DW-35)', () => {
     expect(screen.getByTestId('minutos')).toBeInTheDocument()
   })
 
-  test('en una categoría con duración, sin aviso', async () => {
-    fakeServer({ match: { matchDurationMinutes: 90 } })
+  test('en una categoría en la que el acta calcula los minutos, sin aviso (D-160)', async () => {
+    fakeServer({ match: { matchDurationMinutes: 90, minutesFromReport: true } })
     await openReport()
     await title()
 
@@ -332,6 +357,121 @@ describe('el aviso de los minutos (DW-35)', () => {
     await title()
 
     expect(screen.queryByTestId('minutos')).not.toBeInTheDocument()
+  })
+})
+
+describe('el titular y la demarcación en la convocatoria (DW-56, DW-57)', () => {
+  test('la columna «Demarcación»; sin ella, una raya', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    expect(screen.getByRole('columnheader', { name: 'Demarcación' })).toBeInTheDocument()
+    const row = screen.getByRole('row', { name: /Luis Pérez/ })
+    expect(within(row).getByRole('cell', { name: '—' })).toBeInTheDocument()
+  })
+
+  test('en un «Jugado», «Titular» se marca y se guarda', async () => {
+    fakeServer({ appearances: [appearance('p1', { starter: false })] })
+    await openReport()
+    await title()
+
+    const toggle = screen.getByRole('button', { name: 'Titular, Luis Pérez' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await fireEvent.click(toggle)
+    await waitFor(() => expect(writes).toContainEqual({ method: 'PATCH', path: '/appearances/a-p1', body: { starter: true } }))
+  })
+
+  test('el titular que trajo el acta no se quita: el botón, marcado y bloqueado', async () => {
+    fakeServer({ match: { reportLoadedAt: '2020-11-22T22:30:00Z' }, appearances: [appearance('p1', { starter: true, reportStarter: true, reportStatus: 'jugado' })] })
+    await openReport()
+    await title()
+
+    const toggle = screen.getByRole('button', { name: 'Titular, Luis Pérez' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(toggle).toBeDisabled()
+  })
+
+  test('en una temporada archivada, solo el texto «Titular»', async () => {
+    fakeServer({ archived: true, appearances: [appearance('p1', { starter: true })] })
+    await openReport()
+    await title()
+
+    expect(screen.queryByRole('button', { name: 'Titular, Luis Pérez' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Luis Pérez/ })).getByText('Titular')).toBeInTheDocument()
+  })
+})
+
+describe('el marcador provisional (DW-50)', () => {
+  test('sin el resultado oficial, el de los goles apuntados, «Sin confirmar»', async () => {
+    fakeServer({ match: { status: 'programado', home: side(TEAM, 'Celtic A', true), away: side(RIVAL, 'C.D. Los Almendros B', false) }, goals: [goal('g1'), goal('g2', { scoringTeamId: RIVAL, concedingTeamId: TEAM }), goal('g3')] })
+    await openReport()
+    await title()
+
+    const board = within(screen.getByRole('region', { name: 'Marcador' }))
+    expect(board.getByText('2 - 1')).toBeInTheDocument()
+    expect(screen.getByTestId('estado-marcador')).toHaveTextContent('Sin confirmar')
+  })
+
+  test('con el oficial, el oficial', async () => {
+    fakeServer({ goals: [goal('g1')] })
+    await openReport()
+    await title()
+
+    expect(within(screen.getByRole('region', { name: 'Marcador' })).getByText('3 - 1')).toBeInTheDocument()
+    expect(screen.getByTestId('estado-marcador')).toHaveTextContent('Finalizado')
+  })
+})
+
+describe('«▶ Directo» (DW-54)', () => {
+  // El de hoy, con el acta ya abierta: el directo solo se ve el día del partido.
+  const today = { matchDate: madridNow(new Date()).slice(0, 10), reportOpensAt: '2020-01-01T00:00:00Z', kickoffTime: '23:59' }
+
+  test('el día del partido, con el acta abierta y sin cargar, lleva al directo', async () => {
+    fakeServer({ match: today })
+    const router = await openReport()
+    await title()
+
+    await fireEvent.click(screen.getByRole('link', { name: '▶ Directo' }))
+    await waitFor(() => expect(router.currentRoute.value.path).toBe(`/temporadas/2026-27/partidos/${MATCH}/directo`))
+  })
+
+  test('antes de abrirse el acta, con ella cargada, en una temporada archivada o pasado el día, no sale', async () => {
+    for (const fake of [
+      { match: notPlayed },
+      { match: { ...today, reportLoadedAt: '2020-11-22T22:30:00Z' } },
+      { match: today, archived: true },
+      // Pasado el día del partido (DW-54).
+      {},
+    ]) {
+      fakeServer(fake)
+      await openReport()
+      await title()
+      expect(screen.queryByRole('link', { name: '▶ Directo' })).not.toBeInTheDocument()
+      cleanup()
+    }
+  })
+})
+
+describe('el reloj del directo (DW-51)', () => {
+  test('con marcas, de solo lectura y diciendo que se tomó desde el móvil', async () => {
+    fakeServer({
+      match: {
+        clock: { firstHalfStartedAt: '2020-11-22T11:02:00Z', firstHalfEndedAt: null, secondHalfStartedAt: null, secondHalfEndedAt: null },
+      },
+    })
+    await openReport()
+    await title()
+
+    expect(screen.getByTestId('reloj')).toHaveTextContent(/^.*Reloj del directo, tomado desde el móvil: 1ª parte desde \d\d:02\.$/)
+  })
+
+  test('sin marcas, sin aviso', async () => {
+    fakeServer()
+    await openReport()
+    await title()
+
+    expect(screen.queryByTestId('reloj')).not.toBeInTheDocument()
   })
 })
 

@@ -169,6 +169,11 @@ function playedMarked() {
   return run(targets.value.played.map((row) => update(row.appearanceId!, { status: 'jugado' })))
 }
 
+// El titular (D-170, DW-56): solo en «Jugado»; el servidor no deja quitar el del acta.
+function setStarter(row: LineupRow, starter: boolean) {
+  return run([update(row.appearanceId!, { starter })])
+}
+
 function played(row: LineupRow) {
   return run([update(row.appearanceId!, { status: 'jugado' })])
 }
@@ -290,6 +295,9 @@ function reinforcementSaved() {
             Jugador
           </th>
           <th scope="col">
+            Demarcación
+          </th>
+          <th scope="col">
             Estado
           </th>
           <th
@@ -344,8 +352,29 @@ function reinforcementSaved() {
               class="absence"
             ><span class="visually-hidden">, </span>{{ absenceNotices.get(row.playerId)!.text }}</span>
           </td>
+          <td class="position">
+            {{ row.position }}
+          </td>
           <td class="status">
             <span :class="['state', row.state]">{{ row.label }}</span>
+            <!-- El titular (D-170, DW-56): en «Jugado», se marca y se quita; el que trajo el acta, no se quita. -->
+            <template v-if="row.state === 'jugado'">
+              <button
+                v-if="editable"
+                type="button"
+                class="starter-toggle"
+                :aria-pressed="row.starter"
+                :aria-label="`Titular, ${row.name}`"
+                :disabled="busy || (row.starter && row.reportStarter)"
+                @click="setStarter(row, !row.starter)"
+              >
+                Titular
+              </button>
+              <span
+                v-else-if="row.starter"
+                class="starter-text"
+              ><span class="visually-hidden">, </span>Titular</span>
+            </template>
             <span
               v-if="row.changed"
               class="changed"
@@ -651,5 +680,33 @@ thead th {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* El titular (DW-56): marcado, con el verde del club y ✓; no depende solo del color. */
+.starter-toggle {
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 999px;
+  background: var(--p-content-background);
+  color: var(--p-text-muted-color);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.starter-toggle[aria-pressed='true'] {
+  border-color: var(--p-primary-color);
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-weight: 700;
+}
+.starter-toggle[aria-pressed='true']::before {
+  content: '✓ ';
+}
+.starter-toggle:disabled {
+  cursor: default;
+}
+.starter-text {
+  margin-left: 0.5rem;
+  font-weight: 700;
 }
 </style>

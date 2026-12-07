@@ -25,7 +25,9 @@ import { competitionPath, matchPath, tabPath } from '../team/header'
 import { fetchAllMatches } from '../team/matches'
 import {
   hasReport,
+  clockNotice,
   hasStarted,
+  isOpen,
   matchOptions,
   missingPlayers,
   neighbours,
@@ -43,6 +45,7 @@ import LineupSection from './LineupSection.vue'
 import { lineupRows } from './lineup'
 import { shownName } from '../../components/playerName'
 import { type Absence, matchNotices } from '../player/absences'
+import { liveIsOpen, livePath } from '../live/live'
 
 type Match = components['schemas']['MatchDetailResponse']
 type ListedMatch = components['schemas']['MatchResponse']
@@ -95,16 +98,27 @@ const archivedLabel = computed(() => {
 })
 useArchiveTone(() => archivedLabel.value !== undefined)
 const teamTitle = computed(() => (ready.value ? teamName(ready.value.team.category, ready.value.team.letter) : ''))
+// Si ha empezado de verdad: solo el rótulo «Convocado» o «Convocado sin minutos» (D-134).
 const started = computed(() => (ready.value ? hasStarted(ready.value.match, ready.value.now) : false))
+// Si ya se puede apuntar: desde lo que dice el servidor, dos horas antes (D-164). Abre «Jugado», los goles y las
+// tarjetas (AD.7).
+const open = computed(() => (ready.value ? isOpen(ready.value.match, ready.value.now) : false))
 const notice = computed(() => {
   const shown = ready.value
-  return shown && situationNotice(situationOf(shown.match, shown.season, shown.now), shown.match.reportLoadedAt)
+  return shown && situationNotice(situationOf(shown.match, shown.season, shown.now), shown.match)
 })
 const minutes = computed(() => {
   const shown = ready.value
-  return shown && minutesNotice(situationOf(shown.match, shown.season, shown.now), shown.match.matchDurationMinutes)
+  return shown && minutesNotice(situationOf(shown.match, shown.season, shown.now), shown.match.minutesFromReport)
 })
-const scoreboard = computed(() => ready.value && scoreboardOf(ready.value.match))
+const clock = computed(() => ready.value && clockNotice(ready.value.match.clock))
+// «▶ Directo» (DW-54): desde que se abre el acta hasta que se carga la de la Federación, y no en una archivada.
+const liveLink = computed(() => {
+  const shown = ready.value
+  return shown && liveIsOpen(shown.match, shown.season, shown.now) ? livePath(shown.season.label, shown.match.id) : undefined
+})
+// DW-50: sin el oficial, el de los goles apuntados, «sin confirmar».
+const scoreboard = computed(() => ready.value && scoreboardOf(ready.value.match, { goals: ready.value.goals, clock: ready.value.match.clock }))
 const lineup = computed(() => {
   const shown = ready.value
   return shown
@@ -332,7 +346,8 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       </div>
       <p
         v-if="scoreboard?.score"
-        class="status"
+        :class="['status', { provisional: scoreboard.provisional }]"
+        data-testid="estado-marcador"
       >
         {{ scoreboard.status }}
       </p>
@@ -340,6 +355,14 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
         {{ whenAndWhere(state.match) }}
       </p>
     </section>
+
+    <RouterLink
+      v-if="liveLink"
+      :to="liveLink"
+      class="live-link"
+    >
+      ▶ Directo
+    </RouterLink>
 
     <NoticeBox
       v-if="notice"
@@ -371,6 +394,21 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       </p>
     </NoticeBox>
 
+    <NoticeBox
+      v-if="clock"
+      kind="info"
+      :mark="clock.mark"
+      class="situation"
+      data-testid="reloj"
+    >
+      <p
+        v-for="line in clock.lines"
+        :key="line"
+      >
+        {{ line }}
+      </p>
+    </NoticeBox>
+
     <LineupSection
       :rows="lineup"
       :match-id="state.match.id"
@@ -378,14 +416,14 @@ watch([() => route.params.id, () => route.params.temporada], () => load(), { imm
       :team-title="teamTitle"
       :season-id="state.season.id"
       :teams="state.clubTeams"
-      :started="started"
+      :started="open"
       :report-loaded="state.match.reportLoadedAt != null"
       :editable="editable"
       :absence-notices="absenceNotices"
       @changed="load(true)"
     />
 
-    <template v-if="started">
+    <template v-if="open">
       <GoalsSection
         :goals="state.goals"
         :match="state.match"
@@ -506,6 +544,11 @@ h2 {
   margin: 0.375rem 0 0;
   color: var(--p-text-muted-color);
 }
+/* El provisional (DW-50), en ámbar y con su palabra: no es el resultado oficial. */
+.status.provisional {
+  color: var(--p-estado-aviso);
+  font-weight: 700;
+}
 .situation {
   margin: 1rem 0;
 }
@@ -517,5 +560,17 @@ h2 {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* «▶ Directo» (DW-54): un botón grande, para tocarlo en el móvil. */
+.live-link {
+  display: inline-block;
+  margin: 0.5rem 0;
+  padding: 0.75rem 1.5rem;
+  border-radius: 0.75rem;
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-decoration: none;
 }
 </style>

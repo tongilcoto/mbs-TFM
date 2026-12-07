@@ -45,6 +45,24 @@ describe('las filas (decisión 5a)', () => {
     ])
   })
 
+  test('la demarcación, con su nombre; sin ella, una raya (DW-57)', () => {
+    const keeper = { ...player('p3', 'ANA RUIZ', 1), position: 'portero' } as Player
+    const shown = rows([], { roster: [keeper, player('p2', 'ÁLVARO GIL')] })
+    expect(shown.map((row) => row.position)).toEqual(['Portero', '—'])
+  })
+
+  test('el titular, solo con «Jugado»; y si lo trajo el acta (D-170, DW-56)', () => {
+    const shown = rows([
+      appearance('p1', { status: 'jugado', starter: true, reportStarter: true }),
+      appearance('p2', { status: 'jugado', starter: false }),
+      appearance('p3', { status: 'convocado_sin_minutos', starter: false }),
+    ])
+    const of = (id: string) => shown.find((row) => row.playerId === id)!
+    expect(of('p1')).toMatchObject({ starter: true, reportStarter: true })
+    expect(of('p2')).toMatchObject({ starter: false, reportStarter: false })
+    expect(of('p3').starter).toBe(false)
+  })
+
   test('el dorsal del acta, antes que el de la plantilla (decisión 2)', () => {
     expect(rows([appearance('p1', { shirtNumber: 14 })]).find((row) => row.playerId === 'p1')?.shirtNumber).toBe('14')
   })
@@ -148,6 +166,13 @@ describe('el buscador de refuerzos', () => {
     expect(matchesSearch('ÁLVARO GARCÍA DE LA FUENTE', 'fuen')).toBe(true)
     expect(matchesSearch('ÁLVARO GARCÍA DE LA FUENTE', 'arcia')).toBe(false)
     expect(matchesSearch('ÍÑIGO MARTÍN-PEÑA', 'pena')).toBe(true)
+  })
+
+  test('el nombre escrito entero, con su guion o su apóstrofo, también lo encuentra', () => {
+    expect(matchesSearch('ÁLVARO GARCÍA-PATIÑO DEL RÍO', 'álvaro garcía-patiño del río')).toBe(true)
+    expect(matchesSearch('ÍÑIGO MARTÍN-PEÑA', 'martin-pe')).toBe(true)
+    expect(matchesSearch("SEAN O'DONNELL", "o'donnell")).toBe(true)
+    expect(matchesSearch('ÍÑIGO MARTÍN-PEÑA', 'martin-gar')).toBe(false)
   })
 
   test('sin nada escrito, nadie', () => {

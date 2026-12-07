@@ -4,7 +4,7 @@ import Testing
 @testable import Application
 
 /// Nivel 2 (§8.1): los cambios del directo (AD.4a, D-169), con los repositorios falseados. El partido de
-/// `AppearanceUseCaseTests`; Juan, titular con «Jugado», y Pedro y el refuerzo, convocados en el banquillo.
+/// `AppearanceUseCaseTests`; Juan, titular (`D-170`), y Pedro y el refuerzo, convocados en el banquillo.
 @Suite("Substitutions · AD.4a · los cambios del directo")
 struct SubstitutionUseCaseTests {
     typealias A = AppearanceUseCaseTests
@@ -30,7 +30,7 @@ struct SubstitutionUseCaseTests {
 
     /// Juan titular; Pedro y el refuerzo, en el banquillo.
     static func lineup(_ s: A.Seeded) async throws {
-        _ = try await A.recorded(s, s.juan, .jugado)
+        _ = try await A.recorded(s, s.juan, .jugado, starter: true)
         _ = try await A.recorded(s, s.pedro, .convocadoSinMinutos)
         _ = try await A.recorded(s, s.refuerzo, .convocadoSinMinutos)
     }
@@ -74,11 +74,21 @@ struct SubstitutionUseCaseTests {
         }
     }
 
+    @Test("el que entró desde el banquillo no está en el campo antes de su minuto: no es titular (D-170)")
+    func anEntrantIsNotOnTheFieldBeforeHisMinute() async throws {
+        let s = try await A.seed()
+        try await Self.lineup(s)
+        _ = try await Self.create(s).record(Self.command(s, 27, out: [s.juan], in: [s.pedro]))
+        await #expect(throws: DomainError.invalidValue(field: "playersOut", reason: "\(s.pedro.id) no está en el campo")) {
+            try await Self.create(s).record(Self.command(s, 10, out: [s.pedro], in: [s.refuerzo]))
+        }
+    }
+
     @Test("el que entra tiene que estar convocado y fuera del campo")
     func whoComesOnMustBeOnTheBench() async throws {
         let s = try await A.seed()
-        _ = try await A.recorded(s, s.juan, .jugado)
-        _ = try await A.recorded(s, s.refuerzo, .jugado)
+        _ = try await A.recorded(s, s.juan, .jugado, starter: true)
+        _ = try await A.recorded(s, s.refuerzo, .jugado, starter: true)
         await #expect(throws: DomainError.invalidValue(field: "playersIn", reason: "\(s.pedro.id) no está convocado")) {
             try await Self.create(s).record(Self.command(s, 27, out: [s.juan], in: [s.pedro]))
         }

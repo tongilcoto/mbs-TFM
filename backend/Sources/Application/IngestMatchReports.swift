@@ -375,8 +375,11 @@ public struct IngestMatchReports: Sendable {
                     id: kept?.id ?? AppearanceID(raw: ids.next()), playerID: row.id, matchID: due.match.id,
                     teamID: teamID, status: stored, shirtNumber: shirt,
                     minutes: stored == .jugado ? (calculated ?? kept?.minutes) : nil,
+                    // **El titular, el del acta** (`D-170`): manda, como el estado.
+                    isStarter: stored == .jugado && published.isStarter,
                     createdAt: kept?.createdAt ?? now, updatedAt: now))
-                loaded.lineup.append(ReportLineupEntry(playerID: row.id, teamID: teamID, status: status))
+                loaded.lineup.append(ReportLineupEntry(playerID: row.id, teamID: teamID, status: status,
+                                                       isStarter: published.isStarter))
             }
         }
 

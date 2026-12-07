@@ -24,6 +24,15 @@ const secondary = {
   oscuro: { fondo: '{surface.800}', borde: '{primary.500}', texto: '{surface.300}' },
 }
 
+// Los botones grandes del directo (AD.9, maqueta 1): el rival en rojo, la tarjeta en amarillo y el cambio en azul; el
+// gol nuestro es el principal. Salen como --p-directo-rival, --p-directo-tarjeta, --p-directo-cambio y el texto encima,
+// --p-directo-sobre (y --p-directo-sobre-tarjeta en el amarillo, siempre oscuro). En claro, tonos oscuros con texto
+// blanco; en oscuro, claros con texto oscuro, como en la maqueta.
+const live = {
+  claro: { rival: '{red.700}', tarjeta: '{yellow.400}', cambio: '{blue.700}', sobre: '{surface.0}', sobreTarjeta: '{surface.900}' },
+  oscuro: { rival: '{red.400}', tarjeta: '{yellow.300}', cambio: '{blue.300}', sobre: '{surface.950}', sobreTarjeta: '{surface.950}' },
+}
+
 // Aura con la paleta encima (plan R1, decisión 7). Lo que la paleta no dice —los colores de los estados, los
 // bordes, los campos de los formularios— sigue siendo de Aura.
 const preset = definePreset(Aura, {
@@ -39,6 +48,7 @@ const preset = definePreset(Aura, {
         fondo: palette.claro.fondo,
         estado: states.claro,
         secundario: secondary.claro,
+        directo: live.claro,
         // El tono de archivo (DW-26): salen como --p-archivo-fondo… y los pone en uso src/theme/archive.css.
         archivo: palette.archivo.claro,
       },
@@ -51,6 +61,7 @@ const preset = definePreset(Aura, {
         fondo: palette.oscuro.fondo,
         estado: states.oscuro,
         secundario: secondary.oscuro,
+        directo: live.oscuro,
         archivo: palette.archivo.oscuro,
       },
     },

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Directo · tarjeta</title>
+<!-- Maqueta 3: la tarjeta, en una sola pantalla y sin scroll. Pide lo mismo que la web (CardDialog.vue, cards.ts): a
+     quién y qué tarjeta; el minuto sale del reloj y el comentario es opcional. La «Segunda amarilla» no se elige: sale
+     sola si el jugador ya tenía una amarilla, y lo deja expulsado. El banquillo incluye al cuerpo técnico (hoy el
+     servidor solo guarda tarjetas de jugadores del club: D-128, D-136). Datos inventados; peor caso, Fútbol 11. -->
+<style>
+  :root { --fondo:#f8fafc; --superficie:#fff; --texto:#0f172a; --suave:#475569; --borde:#cbd5e1;
+    --club:#2f7d14; --roja:#b91c1c; --amarilla:#facc15; --elegido:#0f172a; --sobre:#fff; --apagado:#e2e8f0;
+    --portero:#fef3c7; --portero-borde:#d97706; --banq:#e0e7ef; --banq-borde:#64748b; --tecnico:#e0f2fe; --tecnico-borde:#0369a1; }
+  :root[data-tema="oscuro"] { --fondo:#0b1424; --superficie:#131c2c; --texto:#dae3f9; --suave:#9aa5bd; --borde:#334155;
+    --club:#60ca3b; --roja:#f87171; --elegido:#dae3f9; --sobre:#0b1424; --apagado:#050a14;
+    --portero:#3b2a06; --portero-borde:#fbbf24; --banq:#1e293b; --banq-borde:#94a3b8; --tecnico:#082f49; --tecnico-borde:#7dd3fc; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--apagado); color:var(--texto); font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  .movil { max-width:420px; height:100dvh; margin:0 auto; background:var(--fondo); display:flex; flex-direction:column; overflow:hidden; }
+  .oculto { display:none !important; }
+
+  header { background:var(--superficie); border-bottom:2px solid var(--borde); padding:8px 12px;
+    display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:8px; }
+  header h1 { margin:0; font-size:20px; display:flex; align-items:center; gap:8px; }
+  header h1 small { display:block; font-size:13px; color:var(--suave); font-weight:600; }
+  .cerrar, .tema { width:48px; height:48px; border-radius:12px; border:2px solid var(--borde); background:var(--superficie);
+    color:var(--texto); font-size:22px; }
+  .tema { margin-left:8px; }
+  .min { font-size:22px; font-weight:800; }
+
+  /* La cartulina dibujada: no depende del emoji. */
+  .cart { display:inline-block; width:16px; height:22px; border-radius:3px; border:1.5px solid #00000055; vertical-align:middle; }
+  .cart.amarilla { background:var(--amarilla); } .cart.roja { background:#dc2626; }
+
+  main { flex:1; padding:10px 12px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  h2 { font-size:15px; margin:0; color:var(--suave); }
+
+  /* Qué tarjeta: dos botones grandes. Sin elegir, con borde del color; elegido, relleno y ✓. */
+  .colores { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .color { min-height:64px; border-radius:14px; background:var(--superficie); color:var(--texto); font-size:20px; font-weight:800;
+    display:flex; align-items:center; justify-content:center; gap:10px; border:3px solid; }
+  .color.amarilla { border-color:#ca8a04; } .color.roja { border-color:var(--roja); }
+  .color .cart { width:22px; height:30px; }
+  .color.amarilla[aria-pressed="true"] { background:var(--amarilla); color:#0f172a; }
+  .color.roja[aria-pressed="true"] { background:#dc2626; color:#fff; border-color:#dc2626; }
+  .color[aria-pressed="true"]::before { content:"✓"; }
+  .segunda { border-radius:12px; padding:10px 12px; background:#fee2e2; color:#7f1d1d; font-weight:700; font-size:16px;
+    display:flex; align-items:center; gap:8px; }
+  [data-tema="oscuro"] .segunda { background:#450a0a; color:#fecaca; }
+
+  .jugadores { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; flex:1; grid-auto-rows:minmax(58px, 1fr); }
+  .jug { position:relative; border-radius:12px; border:2px solid var(--borde); background:var(--superficie); color:var(--texto);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px; }
+  .jug b { font-size:24px; line-height:1; }
+  .jug span { font-size:14px; margin-top:3px; }
+  .jug.portero { background:var(--portero); border-color:var(--portero-borde); }
+  .jug.portero span::before { content:"🧤 "; }
+  .jug.tecnico { background:var(--tecnico); border-color:var(--tecnico-borde); }
+  .jug.tecnico b { font-size:18px; }
+  .jug.cambiar { background:var(--banq); border:2px dashed var(--banq-borde); font-weight:700; font-size:15px; }
+  .jug.cambiar b { font-size:20px; }
+  .jug[aria-pressed="true"] { background:var(--elegido); border-color:var(--elegido); color:var(--sobre); }
+  .jug[aria-pressed="true"] b::before { content:"✓"; font-size:14px; vertical-align:top; }
+  /* Las tarjetas que ya lleva, en la esquina; el expulsado, apagado y sin poder elegirse. */
+  .jug .ya { position:absolute; top:5px; right:6px; display:flex; gap:2px; }
+  .jug .ya .cart { width:11px; height:15px; }
+  .jug.expulsado { opacity:.45; }
+  .jug.expulsado span::after { content:" · expulsado"; }
+
+  footer { display:grid; grid-template-columns:1fr 2.2fr; gap:10px; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:var(--superficie); border-top:2px solid var(--borde); }
+  footer button { min-height:62px; border-radius:16px; font-size:18px; font-weight:800; }
+  .secundario { border:2px dashed var(--borde); background:var(--superficie); color:var(--suave); font-size:16px !important; }
+  .guardar { border:none; background:var(--club); color:var(--sobre); }
+  .guardar:disabled { background:var(--apagado); color:var(--suave); }
+
+  .aviso { position:fixed; left:50%; top:40%; transform:translateX(-50%); width:calc(100% - 48px); max-width:360px;
+    background:var(--texto); color:var(--sobre); padding:18px; border-radius:14px; font-size:19px; font-weight:700; text-align:center;
+    opacity:0; transition:opacity .2s; pointer-events:none; }
+  .aviso.visible { opacity:1; }
+</style>
+</head>
+<body>
+<div class="movil">
+  <header>
+    <button class="cerrar" aria-label="Cancelar" onclick="history.back()">✕</button>
+    <h1><span id="icono"><span class="cart amarilla"></span><span class="cart roja"></span></span>
+      <span><span id="titulo">Tarjeta</span><small id="sub">qué tarjeta y a quién</small></span></h1>
+    <div style="display:flex;align-items:center"><span class="min">34'</span><button class="tema" id="tema" aria-label="Cambiar entre claro y oscuro">🌙</button></div>
+  </header>
+
+  <main>
+    <div class="colores">
+      <button class="color amarilla" data-color="amarilla"><span class="cart amarilla"></span>Amarilla</button>
+      <button class="color roja" data-color="roja"><span class="cart roja"></span>Roja</button>
+    </div>
+    <div class="segunda oculto" id="segunda"><span class="cart amarilla"></span><span class="cart roja"></span>
+      <span id="segunda-texto">Segunda amarilla: queda expulsado</span></div>
+    <h2 id="titulo-lista">En el campo</h2>
+    <div class="jugadores" id="personas"></div>
+  </main>
+
+  <footer>
+    <button class="secundario" id="comentario">💬 Comentario</button>
+    <button class="guardar" id="guardar" disabled>Guardar</button>
+  </footer>
+</div>
+<div class="aviso" id="aviso" role="status"></div>
+
+<script>
+  const campo = [[1,'Marcos'],[2,'Álex'],[3,'Jorge'],[4,'Hugo'],[5,'Rubén'],[6,'Adrián'],[7,'Dani'],[8,'Mario'],[9,'Pablo'],[10,'Iker'],[11,'Lucas']];
+  const banquillo = [[12,'Leo'],[13,'Saúl'],[14,'Óscar'],[15,'Nico'],[16,'Gael']];
+  // El cuerpo técnico: sin dorsal, con su cargo abreviado.
+  const tecnicos = [['ENT','Toni','Entrenador'],['2º','Raúl','Segundo entrenador'],['DEL','Javi','Delegado']];
+  const porteros = ['1', '13'];
+  // Lo que ya pasó en el partido: Hugo lleva una amarilla.
+  const amarillas = new Set(['4']);
+  const expulsados = new Set();
+
+  const e = { color:null, persona:null, banquillo:false };
+  const $ = (id) => document.getElementById(id);
+  const quien = (id) => {
+    const j = campo.concat(banquillo).find(([d]) => String(d) === id);
+    if (j) return { corto: j[1], largo: `${j[0]} · ${j[1]}`, jugador: true };
+    const t = tecnicos.find(([c]) => c === id);
+    return t ? { corto: t[1], largo: `${t[1]} (${t[2].toLowerCase()})`, jugador: false } : null;
+  };
+
+  function marcas(id) {
+    if (expulsados.has(id)) return '<span class="ya"><span class="cart roja"></span></span>';
+    return amarillas.has(id) ? '<span class="ya"><span class="cart amarilla"></span></span>' : '';
+  }
+  function tarjetaPersona(id, grande, nombre, clase) {
+    const exp = expulsados.has(id);
+    return `<button class="jug ${clase}${exp ? ' expulsado' : ''}" data-p="${id}" ${exp ? 'disabled' : ''}
+      aria-pressed="${e.persona === id}">${marcas(id)}<b>${grande}</b><span>${nombre}</span></button>`;
+  }
+
+  function pintar() {
+    // La segunda amarilla sale sola: amarilla a quien ya tenía una.
+    const segunda = e.color === 'amarilla' && e.persona && amarillas.has(e.persona);
+    document.querySelectorAll('[data-color]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === e.color)));
+    $('segunda').classList.toggle('oculto', !segunda);
+    if (segunda) $('segunda-texto').textContent = `Segunda amarilla: ${quien(e.persona).corto} queda expulsado`;
+
+    const lista = e.banquillo
+      ? banquillo.map(([n, nom]) => tarjetaPersona(String(n), n, nom, porteros.includes(String(n)) ? 'portero' : ''))
+          .concat(tecnicos.map(([c, nom]) => tarjetaPersona(c, c, nom, 'tecnico')))
+      : campo.map(([n, nom]) => tarjetaPersona(String(n), n, nom, porteros.includes(String(n)) ? 'portero' : ''));
+    lista.push(`<button class="jug cambiar" data-cambiar><b>${e.banquillo ? '↩' : '🪑'}</b>${e.banquillo ? 'Campo' : 'Banquillo'}</button>`);
+    $('personas').innerHTML = lista.join('');
+    $('titulo-lista').textContent = e.banquillo ? 'Banquillo y cuerpo técnico' : 'En el campo';
+
+    // Arriba, la tarjeta y la persona en cuanto se saben.
+    const p = e.persona ? quien(e.persona) : null;
+    $('icono').innerHTML = segunda ? '<span class="cart amarilla"></span><span class="cart roja"></span>'
+      : e.color ? `<span class="cart ${e.color}"></span>` : '<span class="cart amarilla"></span><span class="cart roja"></span>';
+    $('titulo').textContent = p ? p.largo : 'Tarjeta';
+    $('sub').textContent = segunda ? 'segunda amarilla' : e.color ? (e.color === 'amarilla' ? 'amarilla' : 'roja directa') : 'qué tarjeta y a quién';
+
+    const g = $('guardar');
+    g.disabled = !(e.color && e.persona);
+    g.textContent = g.disabled ? (e.color ? 'Elige a quién' : e.persona ? 'Elige la tarjeta' : 'Guardar') : `Guardar · ${p.corto}`;
+  }
+
+  document.addEventListener('click', (ev) => {
+    const c = ev.target.closest('[data-color]'); if (c) { e.color = e.color === c.dataset.color ? null : c.dataset.color; return pintar(); }
+    const p = ev.target.closest('[data-p]'); if (p) { e.persona = e.persona === p.dataset.p ? null : p.dataset.p; return pintar(); }
+    if (ev.target.closest('[data-cambiar]')) { e.banquillo = !e.banquillo; return pintar(); }
+  });
+  $('comentario').onclick = () => avisar('Aquí se abriría una caja de texto con el teclado');
+  $('guardar').onclick = () => {
+    const p = quien(e.persona);
+    const segunda = e.color === 'amarilla' && amarillas.has(e.persona);
+    if (e.color === 'roja' || segunda) expulsados.add(e.persona); else amarillas.add(e.persona);
+    // Guardar vuelve a la principal, que lo dice en una franja arriba.
+    if (navigator.vibrate) navigator.vibrate(80);
+    const texto = `✓ ${segunda ? 'Segunda amarilla' : e.color === 'amarilla' ? 'Amarilla' : 'Roja directa'} · ${p.largo} · 34'`;
+    location.href = `1-principal.html?grabado=${encodeURIComponent(texto)}`;
+  };
+  function avisar(t) { const a = $('aviso'); a.textContent = t; a.classList.add('visible'); setTimeout(() => a.classList.remove('visible'), 2000); }
+
+  function ponerTema(t) {
+    document.documentElement.dataset.tema = t;
+    $('tema').textContent = t === 'oscuro' ? '☀️' : '🌙';
+    try { localStorage.setItem('tema', t); } catch {}
+  }
+  let guardado = null; try { guardado = localStorage.getItem('tema'); } catch {}
+  ponerTema(guardado ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro'));
+  $('tema').onclick = () => ponerTema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro');
+
+  pintar();
+</script>
+</body>
+</html>

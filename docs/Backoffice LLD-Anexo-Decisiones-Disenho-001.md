@@ -890,9 +890,9 @@ minutos de cada jugador solo se calculan en las competiciones cuya federación a
 mismo estilo: «⏱️ En esta categoría la Federación no apunta los cambios en el acta, así que los minutos de cada
 jugador no se calculan: se apuntan a mano.».
 
-- **Cuándo**: desde la hora de comienzo (esperando el acta o con ella cargada), y solo si el partido llega con
-  `matchDurationMinutes` nulo. Antes del partido no hay minutos que apuntar; en una temporada archivada no se cambia
-  nada.
+- **Cuándo**: con el acta abierta (esperándola o con ella cargada), y solo si el partido llega con
+  **`minutesFromReport` a `false`** *(desde `AD.7`; antes, `matchDurationMinutes` nulo)*. Antes de abrirse el acta no
+  hay minutos que apuntar; en una temporada archivada no se cambia nada.
 - **El servidor** da `matchDurationMinutes` en el detalle del partido: la duración de su línea en el fichero de
   duraciones, o nula sin línea.
 
@@ -901,7 +901,8 @@ jugador no se calculan: se apuntan a mano.».
 **Enmendada por `D-160`** (2026-12-05, mini-fase «Duraciones del partido»; se hace en la **fase E**, tras la fase D
 de la R10): el servidor da la duración de todas las categorías, así que **el aviso sale con `minutesFromReport` a
 `false`**, no con `matchDurationMinutes` nulo. Hasta la fase E, la web de hoy no lo enseña en alevín, infantil y
-cadete.
+cadete. **Hecho en `AD.7`** (2026-12-06, fase «Acta en directo»), y «desde la hora de comienzo» pasa a ser «con el
+acta abierta», dos horas antes (`D-164`).
 
 ---
 
@@ -1134,6 +1135,11 @@ y el motivo.
 **Lo que se asume a cambio.** La web guarda datos en el navegador del móvil, lo que hasta ahora no hacía (`DW-03`: sin
 memoria entre pantallas).
 
+**Cómo quedó** (`AD.12`, visto con el desarrollador): un almacén por partido con **la copia** (al entrar con red; sin red, la
+copia), **la cola** (se envía en orden al apuntar, al volver la red, cada 15 s y al abrir la página; sin red, se para; lo
+rechazado, con ⚠, y se sigue) y lo apuntado desde este móvil. Arriba, «⏳ N por enviar · sin conexión». Si se borran los
+datos del navegador con algo pendiente, se pierde.
+
 ### DW-48 · «Deshacer» quita solo el último evento
 
 **Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 6 del plan). Qué deshace el botón de «Lo
@@ -1144,6 +1150,10 @@ memoria entre pantallas).
 Lo de más atrás, en la oficina.
 
 **Lo que se asume a cambio.** Para quitar un error de hace tres eventos hay que ir a la web normal.
+
+**Cómo quedó** (`AD.12`): «lo último» es lo último **apuntado desde este móvil**, por orden de apuntado, no por minuto. Sin
+enviar, se quita de la cola; enviado, se envía su borrado. **La segunda amarilla vuelve a amarilla** con su minuto de antes
+(se grabó corrigiendo la primera, `D-45`). **Las marcas del reloj no se deshacen** (`D-166`).
 
 ### DW-49 · En el gol del directo, «Siguiente» ya lo graba
 
@@ -1164,6 +1174,10 @@ del resultado oficial de la Federación: sin él, «Por jugar», aunque el direc
 contando los goles apuntados**, con la marca «sin confirmar»; con él, el oficial, y la marca desaparece.
 
 **Lo que se asume a cambio.** Si en el directo se olvida un gol, el provisional sale mal hasta que llega el oficial.
+
+**Cómo quedó** (`AD.13`): en la cabecera del acta, «Sin confirmar» en ámbar debajo del marcador, o «En juego · sin
+confirmar» mientras corre el reloj del directo. Solo en el acta, donde están los goles: la portada y Resultados siguen
+con el oficial.
 
 ### DW-51 · En el acta, el reloj del directo, de solo lectura
 
@@ -1193,6 +1207,77 @@ El servidor no cambia: pasar de «Jugado» a «Convocado sin minutos» y al rev�
 
 **Lo que se asume a cambio.** Para quitar a un convocado hay que ir a la web normal; la del directo solo elige
 titulares.
+
+### DW-53 · La web del móvil, dentro de la misma web y sin el marco
+
+**Qué hay que decidir** (2026-12-06, fase «Acta en directo», decisión 1 de la ficha de las pantallas del móvil).
+Dónde viven las pantallas del directo.
+
+**Decisión** (el desarrollador): **en la misma web**, con sus propias direcciones colgadas del acta
+(`…/partidos/:id/directo`, `…/directo/titulares` y las hojas de gol, tarjeta y cambio). **El marco no pinta la cabecera
+ni el menú lateral** en ellas: ocupan la pantalla entera del móvil, como en la maqueta. Comparten con la web normal los
+tipos del catálogo, la llamada al servidor, los colores y el modo oscuro, los mensajes de error, las pruebas y la
+instalación; y la autenticación, cuando llegue.
+
+**Lo que se asume a cambio.** El móvil se descarga la web entera la primera vez; cada pantalla, solo cuando se abre.
+
+### DW-54 · Al directo se entra desde el acta y desde la portada
+
+**Qué hay que decidir** (2026-12-06, decisión 2 de la ficha). Cómo llega el entrenador al directo de su partido con
+los mínimos toques.
+
+**Decisión** (el desarrollador): **un botón «▶ Directo» en el acta y otro en la portada**, junto al «Próximo» de cada
+equipo. Se ven desde que se abre el acta (`reportOpensAt`, `D-164`) hasta que se carga la de la Federación, y nunca en
+una temporada archivada. **Lleva a los titulares si el reloj aún no ha empezado**, y a la principal si ya hay un
+«Comienzo»: al recargar o volver a entrar a mitad de partido, se cae donde toca.
+
+**Lo que se asume a cambio.** Dos botones más; la dirección se puede guardar igualmente como marcador.
+
+**Enmienda** (2026-12-07, al pasar los escenarios de `AD.8`, el desarrollador): **solo hasta el final del día del
+partido**, en Madrid. Un partido de hace un mes sin acta (la Federación tarda, o se aplazó) salía con «▶ Directo» en
+la portada. Pasado su día, lo que falte se completa en el acta; el servidor sigue aceptando lo que llegue tarde sin
+cobertura (`D-165`).
+
+**Precisión** (2026-12-07, al construir `AD.9`): **la principal manda a los titulares solo si no hay ningún titular
+marcado** (`D-170`), no mientras el reloj no haya empezado: «Al partido», en los titulares, lleva a la principal, donde
+está «▶ Comienzo 1ª parte», y si no, volvería a los titulares.
+
+### DW-55 · El móvil pide lo que ya hay, una vez al entrar
+
+**Qué hay que decidir** (2026-12-06, decisión 3 de la ficha). Qué pide el directo al servidor.
+
+**Decisión** (el desarrollador): **las operaciones que ya existen**: el detalle del partido, la convocatoria, la
+plantilla, los goles, las tarjetas y los cambios. **Seis peticiones al entrar**; el móvil se guarda la copia y trabaja
+con ella (`DW-47`): cada evento se añade a la copia y se envía, sin volver a pedirlo todo. Si se recarga, las vuelve a
+pedir. **Sin cambios en el servidor.**
+
+**Lo que se asume a cambio.** Seis peticiones al entrar en vez de una. Si en el campo se nota lento, una petición
+única para el móvil (`D-161`) se añade después sin tocar las pantallas.
+
+### DW-56 · El titular, en el acta y en el directo
+
+**Qué hay que decidir** (2026-12-07, con `D-170`). Cómo ve y apunta la web el titular.
+
+**Decisión** (el desarrollador):
+
+1. **En el acta, la convocatoria enseña quién fue titular**, y en las filas con «Jugado» se marca o se quita a mano,
+   para quien apunta sin el directo. Lo que trajo el acta de la Federación, como el estado, no se quita (enmienda de
+   R7.16).
+2. **Los titulares del directo guardan «Jugado» y titular a la vez**, y salen marcados al volver los que tienen el
+   titular, no todos los «Jugado» (enmienda a `DW-52`).
+
+**Lo que se asume a cambio.** Una marca más que mirar en cada fila de «Jugado».
+
+### DW-57 · La demarcación, una columna de la convocatoria del acta
+
+**Qué hay que decidir** (2026-12-07, al probar la pantalla de titulares, el desarrollador). La demarcación sale en la
+Plantilla y en la ficha del jugador, pero no en el acta.
+
+**Decisión** (el desarrollador): **una columna «Demarcación»** detrás de «Jugador», con el nombre completo («Portero»,
+«Defensa», «Centrocampista», «Delantero») y una raya si no la tiene, también en los refuerzos. Descartado marcar solo
+a los porteros con 🧤: no dice nada de los demás.
+
+**Lo que se asume a cambio.** Una columna más en una tabla que ya tiene seis.
 
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1227,3 +1312,8 @@ titulares.
 [DW-50]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-51]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-52]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-53]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-54]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-55]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-56]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-57]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md

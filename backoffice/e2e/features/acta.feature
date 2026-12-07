@@ -26,6 +26,9 @@
 #   Sin decirlo, la categoría del equipo es cualquiera.
 # - «el aviso de los minutos»: el segundo aviso del acta, bajo el de su situación (DW-35).
 # - «el acta»: la pantalla del acta de un partido (`/temporadas/:temporada/partidos/:id`).
+# - «el partido de hoy» y «el reloj del directo»: los de directo.feature. «El acta abierta»: desde dos horas antes de
+#   la hora de comienzo (D-164).
+# - «el estado del marcador»: el rótulo bajo el resultado del acta («Finalizado», «Sin confirmar»…).
 # - «el navegador de partidos»: «‹ Anterior», el selector y «Siguiente ›», encima del marcador del acta. Recorre los
 #   partidos del equipo en esa competición, por jornada.
 Feature: El acta de un partido
@@ -126,10 +129,10 @@ Feature: El acta de un partido
     When abro el acta del partido por jugar
     Then el acta no tiene el aviso de los minutos
 
-  # ── Antes y después de la hora de comienzo ──
+  # ── Antes y después de abrirse el acta (D-164) ──
 
   @ui
-  Scenario: Antes de la hora de comienzo, el acta no tiene goles ni tarjetas
+  Scenario: Antes de abrirse el acta, no tiene goles ni tarjetas
     Given el equipo tiene un partido por jugar
     When abro el acta del partido por jugar
     Then el acta no tiene la sección de goles
@@ -141,6 +144,29 @@ Feature: El acta de un partido
     When abro el acta del partido jugado sin acta
     Then el acta tiene la sección de goles
     And el acta tiene la sección de tarjetas
+
+  @e2e
+  Scenario: Dos horas antes de la hora de comienzo, el acta ya deja apuntar goles
+    Given el equipo tiene el partido de hoy
+    And en el formulario de un gol nuevo del acta he dejado el equipo del club y nada más
+    When pulso "Guardar" en el formulario del gol
+    Then los goles apuntados tienen ese gol, sin desglose ni comentario
+
+  # ── El marcador sin confirmar (DW-50) ──
+
+  @ui
+  Scenario Outline: Sin resultado oficial y con un gol apuntado, el estado del marcador es «<estado>» <cuándo>
+    Given el equipo tiene el partido de hoy
+    And en el partido de hoy hay apuntado un gol del club
+    And el reloj del directo del partido de hoy <reloj>
+    When abro el acta del partido de hoy
+    Then el marcador del acta tiene el gol apuntado
+    And el estado del marcador del acta es "<estado>"
+
+    Examples:
+      | estado                   | cuándo                 | reloj          |
+      | Sin confirmar            | antes de empezar       | no ha empezado |
+      | En juego · sin confirmar | con el reloj en marcha | está en marcha |
 
   # ── El navegador de partidos ──
 

@@ -126,6 +126,15 @@ describe('el resumen de un equipo en la portada (plan R5, §3)', () => {
     expect(summaryCell({ ...lagging, nextMatch: next, nextOpponentPosition: 3 }, OWN).next).toMatchObject({ opponentPosition: 3, opponentPositionRound: 10 })
   })
 
+  test('el próximo, con su acta ya abierta, lleva «▶ Directo»; antes, no (DW-54)', () => {
+    const next = match(12, side(OWN, 'Celtic Castilla B'), side('arroyo', 'U.D. ARROYOFRESNO A'), { reportOpensAt: '2026-05-16T09:00:00Z' })
+    const opened = summaryCell({ ...empty, nextMatch: next }, OWN, new Date('2026-05-16T09:00:00Z')).next
+    const before = summaryCell({ ...empty, nextMatch: next }, OWN, new Date('2026-05-16T08:59:00Z')).next
+
+    expect(opened).toMatchObject({ live: true })
+    expect(before && 'live' in before ? before.live : undefined).toBeUndefined()
+  })
+
   test('el próximo, con la clasificación al día: el puesto del rival sin jornada', () => {
     const next = match(12, side(OWN, 'Celtic Castilla B'), side('arroyo', 'U.D. ARROYOFRESNO A'))
     const upToDate = { ...empty, position: 15, positionRoundNumber: 11, form: [{ roundNumber: 11, outcome: 'victoria' as const, matchId: 'p11' }] }

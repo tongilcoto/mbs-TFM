@@ -15,6 +15,8 @@ declare module 'vue-router' {
     title: string
     // En la ficha del equipo, la pestaña que se ve.
     tab?: 'resultados' | 'estadisticas' | 'plantilla'
+    // Las pantallas del directo en el móvil (DW-53): sin la cabecera ni el menú lateral del marco.
+    bare?: boolean
   }
 }
 
@@ -45,6 +47,33 @@ export const router = createRouter({
     { path: '/temporadas/:temporada/jugadores/:id', component: PlayerScreen, meta: { title: 'Jugador' } },
     // El acta de un partido, con la temporada delante (plan R7, decisión 4).
     { path: '/temporadas/:temporada/partidos/:id', component: MatchScreen, meta: { title: 'Acta del partido' } },
+    // El directo en el móvil, colgado del acta (DW-53): la principal y los titulares. Cada una se descarga al abrirla.
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo',
+      component: () => import('./screens/live/LiveScreen.vue'),
+      meta: { title: 'Directo', bare: true },
+    },
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo/titulares',
+      component: () => import('./screens/live/StartersScreen.vue'),
+      meta: { title: 'Titulares', bare: true },
+    },
+    // Las hojas de la principal (AD.10, AD.11): `?equipo=club|rival&minuto=34` en la del gol.
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo/gol',
+      component: () => import('./screens/live/GoalSheet.vue'),
+      meta: { title: 'Gol', bare: true },
+    },
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo/tarjeta',
+      component: () => import('./screens/live/CardSheet.vue'),
+      meta: { title: 'Tarjeta', bare: true },
+    },
+    {
+      path: '/temporadas/:temporada/partidos/:id/directo/cambio',
+      component: () => import('./screens/live/SubstitutionSheet.vue'),
+      meta: { title: 'Cambio', bare: true },
+    },
     // Cualquier otro camino (LLD-B §6.7).
     { path: '/:anything(.*)*', component: NotFoundScreen, meta: { title: 'Esta página no existe' } },
   ],

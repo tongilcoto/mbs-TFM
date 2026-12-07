@@ -48,28 +48,21 @@ public struct Substitution: Identifiable, Equatable, Sendable {
     }
 }
 
-/// **Quién está en el campo** de un equipo, con los «Jugado» de su convocatoria y sus cambios (`AD.4a`, `D-169`).
+/// **Quién está en el campo** de un equipo, con sus titulares y sus cambios (`AD.4a`, `D-169`).
 ///
-/// **Titular es quien tiene «Jugado» y su primer movimiento no es una entrada**: no hace falta otra marca. Los
-/// cambios se aplican por minuto, y a igual minuto en el orden en que se apuntaron. La roja saca del campo.
+/// **Los titulares, los que la convocatoria tiene marcados** (`D-170`): antes se deducían («Jugado» y su primer
+/// movimiento no es una entrada). Los cambios se aplican por minuto, y a igual minuto en el orden en que se apuntaron.
+/// La roja saca del campo.
 public struct Lineup: Sendable {
     public let starters: Set<PlayerID>
     private let substitutions: [Substitution]
     private let sentOff: [(player: PlayerID, minute: Int)]
 
-    public init(played: Set<PlayerID>, substitutions: [Substitution], sentOff: [(player: PlayerID, minute: Int)] = []) {
-        let ordered = substitutions.sorted {
+    public init(starters: Set<PlayerID>, substitutions: [Substitution], sentOff: [(player: PlayerID, minute: Int)] = []) {
+        self.starters = starters
+        self.substitutions = substitutions.sorted {
             ($0.minute.value, $0.createdAt, $0.id.raw.uuidString) < ($1.minute.value, $1.createdAt, $1.id.raw.uuidString)
         }
-        var firstEntry: Set<PlayerID> = []
-        var seen: Set<PlayerID> = []
-        for change in ordered {
-            for player in change.playersIn where !seen.contains(player) { firstEntry.insert(player) }
-            seen.formUnion(change.playersIn)
-            seen.formUnion(change.playersOut)
-        }
-        self.starters = played.subtracting(firstEntry)
-        self.substitutions = ordered
         self.sentOff = sentOff
     }
 

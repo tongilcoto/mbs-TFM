@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Directo · cambio</title>
+<!-- Maqueta 4: los cambios, varios de golpe. Pantalla 1: se tocan todos los que salen y «Sustituidos por».
+     Pantalla 2: se tocan todos los que entran, sin emparejar (la web solo guarda los minutos de cada jugador).
+     «Guardar», con tantos que entran como salen, graba todos y vuelve a la principal. El minuto sale del reloj. Datos inventados; peor caso, Fútbol 11. -->
+<style>
+  :root { --fondo:#f8fafc; --superficie:#fff; --texto:#0f172a; --suave:#475569; --borde:#cbd5e1;
+    --club:#2f7d14; --sale:#c2410c; --sale-t:#ffedd5; --entra:#15803d; --entra-t:#dcfce7; --elegido:#0f172a; --sobre:#fff; --apagado:#e2e8f0;
+    --portero:#fef3c7; --portero-borde:#d97706; }
+  :root[data-tema="oscuro"] { --fondo:#0b1424; --superficie:#131c2c; --texto:#dae3f9; --suave:#9aa5bd; --borde:#334155;
+    --club:#60ca3b; --sale:#fdba74; --sale-t:#431407; --entra:#86efac; --entra-t:#052e16; --elegido:#dae3f9; --sobre:#0b1424; --apagado:#050a14;
+    --portero:#3b2a06; --portero-borde:#fbbf24; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--apagado); color:var(--texto); font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  .movil { max-width:420px; height:100dvh; margin:0 auto; background:var(--fondo); display:flex; flex-direction:column; overflow:hidden; }
+  .oculto { display:none !important; }
+
+  header { background:var(--superficie); border-bottom:2px solid var(--borde); padding:8px 12px;
+    display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:8px; }
+  header h1 { margin:0; font-size:19px; line-height:1.15; }
+  header h1 small { display:block; font-size:13px; color:var(--suave); font-weight:600; }
+  .cerrar, .tema { width:48px; height:48px; border-radius:12px; border:2px solid var(--borde); background:var(--superficie);
+    color:var(--texto); font-size:22px; }
+  .tema { margin-left:8px; }
+  .min { font-size:22px; font-weight:800; }
+
+  main { flex:1; padding:10px 12px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  h2 { font-size:15px; margin:0; color:var(--suave); }
+
+  /* Pantalla 2: los que salen, en una franja naranja; tocarla vuelve a la pantalla 1. */
+  .salen { width:100%; border-radius:12px; border:2px solid var(--sale); background:var(--sale-t); color:var(--texto);
+    padding:10px 12px; font-size:17px; font-weight:800; text-align:left; }
+  .salen small { display:block; font-size:12px; color:var(--sale); letter-spacing:.5px; text-transform:uppercase; margin-bottom:2px; }
+  .parejas { display:flex; flex-direction:column; gap:6px; }
+  .pareja { display:grid; grid-template-columns:1fr 24px 1fr; align-items:center; gap:4px; min-height:52px;
+    border-radius:12px; border:2px solid var(--borde); background:var(--superficie); padding:4px; color:var(--texto); }
+  .pareja[aria-pressed="true"] { border:3px solid var(--entra); }
+  .pareja .lado { border-radius:8px; padding:6px 8px; font-size:16px; font-weight:800; text-align:left; }
+  .pareja .lado small { display:block; font-size:11px; letter-spacing:.5px; text-transform:uppercase; }
+  .pareja .s { background:var(--sale-t); } .pareja .s small { color:var(--sale); }
+  .pareja .en { background:var(--entra-t); } .pareja .en small { color:var(--entra); }
+  .pareja .en.vacio { background:transparent; border:2px dashed var(--entra); color:var(--suave); font-weight:600; }
+  .pareja .flecha { text-align:center; color:var(--suave); font-size:18px; }
+
+  /* La rejilla: 3 por fila; filas del mismo alto. */
+  .jugadores { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; flex:1; min-height:0; }
+  #p1 .jugadores { grid-template-rows:repeat(4,1fr); }
+  #p2 .jugadores { grid-template-rows:repeat(3,1fr); }
+  .jug { position:relative; border-radius:12px; border:2px solid var(--borde); background:var(--superficie); color:var(--texto);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px; }
+  .jug b { font-size:24px; line-height:1; }
+  .jug span { font-size:14px; margin-top:3px; }
+  .jug small { font-size:12px; color:var(--suave); margin-top:2px; }
+  .jug.portero { background:var(--portero); border-color:var(--portero-borde); }
+  .jug.portero span::before { content:"🧤 "; }
+  /* Elegido para salir: naranja y ⬇; elegido para entrar: verde y ⬆. Con palabra, no solo color. */
+  .jug.va-sale { background:var(--sale); border-color:var(--sale); color:var(--sobre); }
+  .jug.va-entra { background:var(--entra); border-color:var(--entra); color:var(--sobre); }
+  .jug.va-sale small, .jug.va-entra small { color:var(--sobre); font-weight:700; }
+  .jug.va-sale b::before { content:"⬇"; font-size:15px; vertical-align:top; }
+  .jug.va-entra b::before { content:"⬆"; font-size:15px; vertical-align:top; }
+
+  footer { display:grid; grid-template-columns:1fr; gap:10px; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:var(--superficie); border-top:2px solid var(--borde); }
+  footer.dos { grid-template-columns:1fr 1.8fr; }
+  footer button { min-height:62px; border-radius:16px; font-size:18px; font-weight:800; }
+  .secundario { border:2px solid var(--texto); background:var(--superficie); color:var(--texto); }
+  .principal { border:none; background:var(--club); color:var(--sobre); }
+  button:disabled { background:var(--apagado) !important; color:var(--suave) !important; border-color:var(--apagado) !important; }
+</style>
+</head>
+<body>
+<div class="movil">
+  <header>
+    <button class="cerrar" aria-label="Cancelar" onclick="history.back()">✕</button>
+    <h1>🔁 <span id="titulo">Cambios</span><small id="sub"></small></h1>
+    <div style="display:flex;align-items:center"><span class="min">34'</span><button class="tema" id="tema" aria-label="Cambiar entre claro y oscuro">🌙</button></div>
+  </header>
+
+  <!-- Pantalla 1: los que salen -->
+  <main id="p1">
+    <h2>Toca a todos los que salen</h2>
+    <div class="jugadores" id="campo"></div>
+  </main>
+
+  <!-- Pantalla 2: por quién entra cada uno -->
+  <main id="p2" class="oculto">
+    <div class="salen" id="salen"></div>
+    <h2 id="titulo-entran">Toca a los que entran</h2>
+    <div class="jugadores" id="banquillo"></div>
+  </main>
+
+  <footer id="pie">
+    <button class="secundario oculto" id="atras">← Atrás</button>
+    <button class="principal" id="adelante" disabled>Sustituidos por →</button>
+  </footer>
+</div>
+
+<script>
+  // Fútbol 11: once en el campo y cinco en el banquillo. Dani y Leo ya se cambiaron en el 27'.
+  const campo = [[1,'Marcos'],[2,'Álex'],[3,'Jorge'],[4,'Hugo'],[5,'Rubén'],[6,'Adrián'],[8,'Mario'],[9,'Pablo'],[10,'Iker'],[11,'Lucas'],[12,'Leo']];
+  const banquillo = [[7,'Dani'],[13,'Saúl'],[14,'Óscar'],[15,'Nico'],[16,'Gael']];
+  const notas = { 7: "salió en el 27'", 12: "entró en el 27'" };
+  const porteros = [1, 13];
+
+  // Los que salen y los que entran, en el orden en que se tocaron; sin emparejar.
+  const e = { paso:1, salen:[], entran:[] };
+  const $ = (id) => document.getElementById(id);
+  const buscar = (n) => campo.concat(banquillo).find(([d]) => d === n);
+  const nombre = (n) => `${n} · ${buscar(n)[1]}`;
+  const corto = (n) => buscar(n)[1];
+
+  function ficha(n, nom, clase, nota) {
+    return `<button class="jug${porteros.includes(n) ? ' portero' : ''} ${clase}" data-jug="${n}">
+      <b>${n}</b><span>${nom}</span>${nota ? `<small>${nota}</small>` : ''}</button>`;
+  }
+
+  function pintar() {
+    $('p1').classList.toggle('oculto', e.paso !== 1);
+    $('p2').classList.toggle('oculto', e.paso !== 2);
+    $('atras').classList.toggle('oculto', e.paso !== 2);
+    $('pie').classList.toggle('dos', e.paso === 2);
+    const n = e.salen.length;
+
+    if (e.paso === 1) {
+      $('campo').innerHTML = campo.map(([d, nom]) => ficha(d, nom, e.salen.includes(d) ? 'va-sale' : '', e.salen.includes(d) ? 'sale' : notas[d])).join('');
+      $('titulo').textContent = n ? `Salen ${n}` : 'Cambios';
+      $('sub').textContent = n ? e.salen.map(corto).join(', ') : 'quién sale';
+      $('adelante').disabled = n === 0;
+      $('adelante').textContent = n ? `${n === 1 ? 'Sustituido' : 'Sustituidos'} por →` : 'Sustituidos por →';
+      return;
+    }
+
+    // Sin emparejar: la web solo guarda los minutos de cada uno, no quién entró por quién.
+    $('salen').innerHTML = `<small>⬇ Salen ${n}</small>${e.salen.map(nombre).join(', ')}`;
+    $('banquillo').innerHTML = banquillo.map(([d, nom]) =>
+      ficha(d, nom, e.entran.includes(d) ? 'va-entra' : '', e.entran.includes(d) ? 'entra' : notas[d])).join('');
+    const m = e.entran.length;
+    $('titulo-entran').textContent = `Toca a los que entran · ${m} de ${n}`;
+    $('titulo').textContent = `Salen ${n} · entran ${m}`;
+    $('sub').textContent = m === n ? 'listo para guardar' : m < n ? `falta${n - m === 1 ? '' : 'n'} ${n - m}` : `entran ${m - n} más de los que salen`;
+    // Igual número de los que salen y entran; si no, no se puede guardar.
+    $('adelante').disabled = m !== n;
+    $('adelante').textContent = n === 1 ? 'Guardar' : `Guardar ${n} cambios`;
+  }
+
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest('#salen')) { e.paso = 1; return pintar(); }
+    const j = ev.target.closest('[data-jug]');
+    if (!j) return;
+    const d = Number(j.dataset.jug);
+    const k = e.paso === 1 ? 'salen' : 'entran';
+    e[k] = e[k].includes(d) ? e[k].filter((x) => x !== d) : e[k].concat(d);
+    pintar();
+  });
+
+  $('adelante').onclick = () => {
+    if (e.paso === 1) { e.paso = 2; return pintar(); }
+    if (navigator.vibrate) navigator.vibrate(80);
+    const texto = `✓ Salen ${e.salen.map(corto).join(', ')} · entran ${e.entran.map(corto).join(', ')} · 34'`;
+    location.href = `1-principal.html?grabado=${encodeURIComponent(texto)}`;
+  };
+  $('atras').onclick = () => { e.paso = 1; pintar(); };
+
+  function ponerTema(t) {
+    document.documentElement.dataset.tema = t;
+    $('tema').textContent = t === 'oscuro' ? '☀️' : '🌙';
+    try { localStorage.setItem('tema', t); } catch {}
+  }
+  let guardado = null; try { guardado = localStorage.getItem('tema'); } catch {}
+  ponerTema(guardado ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro'));
+  $('tema').onclick = () => ponerTema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro');
+
+  pintar();
+</script>
+</body>
+</html>

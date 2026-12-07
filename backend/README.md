@@ -54,10 +54,10 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | `PUT /v1/players/{id}/photo` · `DELETE /v1/players/{id}/photo`                        | Backoffice R6.9 |
 | `GET /v1/player-photos/{fichero}?expires=&signature=`                                 | Backoffice R6.9: la foto, por su enlace firmado (`D-117`) |
 | `POST /v1/teams/{id}/registrations/{seasonId}/roster-sync`                            | Backoffice R6.14: sincronizar la plantilla con la federación, solo en la temporada en curso (`D-120`) |
-| `GET /v1/matches/{id}`                                                                | Backoffice R7.6: la cabecera del acta, con la fecha de la carga y los que el club ha quitado (`D-134`). Acta en directo AD.1b: `reportOpensAt`, desde cuándo se apunta (`D-164`); AD.2: `clock`, el reloj del directo (`D-166`) |
+| `GET /v1/matches/{id}`                                                                | Backoffice R7.6: la cabecera del acta, con la fecha de la carga y los que el club ha quitado (`D-134`). Acta en directo AD.1b: `reportOpensAt`, desde cuándo se apunta (`D-164`), y desde AD.8 en todo partido, también en `GET /v1/matches` y el resumen de la portada; AD.2: `clock`, el reloj del directo (`D-166`) |
 | `PUT /v1/matches/{id}/clock/{mark}`                                                   | Acta en directo AD.2: una marca del reloj del directo, con la hora del móvil; vale la primera (`D-166`, `D-168`) |
 | `GET /v1/appearances?matchId=` \| `?playerId=` · `GET /v1/appearances/{id}`           | Backoffice R7.6: la convocatoria; sin fila, «no convocado» (`D-134`) |
-| `POST /v1/appearances` · `PATCH /v1/appearances/{id}` · `DELETE /v1/appearances/{id}` | Backoffice R7.6: apuntar con el equipo del partido (`D-128`) y el estado según la hora (`D-133`); R7.16: lo que trajo el acta no se quita (enmienda a `D-134`). Acta en directo AD.1: desde dos horas antes de la hora de comienzo (`D-164`); AD.3: con el `id` del móvil, un reenvío devuelve 200 con el que hay (`D-165`) |
+| `POST /v1/appearances` · `PATCH /v1/appearances/{id}` · `DELETE /v1/appearances/{id}` | Backoffice R7.6: apuntar con el equipo del partido (`D-128`) y el estado según la hora (`D-133`); R7.16: lo que trajo el acta no se quita (enmienda a `D-134`). Acta en directo AD.1: desde dos horas antes de la hora de comienzo (`D-164`); AD.3: con el `id` del móvil, un reenvío devuelve 200 con el que hay (`D-165`); AD.8b: `starter`, el titular, solo con «Jugado» (`D-170`) |
 | `GET /v1/teams/{id}/registrations/{season}/performance`                             | Backoffice R10.8: el rendimiento del equipo, total, en casa y fuera, con la racha de los 5 últimos partidos con marcador (`D-156`) |
 | `GET /v1/teams/{id}/registrations/{season}/goal-breakdown`                          | Backoffice R10.8: el desglose de los goles marcados y encajados; cada cifra cuenta los goles con ese dato, y cuántos fueron en propia puerta (`D-152`, `D-156`) |
 | `GET /v1/teams/{id}/registrations/{season}/player-stats`                            | Backoffice R10.9: las cifras de cada jugador de la plantilla, solo con este equipo; «Sanción a» con los tramos de hoy y los partidos en que marcó figurando «Convocado sin minutos» (`D-155`, `D-156`) |
@@ -684,7 +684,7 @@ curl -s "http://atleti.localhost:8080/v1/matches?roundId=<id de la jornada>" | j
 ## 5. Los tests
 
 ```sh
-REQUIRE_DB=1 swift test                 # 1545 tests, ~1 min — la forma recomendada
+REQUIRE_DB=1 swift test                 # 1551 tests, ~1 min — la forma recomendada
 swift test                              # igual, pero se SALTA los de BD si Docker está parado
 swift test --filter DomainTests         # nivel 1 · sin Docker
 swift test --filter ApplicationTests    # nivel 2 · sin Docker

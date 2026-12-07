@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { formatDayRange, formatGoalDifference, formatInstant, formatKickoff, formatMatchDay } from './format'
+import { formatClockTime, formatDayRange, formatGoalDifference, formatInstant, formatKickoff, formatMatchDay } from './format'
 
 // Las pruebas fijan la zona horaria, para que den lo mismo en cualquier ordenador.
 describe('la fecha y la hora de un instante', () => {
@@ -76,5 +76,12 @@ describe('las fechas de una jornada (plan R4, §3.4)', () => {
 
   test('un solo día', () => {
     expect(formatDayRange('2026-10-24', '2026-10-24')).toBe('24 oct')
+  })
+})
+
+describe('la hora de un instante, sin la fecha (DW-51)', () => {
+  test('en la zona de quien mira, con 24 horas', () => {
+    expect(formatClockTime('2026-11-22T11:02:00Z', 'Europe/Madrid')).toBe('12:02')
+    expect(formatClockTime('2026-11-22T23:05:00Z', 'Europe/Madrid')).toBe('00:05')
   })
 })

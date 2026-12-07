@@ -36,9 +36,11 @@ import {
   type MatchReport,
   type ReportPlayer,
 } from '../support/invented.ts'
-import { addPlayer, rosterOf, searchProfiles, syncRoster, type ScenarioPlayer } from '../support/players.ts'
+import { becomes } from '../support/look.ts'
+import { addPlayer, rosterOf, searchProfiles, shownName, syncRoster, type ScenarioPlayer } from '../support/players.ts'
 import type { ScenarioWorld } from '../support/world.ts'
 import { matchNamed, theMatch } from './acta.steps.ts'
+import { lineupRow } from './acta-convocatoria.steps.ts'
 import { ensureLineup, ownTeamId, rivalTeamIdOf } from './acta-shared.ts'
 import { theCompetition } from './ficha.steps.ts'
 import { theTeam } from './portada.steps.ts'
@@ -176,6 +178,11 @@ Given(/^en el partido jugado sin acta hay apuntado un gol del club con su golead
   this.data.acta.player = scorer
 })
 
+Given('en el partido jugado sin acta hay apuntado un gol del rival, sin goleador, en un minuto', async function (this: ScenarioWorld) {
+  await ensureLineup(this, 3)
+  notes(this).clubGoal = await addGoal(this.club, { matchId: theMatch(this).id, scoringTeamId: await rivalTeamIdOf(this), minute: 40 })
+})
+
 Given('en el partido jugado sin acta hay apuntada una amarilla a un jugador, con un comentario', async function (this: ScenarioWorld) {
   const [player] = await ensureLineup(this, 3)
   notes(this).clubCard = await addCard(this.club, {
@@ -298,6 +305,14 @@ Given(/^la Federación cierra el acta del partido(?:, (con .+|sin ese jugador))?
     const goalMinute = what.includes('mismo minuto') ? n.clubGoal!.minute! : n.clubGoal!.minute! + 10
     report.goals.push({ side: match.side, player: scorer, minute: goalMinute })
     n.line = lineOf(report, scorer)
+  } else if (what === 'con ese gol, del mismo goleador tres minutos después') {
+    // El borde del margen (D-167): tres minutos o menos es el mismo gol.
+    const scorer = whoIs(this, player!).federation
+    report.goals.push({ side: match.side, player: scorer, minute: n.clubGoal!.minute! + 3 })
+    n.line = lineOf(report, scorer)
+  } else if (what === 'con un gol del rival dos minutos después') {
+    n.line = starterOf(report, rivalSide)
+    report.goals.push({ side: rivalSide, player: n.line.player, minute: n.clubGoal!.minute! + 2 })
   } else if (what && /^con una tarjeta (amarilla|roja|amarilla y una segunda amarilla) a un jugador del club$/.test(what)) {
     n.line = starterOf(report, match.side)
     if (what.includes('roja')) report.cards.push({ side: match.side, player: n.line.player, minute, type: 'roja' })
@@ -640,6 +655,65 @@ Then('el gol conserva el desglose y el comentario que tenía', async function (t
       if (now[field] !== before[field]) throw new Error(`${field} es ${JSON.stringify(now[field])}, y era ${JSON.stringify(before[field])}`)
     }
   })
+})
+
+/** El gol del club sigue siendo el mismo (su `id`), una sola vez, y con el minuto del acta. */
+async function sameGoalWithReportMinute(world: ScenarioWorld, of: (g: Goal) => boolean, minute: number | undefined) {
+  const before = notes(world).clubGoal!
+  const found = (await goalsOf(world.club, theMatch(world).id)).filter(of)
+  await world.check('una sola vez', async () => {
+    if (found.length !== 1) throw new Error(`hay ${found.length}`)
+  })
+  await world.check('el gol del club', async () => {
+    if (found[0]?.id !== before.id) throw new Error('no es el que apuntó el club')
+  })
+  await world.check('el minuto del acta', async () => {
+    if (found[0]?.minute !== minute) throw new Error(`tiene el ${found[0]?.minute}, y el acta el ${minute}`)
+  })
+}
+
+Then('los goles apuntados tienen ese gol una sola vez, con el minuto del acta', async function (this: ScenarioWorld) {
+  const scorer = this.data.acta.player!
+  await sameGoalWithReportMinute(this, (g) => g.scorerPlayerId === scorer.id, goalMinute(this))
+})
+
+Then('los goles apuntados tienen un solo gol del rival, con el minuto del acta', async function (this: ScenarioWorld) {
+  const rival = await rivalTeamIdOf(this)
+  await sameGoalWithReportMinute(this, (g) => g.scoringTeamId === rival, goalMinute(this))
+})
+
+Then(/^lo apuntado tiene al jugador (titular|no titular) del acta$/, async function (this: ScenarioWorld, how: string) {
+  const row = await rowOf(this, this.data.acta.player!.id)
+  const wanted = how === 'titular'
+  await this.check('titular', async () => {
+    if ((row?.starter ?? false) !== wanted) throw new Error(`titular es ${row?.starter}`)
+  })
+  await this.check('titular del acta', async () => {
+    if ((row?.reportStarter ?? false) !== wanted) throw new Error(`titular del acta es ${row?.reportStarter}`)
+  })
+})
+
+/** El jugador de la plantilla que el acta cargada trae de una manera: titular, o suplente que entra. */
+function lineupPlayerAs(world: ScenarioWorld, how: 'titular' | 'entra') {
+  const lines = world.data.acta.report!.players.filter((p) => (how === 'titular' ? p.starter : p.cameOn))
+  const who = world.data.acta.lineup!.find((l) => lines.some((line) => line.player.code === l.federation.code))
+  if (!who) throw new Error(`El acta no trae ningún jugador de la plantilla como ${how}`)
+  return who.player
+}
+
+const starterButton = (world: ScenarioWorld, player: ScenarioPlayer) =>
+  lineupRow(world, player).getByRole('button', { name: `Titular, ${shownName(player.fullName)}`, exact: true })
+
+Then('en la fila de un titular del acta, «Titular» está marcado y bloqueado', async function (this: ScenarioWorld) {
+  const button = starterButton(this, lineupPlayerAs(this, 'titular'))
+  await this.check('marcado', () => becomes(this.page, () => button.getAttribute('aria-pressed'), 'true', 'marcado'))
+  await this.check('bloqueado', () => becomes(this.page, () => button.isDisabled(), true, 'bloqueado'))
+})
+
+Then('en la fila del suplente del acta que entró en un cambio, «Titular» está sin marcar y no está bloqueado', async function (this: ScenarioWorld) {
+  const button = starterButton(this, lineupPlayerAs(this, 'entra'))
+  await this.check('sin marcar', () => becomes(this.page, () => button.getAttribute('aria-pressed'), 'false', 'marcado'))
+  await this.check('no bloqueado', () => becomes(this.page, () => button.isDisabled(), false, 'bloqueado'))
 })
 
 Then('los goles apuntados tienen los dos goles del goleador, cada uno con su minuto', async function (this: ScenarioWorld) {

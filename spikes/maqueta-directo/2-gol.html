@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Directo · gol</title>
+<!-- Maqueta 2 (versión en dos pantallas, sin scroll). Pide lo mismo que el formulario de la web (GoalDialog.vue,
+     goals.ts) y con sus reglas. Pantalla 1: equipo, propia puerta y goleador (los del campo; el banquillo, tras una
+     tarjeta más). Pantalla 2: el resto. «Guardar» en las dos: con el goleador basta. Peor caso: Fútbol 11. -->
+<style>
+  :root { --fondo:#f8fafc; --superficie:#fff; --texto:#0f172a; --suave:#475569; --borde:#cbd5e1;
+    --club:#2f7d14; --rival:#b91c1c; --elegido:#0f172a; --sobre:#fff; --apagado:#e2e8f0; }
+  /* Oscuro: los de la web (palette.ts, modo oscuro). Lo relleno pasa a claro con letra oscura. */
+  :root[data-tema="oscuro"] { --fondo:#0b1424; --superficie:#131c2c; --texto:#dae3f9; --suave:#9aa5bd; --borde:#334155;
+    --club:#60ca3b; --rival:#f87171; --elegido:#dae3f9; --sobre:#0b1424; --apagado:#1e293b; color-scheme:dark; }
+  .tema { width:48px; height:48px; border-radius:12px; border:2px solid var(--borde); background:var(--superficie);
+    color:var(--texto); font-size:22px; margin-left:8px; }
+  .cerrar { color:var(--texto); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--apagado); color:var(--texto); font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  .movil { max-width:420px; height:100dvh; margin:0 auto; background:var(--fondo); display:flex; flex-direction:column; overflow:hidden; }
+  .oculto { display:none !important; }
+
+  header { background:var(--superficie); border-bottom:2px solid var(--borde); padding:8px 12px;
+    display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:8px; }
+  header h1 { margin:0; font-size:20px; }
+  header h1 small { display:block; font-size:13px; color:var(--suave); font-weight:600; }
+  .cerrar { width:48px; height:48px; border-radius:12px; border:2px solid var(--borde); background:var(--superficie); font-size:22px; }
+  .min { font-size:22px; font-weight:800; }
+
+  main { flex:1; padding:10px 12px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  h2 { font-size:15px; margin:0 0 6px; color:var(--suave); }
+  .fila { display:grid; gap:8px; }
+  .c2 { grid-template-columns:1fr 1fr; } .c3 { grid-template-columns:repeat(3,1fr); } .c4 { grid-template-columns:repeat(4,1fr); }
+
+  .op { min-height:50px; padding:0 6px; border-radius:12px; border:2px solid var(--borde); background:var(--superficie);
+    color:var(--texto); font-size:16px; font-weight:600; line-height:1.1; }
+  .op[aria-pressed="true"] { background:var(--elegido); border-color:var(--elegido); color:var(--sobre); }
+  .op[aria-pressed="true"]::before { content:"✓ "; }
+  .op.club[aria-pressed="true"] { background:var(--club); border-color:var(--club); }
+  .op.rival[aria-pressed="true"] { background:var(--rival); border-color:var(--rival); }
+  .equipo { min-height:54px; font-size:17px; font-weight:800; }
+  .interruptor { display:flex; justify-content:space-between; align-items:center; padding:0 14px; }
+  .si-no { padding:4px 10px; border-radius:999px; background:var(--apagado); font-size:14px; color:var(--texto); }
+  .interruptor[aria-pressed="true"] .si-no { background:var(--sobre); }
+  .interruptor[aria-pressed="true"]::before { content:none; }
+
+  /* Las tarjetas de jugador: dorsal grande y nombre; tres por fila, hasta 11 y la del banquillo. */
+  .jugadores { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; flex:1; grid-auto-rows:minmax(58px, 1fr); }
+  .jug { border-radius:12px; border:2px solid var(--borde); background:var(--superficie); color:var(--texto);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px; }
+  .jug b { font-size:24px; line-height:1; }
+  .jug span { font-size:14px; margin-top:3px; }
+  .jug[aria-pressed="true"] { background:var(--elegido); border-color:var(--elegido); color:var(--sobre); }
+  .jug[aria-pressed="true"] b::before { content:"✓"; font-size:14px; vertical-align:top; }
+  .jug.cambiar { border-style:dashed; color:var(--suave); font-weight:700; font-size:15px; }
+  .jug.cambiar b { font-size:20px; }
+  /* Tres fondos en la rejilla: jugador (blanco), portero (ámbar, con 🧤) y la tarjeta del banquillo (gris azulado). */
+  :root { --portero:#fef3c7; --portero-borde:#d97706; --banq:#e0e7ef; --banq-borde:#64748b; }
+  :root[data-tema="oscuro"] { --portero:#3b2a06; --portero-borde:#fbbf24; --banq:#1e293b; --banq-borde:#94a3b8; }
+  .jug.portero { background:var(--portero); border-color:var(--portero-borde); }
+  .jug.portero span::before { content:"🧤 "; }
+  .jug.cambiar { background:var(--banq); border-color:var(--banq-borde); color:var(--texto); }
+  .jug.portero[aria-pressed="true"] { background:var(--elegido); border-color:var(--elegido); }
+  .fijo { flex:1; max-height:80px; border-radius:12px; border:2px solid var(--borde); background:var(--apagado); display:flex;
+    align-items:center; justify-content:center; font-size:20px; font-weight:700; color:var(--suave); }
+
+  footer { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:var(--superficie); border-top:2px solid var(--borde); }
+  footer button { min-height:62px; border-radius:16px; font-size:19px; font-weight:800; }
+  .secundario { border:2px solid var(--texto); background:var(--superficie); color:var(--texto); }
+  .guardar { border:none; background:var(--club); color:var(--sobre); }
+  .guardar.de-rival { background:var(--rival); }
+
+  /* Pantalla 2: cada pregunta, su color (fondo claro, borde y elegido en el fuerte); las filas se estiran hasta
+     llenar la pantalla. Si se abre el teclado del comentario, la pantalla sube y ya. */
+  #p2 { gap:8px; padding:8px 10px; }
+  .s { flex:1; display:flex; flex-direction:column; background:var(--t); border-left:6px solid var(--c);
+    border-radius:12px; padding:6px 8px 8px; min-height:0; }
+  .s h2 { color:var(--c); margin-bottom:4px; font-size:14px; }
+  .s .fila { flex:1; grid-auto-rows:1fr; gap:6px; }
+  .s .op { min-height:44px; border-color:color-mix(in srgb, var(--c) 45%, var(--superficie)); }
+  .s .op[aria-pressed="true"] { background:var(--c); border-color:var(--c); }
+  .s-tipo   { --c:#6d28d9; --t:#ede9fe; }
+  .s-asist  { --c:#0f766e; --t:#ccfbf1; }
+  .s-zona   { --c:#15803d; --t:#dcfce7; }
+  .s-cuerpo { --c:#c2410c; --t:#ffedd5; }
+  .s-ataque { --c:#1d4ed8; --t:#dbeafe; }
+  .s-remate { --c:#be185d; --t:#fce7f3; }
+  [data-tema="oscuro"] .s-tipo   { --c:#c4b5fd; --t:#2e1065; }
+  [data-tema="oscuro"] .s-asist  { --c:#5eead4; --t:#042f2e; }
+  [data-tema="oscuro"] .s-zona   { --c:#86efac; --t:#052e16; }
+  [data-tema="oscuro"] .s-cuerpo { --c:#fdba74; --t:#431407; }
+  [data-tema="oscuro"] .s-ataque { --c:#93c5fd; --t:#172554; }
+  [data-tema="oscuro"] .s-remate { --c:#f9a8d4; --t:#500724; }
+  .s-asist .op[aria-pressed="true"] .si-no { color:var(--texto); }
+  #comentario-btn { flex:none; }
+
+  /* El que asistió: encima de la pantalla 2, con la misma rejilla de jugadores. */
+  .capa { position:absolute; inset:0; background:var(--fondo); display:flex; flex-direction:column; }
+  .movil { position:relative; }
+  .aviso { position:fixed; left:50%; top:40%; transform:translateX(-50%); width:calc(100% - 48px); max-width:360px;
+    background:var(--texto); color:var(--sobre); padding:18px; border-radius:14px; font-size:19px; font-weight:700; text-align:center;
+    opacity:0; transition:opacity .2s; pointer-events:none; }
+  .aviso.visible { opacity:1; }
+</style>
+</head>
+<body>
+<div class="movil">
+  <header>
+    <button class="cerrar" aria-label="Cancelar" onclick="history.back()">✕</button>
+    <h1>⚽ <span id="titulo">Gol</span> <small id="paso-texto">1 de 2 · quién</small></h1>
+    <div style="display:flex;align-items:center"><span class="min">34'</span><button class="tema" id="tema" aria-label="Cambiar entre claro y oscuro">🌙</button></div>
+  </header>
+
+  <!-- Pantalla 1 -->
+  <main id="p1">
+    <div class="fila c2">
+      <button class="op equipo club" data-equipo="club">Celtic Castilla</button>
+      <button class="op equipo rival" data-equipo="rival">CD Rival</button>
+    </div>
+    <button class="op interruptor" data-interruptor="propia"><span>En propia puerta</span><span class="si-no">No</span></button>
+    <h2 id="titulo-goleador" style="margin:0">Goleador</h2>
+    <div class="fijo" id="goleador-rival">Jugador rival</div>
+    <div class="jugadores" id="goleadores"></div>
+  </main>
+
+  <!-- Pantalla 2 -->
+  <main id="p2" class="oculto">
+    <section id="sec-tipo" class="s s-tipo" style="flex:2"><h2>Tipo de jugada</h2><div class="fila c3" data-campo="tipo">
+      <button class="op" data-v="juego_abierto">De jugada</button><button class="op" data-v="falta_directa">Falta directa</button>
+      <button class="op" data-v="tras_falta">Tras una falta</button><button class="op" data-v="tras_corner">Tras un córner</button>
+      <button class="op" data-v="penalti">Penalti</button></div></section>
+    <section class="s s-asist" id="sec-asist" style="flex:0.8"><div class="fila">
+    <button class="op interruptor" data-interruptor="asistencia"><span id="asist-texto">Con asistencia</span><span class="si-no">No</span></button></div></section>
+    <section class="s s-zona"><h2>Zona</h2><div class="fila c3" data-campo="zona">
+      <button class="op" data-v="area_chica">Área chica</button><button class="op" data-v="area_penalti">Área de penalti</button>
+      <button class="op" data-v="fuera_area">Fuera del área</button></div></section>
+    <section class="s s-cuerpo"><h2>Parte del cuerpo</h2><div class="fila c4" data-campo="cuerpo">
+      <button class="op" data-v="pie_izquierdo">Pie izquierdo</button><button class="op" data-v="pie_derecho">Pie derecho</button>
+      <button class="op" data-v="cabeza">Cabeza</button><button class="op" data-v="otro">Otra</button></div></section>
+    <section class="s s-ataque"><h2>Lado del ataque · por dónde viene</h2><div class="fila c3" data-campo="ataque">
+      <button class="op" data-v="izquierda">Izquierda</button><button class="op" data-v="centro">Centro</button>
+      <button class="op" data-v="derecha">Derecha</button></div></section>
+    <section id="sec-remate" class="s s-remate"><h2>Lado del remate · desde dónde</h2><div class="fila c3" data-campo="remate">
+      <button class="op" data-v="izquierda">Izquierda</button><button class="op" data-v="centro">Centro</button>
+      <button class="op" data-v="derecha">Derecha</button></div></section>
+    <button class="op" id="comentario-btn" style="border-style:dashed;color:var(--suave)">＋ Comentario (abre el teclado)</button>
+  </main>
+
+  <footer>
+    <button class="secundario" id="izquierdo">Siguiente →</button>
+    <button class="guardar" id="guardar">Guardar</button>
+  </footer>
+
+  <!-- De quién es la asistencia -->
+  <div class="capa oculto" id="capa-asist">
+    <header><button class="cerrar" aria-label="Volver" id="cerrar-asist">←</button><h1>Asistencia <small>¿de quién?</small></h1><div></div></header>
+    <main><div class="jugadores" id="asistentes"></div></main>
+  </div>
+</div>
+<div class="aviso" id="aviso" role="status"></div>
+
+<script>
+  // Fútbol 11, el peor caso: once en el campo y cinco en el banquillo (datos inventados).
+  const campo = [[1,'Marcos'],[2,'Álex'],[3,'Jorge'],[4,'Hugo'],[5,'Rubén'],[6,'Adrián'],[7,'Dani'],[8,'Mario'],[9,'Pablo'],[10,'Iker'],[11,'Lucas']];
+  const banquillo = [[12,'Leo'],[13,'Saúl'],[14,'Óscar'],[15,'Nico'],[16,'Gael']];
+  const todos = campo.concat(banquillo);
+  // Los porteros: el del campo y el suplente.
+  const porteros = [1, 13];
+
+  const e = { paso:1, equipo: new URLSearchParams(location.search).get('equipo') === 'rival' ? 'rival' : 'club',
+    propia:false, goleador:null, verBanquillo:false, tipo:null, asistencia:false, asistente:null, verBanquilloAsist:false,
+    zona:null, cuerpo:null, ataque:null, remate:null };
+  const $ = (id) => document.getElementById(id);
+  const nombre = (n) => { const j = todos.find(([d]) => String(d) === n); return j ? `${j[0]} · ${j[1]}` : null; };
+
+  // Una rejilla de jugadores: los del campo y una tarjeta «Banquillo»; o los del banquillo y una «Campo».
+  function rejilla(caja, elegido, banq) {
+    const lista = banq ? banquillo : campo;
+    caja.innerHTML = lista.map(([n, nom]) =>
+      `<button class="jug${porteros.includes(n) ? ' portero' : ''}" data-jug="${n}" aria-pressed="${elegido === String(n)}"><b>${n}</b><span>${nom}</span></button>`).join('')
+      + `<button class="jug cambiar" data-cambiar><b>${banq ? '↩' : '🪑'}</b>${banq ? 'Campo' : 'Banquillo'}</button>`;
+  }
+
+  document.addEventListener('click', (ev) => {
+    const t = ev.target;
+    const eq = t.closest('[data-equipo]'); if (eq) { e.equipo = eq.dataset.equipo; return pintar(); }
+    const it = t.closest('[data-interruptor]');
+    if (it) {
+      const k = it.dataset.interruptor; e[k] = !e[k];
+      // En un gol nuestro, al decir que hubo asistencia se pregunta de quién.
+      if (k === 'asistencia' && e.asistencia && e.equipo === 'club') $('capa-asist').classList.remove('oculto');
+      return pintar();
+    }
+    const jg = t.closest('[data-jug]');
+    if (jg) {
+      const enAsist = !!jg.closest('#asistentes');
+      const k = enAsist ? 'asistente' : 'goleador';
+      e[k] = e[k] === jg.dataset.jug ? null : jg.dataset.jug;
+      if (enAsist && e.asistente) $('capa-asist').classList.add('oculto');
+      return pintar();
+    }
+    const cb = t.closest('[data-cambiar]');
+    if (cb) { if (cb.closest('#asistentes')) e.verBanquilloAsist = !e.verBanquilloAsist; else e.verBanquillo = !e.verBanquillo; return pintar(); }
+    const op = t.closest('[data-v]');
+    if (op) { const k = op.parentElement.dataset.campo; e[k] = e[k] === op.dataset.v ? null : op.dataset.v; return pintar(); }
+  });
+  $('cerrar-asist').onclick = () => { $('capa-asist').classList.add('oculto'); pintar(); };
+  // «Siguiente» ya graba el gol (el «quién» basta); el detalle de la pantalla 2 lo completa.
+  $('izquierdo').onclick = () => {
+    e.paso = e.paso === 1 ? 2 : 1; pintar();
+  };
+  $('comentario-btn').onclick = () => avisar('Aquí se abriría una caja de texto con el teclado');
+  // Guardar vuelve a la principal, que lo dice en una franja arriba.
+  $('guardar').onclick = () => {
+    if (navigator.vibrate) navigator.vibrate(80);
+    const texto = `✓ Gol ${e.equipo === 'club' ? 'nuestro' : 'rival'} · ${$('titulo').textContent} · 34'`;
+    location.href = `1-principal.html?grabado=${encodeURIComponent(texto)}`;
+  };
+
+  function avisar(texto) { const a = $('aviso'); a.textContent = texto; a.classList.add('visible'); setTimeout(() => a.classList.remove('visible'), 2000); }
+
+  function pintar() {
+    // Las reglas de goals.ts.
+    const delClub = (e.equipo === 'club') !== e.propia;
+    const penalti = e.tipo === 'penalti';
+    if (!delClub) e.goleador = null;
+    if (e.propia) { e.tipo = null; e.asistencia = false; }
+    if (!e.asistencia || e.equipo !== 'club') e.asistente = null;
+    if (penalti && e.zona === 'fuera_area') e.zona = null;
+    if (penalti) e.remate = null;
+
+    $('p1').classList.toggle('oculto', e.paso !== 1);
+    $('p2').classList.toggle('oculto', e.paso !== 2);
+    // Arriba, el goleador en cuanto se sabe; mientras, «Gol».
+    $('titulo').textContent = !delClub ? 'Jugador rival' : e.goleador ? nombre(e.goleador) : 'Gol';
+    $('paso-texto').textContent = e.paso === 1 ? '1 de 2 · quién' : '2 de 2 · cómo (opcional)';
+    $('izquierdo').textContent = e.paso === 1
+      ? (delClub && e.goleador ? `Siguiente · ${nombre(e.goleador).split(' · ')[1]} →` : 'Siguiente →')
+      : '← Atrás';
+    $('izquierdo').className = e.paso === 1 ? `guardar${e.equipo === 'rival' ? ' de-rival' : ''}` : 'secundario';
+    $('guardar').classList.toggle('oculto', e.paso === 1);
+    document.querySelector('footer').style.gridTemplateColumns = e.paso === 1 ? '1fr' : '1fr 1fr';
+
+    document.querySelectorAll('[data-equipo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.equipo === e.equipo)));
+    document.querySelectorAll('[data-interruptor]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(e[b.dataset.interruptor])); b.querySelector('.si-no').textContent = e[b.dataset.interruptor] ? 'Sí' : 'No';
+    });
+    document.querySelectorAll('[data-campo]').forEach((c) =>
+      c.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(e[c.dataset.campo] === b.dataset.v))));
+
+    $('goleador-rival').classList.toggle('oculto', delClub);
+    $('goleadores').classList.toggle('oculto', !delClub);
+    $('titulo-goleador').textContent = !delClub ? 'Goleador' : e.propia ? 'Goleador · el nuestro que la mete' : (e.verBanquillo ? 'Goleador · banquillo' : 'Goleador · en el campo');
+    rejilla($('goleadores'), e.goleador, e.verBanquillo);
+    rejilla($('asistentes'), e.asistente, e.verBanquilloAsist);
+
+    $('sec-tipo').classList.toggle('oculto', e.propia);
+    $('sec-asist').classList.toggle('oculto', e.propia);
+    $('asist-texto').textContent = e.asistente ? `Asistencia de ${nombre(e.asistente)}` : 'Con asistencia';
+    document.querySelector('[data-v="fuera_area"]').classList.toggle('oculto', penalti);
+    $('sec-remate').classList.toggle('oculto', penalti);
+
+    const g = $('guardar');
+    g.classList.toggle('de-rival', e.equipo === 'rival');
+    g.textContent = 'Guardar';
+  }
+  // Claro u oscuro: el del móvil al entrar, o el que se elija con el botón (se recuerda en este navegador).
+  function ponerTema(t) {
+    document.documentElement.dataset.tema = t;
+    $('tema').textContent = t === 'oscuro' ? '☀️' : '🌙';
+    try { localStorage.setItem('tema', t); } catch {}
+  }
+  let guardado = null; try { guardado = localStorage.getItem('tema'); } catch {}
+  ponerTema(guardado ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro'));
+  $('tema').onclick = () => ponerTema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro');
+
+  pintar();
+</script>
+</body>
+</html>

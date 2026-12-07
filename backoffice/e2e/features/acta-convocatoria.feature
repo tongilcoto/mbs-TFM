@@ -19,6 +19,8 @@
 # - «un refuerzo»: un jugador de la plantilla de otro equipo de mi club en la misma temporada.
 # - «la convocatoria del acta»: la que trajo la Federación, tal como llegó, que guarda el partido (`getMatch`).
 # - «el dorsal del acta» y «el dorsal de la plantilla»: en estos escenarios, siempre distintos.
+# - «la demarcación»: la de la plantilla del jugador; sin ella, una raya (DW-57).
+# - «Titular»: el botón de las filas «Jugado» (D-170, DW-56); marcado, el jugador empieza el partido en el campo.
 Feature: La convocatoria del acta
 
   # ── Lo que hay al entrar ──
@@ -31,6 +33,13 @@ Feature: La convocatoria del acta
     Then la convocatoria tiene una fila por cada jugador de la plantilla
     And la convocatoria tiene primero a los que tienen dorsal, del más bajo al más alto
     And la convocatoria tiene después a los que no tienen dorsal, por orden alfabético
+
+  @ui
+  Scenario: Cada fila dice la demarcación del jugador, y una raya si no la tiene
+    Given el equipo tiene un partido por jugar
+    And la plantilla del equipo tiene un jugador de cada demarcación y uno sin demarcación
+    When abro el acta del partido por jugar
+    Then la fila de cada jugador de la plantilla dice su demarcación, o una raya si no la tiene
 
   @ui
   Scenario: La cabecera de la convocatoria cuenta a los jugadores de cada estado
@@ -199,6 +208,14 @@ Feature: La convocatoria del acta
     When pulso el icono "Anular" en la fila del jugador
     Then la fila del jugador no tiene caja de minutos
     And lo apuntado tiene al jugador convocado sin minutos, sin minutos
+
+  @e2e
+  Scenario: Pulsar «Titular» en la fila de un «Jugado» lo deja titular
+    Given el equipo tiene un partido jugado sin acta
+    And en el partido jugado sin acta hay un jugador «Jugado»
+    And estoy en el acta del partido jugado sin acta
+    When pulso "Titular" en la fila del jugador
+    Then lo apuntado tiene al jugador como titular
 
   @ui
   Scenario: «Ha jugado» y «Apuntar» cuentan cada uno a los marcados que les tocan
