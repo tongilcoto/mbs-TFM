@@ -402,6 +402,12 @@ Madrid en el Dominio (H-105), las actas y plantillas sin capacidad declarada (H-
 aplicado a cualquier federación (H-121), con dueño *antes del segundo conector*— y `Tenancy` mezclando el
 middleware con el enrutado (H-106), *antes de la auth*. Lo que bloquea la perspectiva 2 está en su nota de
 cierre de A-23.
+**Y su ronda de arreglos, cerrada el 2026-12-08** (rama `feature/auditoria-3-fixes`, §9 del plan): nueve
+arreglos (R-1 … R-9) que cierran once hallazgos —toda la puerta de la perspectiva 2 y los baratos—, con
+**1.570 tests**. Lo que más se nota al trabajar: **un `import` sin declarar es ahora un error de compilación**
+(`DeclaredImportsPlugin`); **la ingesta se monta en `App/IngestionWiring`**; y **el ámbito de una lista es un
+tipo** que no se construye sin él (LLD §5.5). Quedan, cada uno con su dueño: H-106 (antes de la auth), H-105,
+H-115 y H-121 (antes del segundo conector) y H-114 (con el despliegue).
 Y **`launchd` está montado** ([su plan](./backend/Plan%20launchd-001.md), 2026-10-11): la ingesta corre sola
 en el Mac contra la base de desarrollo, con un binario instalado desde un commit (H-85) y un aviso cuando
 falla (H-59). La medida del `null` y su reintento (H-92) quedan **aplazados al despliegue**. Y una lección

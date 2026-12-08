@@ -684,7 +684,7 @@ curl -s "http://atleti.localhost:8080/v1/matches?roundId=<id de la jornada>" | j
 ## 5. Los tests
 
 ```sh
-REQUIRE_DB=1 swift test                 # 1554 tests (1551 corren; los 3 canarios, omitidos), ~1 min — la forma recomendada
+REQUIRE_DB=1 swift test                 # 1570 tests (1567 corren; los 3 canarios, omitidos), ~1 min — la forma recomendada
 swift test                              # igual, pero se SALTA los de BD si Docker está parado
 swift test --filter DomainTests         # nivel 1 · sin Docker
 swift test --filter ApplicationTests    # nivel 2 · sin Docker

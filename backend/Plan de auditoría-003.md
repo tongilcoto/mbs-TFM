@@ -766,6 +766,25 @@ su script vigila a los tres siguientes.
 | **R-8** ✅ | H-110 | `init(_ r: any Repositories)` de conveniencia en los casos de uso y los ocho agrupadores |
 | **R-9** ✅ | H-118 | `GetMatch` a su fichero y la convención escrita en AGENTS.md |
 
+**Ronda 2 completa el 2026-12-08.**
+
+### Nota de cierre de la ronda de arreglos (2026-12-08)
+
+**Nueve arreglos, once hallazgos cerrados**: H-101, H-102, H-103, H-104, H-107, H-109, H-110, H-112, H-116,
+H-118 y H-122. **1.570 tests** (1.567 corren), cero fallos; cada arreglo, en su commit y con la batería pasada.
+
+**Lo que los arreglos encontraron y la auditoría no**, que es la mejor prueba de que valían:
+
+- **R-2**: el plugin de los `import` destapó que `Persistence` importaba `FluentSQL` **a través del driver de
+  Postgres**, la dependencia que parecía sobrar.
+- **R-5**: el rojo del test **reprodujo en vivo** H-103 —que la auditoría solo pudo leer— y la validación nueva
+  destapó **29 slugs inválidos** en los tests de esquema que la provisión venía aceptando.
+- **R-4**: las tarjetas, que parecían un ámbito combinable, caben en un `enum` de dos casos.
+- **R-7**: la política del aviso de las duraciones **no la vigilaba ningún test**; ahora sí, con su mutación.
+
+**Y uno que hice yo mal**: el recuento de A-16 (1.551) sumaba el atributo `tests` de las suites, que no cuenta
+los omitidos. Corregido en R-2: el método es contar `<testcase>` (H-07).
+
 ### Fuera de esta rama, con su dueño
 
 | Hallazgos | Dueño | Por qué no ahora |
