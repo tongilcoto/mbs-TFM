@@ -591,6 +591,29 @@ Como en la perspectiva 1: **después** de cerrar A-30, en rama aparte, un arregl
 | **R-16** ✅ | H-136 | Que el VO y el `CHECK` del comentario cuenten lo mismo |
 | **R-17** ✅ | H-137 | Enmienda a `D-165`: el mismo `id` con otro partido o equipo, 409 |
 
+#### Nota de cierre de la ronda de arreglos (2026-12-08)
+
+**Ocho arreglos, once hallazgos cerrados**: los dos S1 (H-127, H-128), los cuatro S2 (H-123, H-130, H-131, H-134) y
+los cinco S3 (H-124, H-125, H-133, H-136, H-137). **1.611 tests** (1.570 + 41), cero fallos; cada arreglo en su
+commit, con la batería pasada y sus tests en rojo antes. Tres códigos nuevos en `ProblemCode` (`BODY_TOO_LARGE`,
+`TOO_MANY_ITEMS`, `ID_ALREADY_USED`); el censo del contrato, en `0`. **Una migración nueva, la 35ª: hay que pasar
+`migrate-tenants`.**
+
+**Lo que los arreglos encontraron y la auditoría no**:
+
+- **R-10**: `collect(max:)` de Vapor **no mira el máximo** si el cuerpo ya está en búfer, y corta con `>=`. Y una
+  mutación destapó que el primer test del cuerpo sin `Content-Length` no vigilaba lo que decía: en `VaporTesting`
+  ese cuerpo llega en flujo. Ahora cada camino tiene su test, cada uno con su mutación.
+- **R-12**: `URLComponents.queryItems` no es una garantía de codificación —depende de la versión de Foundation—, y
+  las dos rutas con código (ficha y acta) dejaban pasar `/`.
+- **R-13**: `TeamRegistration.linked` construía con el `init` privado y **no validaba nada**: el código del enganche
+  no pasaba ni por la regla de *no vacío*. Y antes de endurecer una regla que también se usa al leer, se comprobó la
+  base de trabajo: limpia, salvo un rótulo de la RFFM con un espacio al final, que ahora se lee sin él.
+
+**Lo que se apartó del plan, y está en cada fila**: R-11 no añade un `find` de varias al puerto (con el tope, cien
+consultas); R-13 es un espacio de nombres que limpia `String` y no un tipo por propiedad, y deja `trimmed` en los dos
+tipos que solo escribe la ingesta; R-15 deja la firma de la foto sin tope.
+
 #### Decisiones del desarrollador antes de empezar
 
 1. **Los topes** (regla 13): ¿cuánto mide el cuerpo de una petición JSON (R-10), cuántos tramos de sanción y
