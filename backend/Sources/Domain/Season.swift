@@ -40,14 +40,10 @@ public struct Season: Identifiable, Equatable, Sendable {
         createdAt: Date,
         updatedAt: Date
     ) throws {
-        if let federationSeasonID, federationSeasonID.trimmed.isEmpty {
-            throw DomainError.invalidValue(
-                field: "federationSeasonId", reason: "no puede estar vacío"
-            )
-        }
         self.id = id
         self.label = label
-        self.federationSeasonID = federationSeasonID
+        // `D-171`: va en la URL del calendario de la federación (H-130).
+        self.federationSeasonID = try federationSeasonID.map { try FreeText.identifier($0, field: "federationSeasonId") }
         self.archivedAt = archivedAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt

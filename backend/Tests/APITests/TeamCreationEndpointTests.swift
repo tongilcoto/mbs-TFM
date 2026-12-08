@@ -117,6 +117,22 @@ struct TeamCreationEndpointTests {
     }
 
     /// **`D-107`**: el mismo equipo, otra temporada. Mismo `id`, una inscripción más.
+    /// H-134 y H-133: un espacio duro como letra se pintaba igual que ninguna y no se podía corregir; un `\0`, o una
+    /// letra que no cabe en el índice único, salían en 500. Ahora, 422 antes de tocar la base (`D-171`).
+    @Test("una letra invisible, con espacios, con un nulo o larga es 422 INVALID_VALUE (D-171)",
+          arguments: [#"\u00A0"#, #"\u200B"#, "A B", #"\u0000"#, String(repeating: "a", count: 3_000)])
+    func lettersHaveTheirAlphabet(letter: String) async throws {
+        try await Self.withSeededClub { app, seeded in
+            try await Self.post(app, season: "\(seeded.thisSeason)", letter: letter) { response async throws in
+                #expect(response.status == .unprocessableEntity)
+                let problem = try JSONDecoder().decode(
+                    Components.Schemas.Problem.self, from: Data(response.body.readableBytesView))
+                #expect(problem.code == .INVALID_VALUE)
+                #expect(problem.detail?.hasPrefix("letter: ") == true)
+            }
+        }
+    }
+
     @Test("el mismo equipo en otra temporada: 200, el mismo id, y queda inscrito en las dos (D-107)")
     func registersAnExistingTeamInAnotherSeason() async throws {
         try await Self.withSeededClub { app, seeded in

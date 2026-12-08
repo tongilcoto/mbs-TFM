@@ -96,17 +96,13 @@ public struct TeamRegistration: Identifiable, Equatable, Sendable {
                 field: "federationTeamId",
                 reason: "la inscripción sin competición no lleva código de federación")
         }
-        if let federationTeamID, federationTeamID.trimmed.isEmpty {
-            throw DomainError.invalidValue(
-                field: "federationTeamId",
-                reason: "el código de federación es opcional, pero si viene no puede estar en blanco")
-        }
 
         self.id = id
         self.teamID = team.id
         self.seasonID = seasonID
         self.competitionID = competitionID
-        self.federationTeamID = federationTeamID
+        // `D-171`: va en la URL de la ficha del equipo (H-130).
+        self.federationTeamID = try federationTeamID.map { try FreeText.identifier($0, field: "federationTeamId") }
         self.rosterSyncedAt = rosterSyncedAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -127,6 +123,9 @@ extension TeamRegistration {
     /// No lleva `TeamID`: la fila **ya es** de un equipo propio, lo comprobó su
     /// `init`. Por eso se reconstruye sin volver a pedir el `Team`.
     public func linked(toFederationTeamID incoming: String) throws -> TeamRegistration {
+        // **Aquí también** (auditoría 003, R-13): `linked` construye con el `init` privado, que no valida, así que el
+        // código del enganche (`ownTeamFederationId`) no pasaba por ninguna regla —ni la de *no vacío* de antes—.
+        let incoming = try FreeText.identifier(incoming, field: "federationTeamId")
         guard competitionID != nil else {
             throw DomainError.invalidValue(
                 field: "federationTeamId",

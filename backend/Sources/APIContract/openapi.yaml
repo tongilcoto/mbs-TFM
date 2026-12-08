@@ -5253,9 +5253,11 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 120
         shortName:
           type: string
           minLength: 1
+          maxLength: 40
         settings:
           $ref: '#/components/schemas/ClubSettings'
 
@@ -5282,6 +5284,8 @@ components:
         federationSeasonId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
           description: |
             Identificador de la temporada en la **API de la federación/liga** (§3.7).
             Distinto del `id` UUID interno. **Opcional** (D-106): lo normal es que la temporada
@@ -5884,15 +5888,21 @@ components:
         divisionLabel:
           type: string
           minLength: 1
+          maxLength: 120
         groupLabel:
           type: string
           minLength: 1
+          maxLength: 120
         federationCompetitionId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
         federationGroupId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
 
     CompetitionResponse:
       type: object
@@ -6356,9 +6366,13 @@ components:
         letter:
           type: [string, 'null']
           minLength: 1
+          maxLength: 10
           description: |
             Letra que distingue equipos de la misma categoría ("A", "B"…). Opcional: un club con un solo
             equipo por categoría no la necesita.
+
+            **Solo letras y números, hasta 10** (`D-171`): un espacio duro o uno de ancho cero se pintaban igual que
+            ninguna letra (auditoría 003, H-134).
           examples: ['A']
         gender:
           $ref: '#/components/schemas/Gender'
@@ -6469,6 +6483,8 @@ components:
         ownTeamFederationId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
           description: |
             `federationTeamId` del equipo propio dentro de este grupo, tomado de
             `competition.teams[]` del `preview`. **Obligatorio** (D-67): en D-22 era opcional porque

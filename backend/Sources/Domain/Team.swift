@@ -81,18 +81,13 @@ public struct Team: Identifiable, Equatable, Sendable {
                 field: "seasonId",
                 reason: "un equipo rival es de una temporada: hace falta la suya")
         }
-        if let letter, letter.trimmed.isEmpty {
-            throw DomainError.invalidValue(
-                field: "letter",
-                reason: "la letra es opcional, pero si viene no puede estar en blanco"
-            )
-        }
 
         self.id = id
         self.opponentClubID = opponentClubID
         self.seasonID = seasonID
         self.category = category
-        self.letter = letter
+        // `D-171` (H-134): un espacio duro como letra se pintaba igual que ninguna, y no se podía corregir.
+        self.letter = try letter.map { try FreeText.letter($0, field: "letter") }
         self.gender = gender
         self.modality = modality
         self.federationTeamID = federationTeamID

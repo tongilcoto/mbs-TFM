@@ -125,6 +125,13 @@ struct TeamRegistrationTests {
         #expect(registration.federationTeamID == "33712")
     }
 
+    /// Auditoría 003, R-13: `linked` construía con el `init` privado, que no valida, así que el código del enganche no
+    /// pasaba por ninguna regla. Va dentro de la URL de la ficha del equipo (`D-171`, H-130).
+    @Test("enganchar con un código que no es de letras, números y guion no se puede", arguments: ["1&x", " ", "1/2"])
+    func linkingValidatesTheCode(code: String) throws {
+        #expect(throws: DomainError.self) { try Self.registration().linked(toFederationTeamID: code) }
+    }
+
     /// `D-120`, R6.14: la fecha de la sincronización de la plantilla es de la fila, y ni engancharla ni
     /// sincronizarla otra vez la pierden por el camino.
     @Test("enganchar conserva la fecha de la sincronización; sincronizar la pone, y lo demás se queda (D-120)")
