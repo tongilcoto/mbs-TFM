@@ -601,6 +601,15 @@ Como en la perspectiva 1: **después** de cerrar A-30, en rama aparte, un arregl
    comparar el cuerpo entero?
 4. **¿Rondas 2 y 3 en la misma rama que la 1**, como se hizo en la perspectiva 1?
 
+**Decididas el 2026-12-08** (el desarrollador):
+
+1. **Los topes**: los recomendados, salvo competiciones por petición, que son **100** → [`D-171`].
+2. **500 caracteres visibles** (grafemas), y el `CHECK` como tope de seguridad amplio → [`D-172`].
+3. **Reenvío = mismo partido y equipo** (y jugador en tarjetas y convocatorias); si no, 409 → [`D-173`], enmienda
+   a `D-165`.
+4. **Una sola rama**, `feature/auditoria-3-p2-fixes`, con las tres rondas en orden y un commit por arreglo.
+   Base: **1.570 tests**, 0 fallos, 3 omitidos.
+
 ---
 
 ## 9. Decisiones del desarrollador

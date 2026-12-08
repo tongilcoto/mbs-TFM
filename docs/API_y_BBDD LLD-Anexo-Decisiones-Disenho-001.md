@@ -7074,6 +7074,74 @@ base de trabajo del desarrollador quedan sin titulares; las instalaciones de los
 `starter` en el alta y la corrección, y `starter` y `reportStarter` en la respuesta; quitar el titular que trajo el
 acta es 422 `LOCKED_BY_MATCH_REPORT`.
 
+### D-171 · Lo que entra tiene tope: el cuerpo, las listas y cada texto libre
+
+**Lo que lo obligó a decidirse** (2026-12-08, auditoría 003, perspectiva 2). Nadie había declarado cuánto puede
+medir lo que entra, y el sistema lo descubría tarde y mal: un cuerpo JSON se recogía entero sea cual fuera su
+tamaño (H-127, S1), una lista de tramos sin límite congelaba la API de todos los clubes (H-128, S1), y nueve textos
+libres no tenían tope en ningún sitio (H-123) ni más regla que *"no vacío"* contada sobre tres caracteres (H-134).
+
+**Decisión** (el desarrollador, con los máximos medidos en la base de trabajo):
+
+| Qué | Tope | Máximo real medido |
+|---|---|---|
+| El cuerpo de una petición JSON | **256 KB** (la foto conserva sus 5 MB) | Unos pocos KB |
+| Tramos de sanción por competición | **20** | 4 |
+| Competiciones por petición de `triggerIngestion` (y deduplicadas) | **100** | 5 por temporada |
+| Nombre del club | **120** | 15 |
+| Nombre corto del club | **40** | 6 |
+| Rótulos de la competición (división, grupo) | **120** | 21 / 8 |
+| Identificadores de federación (temporada, competición, grupo, equipo) | **40**, y **solo letras, números y guion** | 8 |
+| Letra del equipo | **10**, letras y números | 1 |
+
+**Los textos, con un tipo y no con `trimmed.isEmpty`**: la limpieza de `PlayerName` (forma compuesta, espacios
+Unicode, sin caracteres de control ni de formato) **con su tope**, sin la regla de las dos palabras. Los
+identificadores, con alfabeto cerrado: así la coordenada no puede llevar nada que cambie la URL de la federación
+aunque alguien olvide codificarla (H-130).
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Topes al límite de lo medido (p. ej., 20 para el nombre) | Lo medido es un club; otro, o la FCF, puede publicar rótulos más largos |
+| Solo el tope del cuerpo | No para H-128: 109 KB de tramos ya congelaban la API |
+
+**Lo que se asume a cambio.** Un texto legítimo más largo que su tope es un 422 que se resuelve subiendo el tope,
+no un dato perdido.
+
+### D-172 · Un comentario mide lo que ve quien lo escribe
+
+**Lo que lo obligó a decidirse** (2026-12-08, auditoría 003, H-136). El tope de 500 del comentario lo contaba el
+Dominio en caracteres visibles y la base en puntos de código: un comentario con emojis que el Dominio aceptaba lo
+rechazaba la base, con un 500.
+
+**Decisión** (el desarrollador): **500 caracteres visibles** (grafemas: un balón cuenta uno). El `CHECK` de la base
+deja de ser una copia exacta, que no puede serlo porque Postgres no cuenta grafemas, y pasa a ser un **tope de
+seguridad amplio** (2.000 puntos de código).
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Contar puntos de código también en el Dominio | A quien escribe le "caben" menos caracteres de los que ve |
+
+**Lo que se asume a cambio.** La base ya no repite la regla exacta: la sostiene el VO (H-120 decía *"copia"*, y era
+una copia que medía distinto).
+
+### D-173 · Un reenvío del directo es el mismo partido y el mismo equipo (enmienda a [D-165])
+
+**Lo que lo obligó a decidirse** (2026-12-08, auditoría 003, H-137). [D-165] reconoce un reenvío por el `id` que pone
+el móvil, y devuelve lo guardado *sin mirar nada más*. Un id repetido por error del cliente devolvía **otro** evento
+con 200, y el nuevo se perdía sin aviso.
+
+**Decisión** (el desarrollador): con un `id` que ya existe, es **reenvío** (200 con lo que hay, como hasta ahora) si
+coinciden **partido y equipo**, y además **el jugador** en tarjetas y convocatorias. Si no, es un **choque de ids:
+409**. El resto del cuerpo no se compara: el móvil puede reenviar una versión retocada del mismo evento, y eso
+sigue siendo un reenvío; las correcciones van por `PUT`/`PATCH`.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Comparar el cuerpo entero | Un reenvío retocado sería un 409 que el móvil no sabría resolver |
+
+**Lo que se asume a cambio.** Dos eventos distintos del mismo partido, equipo y jugador con el mismo id siguen
+siendo indistinguibles de un reenvío: solo puede pasar si el móvil reutiliza un id, y entonces se queda el primero.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -7284,3 +7352,6 @@ acta es 422 `LOCKED_BY_MATCH_REPORT`.
 [D-168]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-169]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-170]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-171]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-172]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-173]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
