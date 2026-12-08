@@ -24,7 +24,7 @@ La auditoría 003 tiene **tres perspectivas**, y este fichero solo planifica la 
 | # | Perspectiva | Estado |
 |---|---|---|
 | **1** | **Arquitectura limpia**, con dos particularidades: el **agnosticismo de federación** de cada operación y la **división BFF / ingesta** | **Este plan** |
-| 2 | Seguridad de los **datos que entran** por los endpoints ya definidos (validación, límites, inyección, tamaño) | Se planifica **cuando cierre la 1**: si la 1 mueve validaciones de sitio, auditar la 2 antes sería auditar código que va a cambiar |
+| 2 | Seguridad de los **datos que entran** por los endpoints ya definidos (validación, límites, inyección, tamaño) | **Abierta el 2026-12-08 en su propio fichero: [Plan de auditoría-003-P2](./Plan%20de%20auditor%C3%ADa-003-P2.md)** |
 | 3 | Seguridad de **accesos** (autenticación, autorización, `ActorResolver`) | **No se puede auditar**: la auth no está hecha (`/me`, `staff-*` y `permissions` siguen fuera del `filter`) |
 
 **Sigue sin ser una caza de bugs.** Lo que se audita es si el código **cumple la arquitectura que dice

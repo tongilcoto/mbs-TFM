@@ -1,0 +1,470 @@
+# Plan de auditoría-003 · Perspectiva 2 · Los datos que entran
+
+> **Abierto el 2026-12-08**, con las decisiones de §9 tomadas.
+>
+> Es la **segunda perspectiva** de la [auditoría 003](./Plan%20de%20auditor%C3%ADa-003.md) (su §0), y se abre
+> porque la primera **cerró su puerta**: la ronda 1 de arreglos (R-1…R-5) está mergeada en `main` (#75).
+> Hereda **todo** de aquel fichero: la escala de §2, las once reglas de §3, la convención `§x` → LLD-001 y
+> `D-nn` → bitácora. **La numeración sigue**: bloques desde **A-24**, hallazgos desde **H-123**.
+>
+> **Plan y libro a la vez**: cada bloque de §5 escribe su resultado en §6, aunque sea *"nada"*.
+
+---
+
+## 0. Qué es esto, y qué no
+
+**La pregunta de la perspectiva:** de todo lo que un cliente puede mandar a las **64 operaciones** del
+`filter`, **¿qué dato inválido acepta el servidor que rompa una operación, la de ahora o una futura?**
+
+**No se busca un atacante** (decisión 2 de §9). Hoy no hay autenticación ni autorización: cualquiera puede
+hacer cualquier cosa, así que *"¿quién puede mandar esto?"* no tiene respuesta todavía. Lo que sí la tiene es
+*"¿y si lo manda?"*. El modelo es **H-103**: `provision-tenant` aceptaba un *slug* que el Dominio rechazaba al
+leer, y el resultado era **un club que existe y no se puede abrir**. Esta perspectiva busca todos los H-103
+que quedan en las 64 operaciones.
+
+La perspectiva 1 ya contestó **dónde** se valida cada cosa (A-20, H-111; LLD §5.5, que es **normativa**):
+formato en el *handler*, rangos y longitudes en los *Value Objects* del Dominio, tipos y `enum` en el código
+generado, el ámbito de las listas en un `Scope` de `Application` (R-4). Aquí no se vuelve a preguntar
+*dónde*: se pregunta **si basta**.
+
+**Qué queda fuera**, y quién lo lleva:
+
+| Fuera | Por qué | Dueño |
+|---|---|---|
+| Quién puede llamar a qué; leer o escribir en otro club | No hay auth | **Perspectiva 3** (ver §10, la lista que se le pasa) |
+| Lo que solo importa frente a alguien con mala intención: eco en errores, metadatos de la foto, enlaces firmados, amplificación, logs | Es seguridad, no validez del dato | **Perspectiva 3** (§10) |
+| Las 35 operaciones fuera del `filter` | No tienen código | Su fase |
+| El frontal del backoffice | Esta auditoría es del backend. Sí entra **qué dato guardado le rompería** (A-27·5) | El frontal |
+| El despliegue (proxy, TLS, límites del balanceador, *rate limiting*) | No hay despliegue | Deber de despliegue, con H-77 y H-114 |
+
+---
+
+## 1. La premisa
+
+> Si **A-25** (el tamaño) y **A-26** (lo que se interpreta) juntos producen **más de dos S1**, la perspectiva
+> deja de ser auditoría y pasa a ser **fase de reparación**, antes de seguir con A-27.
+
+Son esos dos porque no dependen de ninguna regla de negocio: un cuerpo sin tope o un dato que llega al SQL sin
+ligar son defectos **en todas** las operaciones a la vez.
+
+---
+
+## 2. Cómo se mide un hallazgo
+
+**La escala de 001 §2** (S1 cimiento · S2 coste creciente · S3 local · S4 nota), leída con el criterio de §0:
+**qué rompe el dato inválido, y cuánto cuesta deshacerlo después**.
+
+- **S1**: con una petición, **deja inservible** una operación para todo el club (como H-103) o **tumba el
+  proceso** para todos los clubes.
+- **S2**: el dato se guarda y **rompe operaciones futuras** concretas —una lectura que da 500, una estadística
+  que sale mal, un duplicado que se salta un `UNIQUE`, una pasada de ingesta que choca con él—. Cuesta más
+  cuanto más filas haya guardadas así, porque arreglarlo pide una **migración de limpieza**.
+- **S3**: el dato inválido se rechaza, pero **con el código equivocado** (500 en vez de 400/422); o se acepta,
+  estropea solo esa fila, se ve, y se corrige con la propia API.
+- **S4**: lo que aguanta, escrito para no volver a medirlo.
+
+---
+
+## 3. Las reglas del juego
+
+Las **once** de 003 §3 siguen en vigor. Dos más, propias de esta perspectiva:
+
+12. **Un hallazgo se reproduce con la petición que lo provoca y con la operación que se rompe después**:
+    la escritura que acepta el dato y la lectura, edición, pasada o cálculo que falla por él. Contra un
+    servidor local o con un test de nivel 4 (`APITests`), y la reproducción se escribe en §6.
+13. **Un tope que falta es hallazgo; el valor del tope, no.** La auditoría dice *"este texto no tiene
+    límite"*; cuánto debe medir es una decisión `D-nn` de la ronda de arreglos, con su porqué.
+
+---
+
+## 4. Los bloques, y el orden
+
+```
+          ┌──────── tamaño (A-25) ────────┐
+ cliente ─┤ cuerpo · consulta · listas     ├─► generado ─► handler ─► Application ─► Dominio ─► SQL (A-26)
+          └─ texto libre (A-27) ──────────┘                                               │
+                                                                                          ▼
+                 ida y vuelta (A-28): ¿lo que entra se puede leer, editar, ingerir y calcular después?
+                 la foto y la URL del enganche (A-29): lo que acaba en disco o en la coordenada
+```
+
+| Orden | Bloque | Sesión | Por qué ahí |
+|---|---|---|---|
+| 1 | **A-24** · El mapa de entrada | ½ | Sin el inventario de campos, los demás no tienen sobre qué escribir |
+| 2 | **A-25** · Tamaño y cantidad | 1 | Premisa. Ya hay una sospecha fuerte (§6) |
+| 3 | **A-26** · Lo que se interpreta | 1 | Premisa |
+| 4 | **A-27** · El texto libre | 1 | Nombres y comentarios: lo que más se escribe a mano |
+| 5 | **A-28** · Ida y vuelta | 1 | **El corazón de la perspectiva**: el H-103 de cada escritura |
+| 6 | **A-29** · La foto y la URL del enganche | ½–1 | Las dos entradas que no son JSON |
+| 7 | **A-30** · Cierre | ½ | Los 500, la matriz, el veredicto y la lista para la perspectiva 3 |
+
+**~6 sesiones.** Se arranca como dice 003 §4-bis, cambiando el fichero:
+
+```
+Ejecuta el bloque A-n del plan de auditoría en `backend/Plan de auditoría-003-P2.md`.
+
+Lee primero la base común (003 §2-§3, este fichero §0-§4 y §6) y el «Leer antes» de tu bloque.
+
+Cuatro límites:
+  1. Audita SOLO tu bloque. Lo que sea de otro, a §6 con su bloque, y sigues.
+     Lo que sea de seguridad y no de validez, a §10.
+  2. NO arregles nada (regla 2).
+  3. Todo hallazgo con la petición que lo provoca y la operación que rompe
+     (regla 12); si no, *sospecha*.
+  4. Rellena la matriz de §6-bis en las filas que tu bloque cubra.
+```
+
+---
+
+## 5. Los bloques
+
+### A-24 · El mapa de entrada · ½ sesión
+
+**La pregunta:** ¿qué puede mandar un cliente, campo a campo, y qué dice el *spec* de cada campo?
+
+**Leer antes:** LLD §5.5 (la tabla normativa); `openapi-generator-config.yaml` (el `filter`).
+
+1. **El inventario**, con un *script* sobre el *spec* filtrado: una fila por **entrada** de cada una de las 64
+   operaciones —ruta, consulta, cuerpo (cada campo, recursivo)— con *tipo*, *formato*, las palabras clave de
+   validación que declara (`maxLength`, `pattern`, `minimum`/`maximum`, `maxItems`, `readOnly`) y **quién
+   las hace cumplir según §5.5**.
+2. **Los textos libres**: cada `string` sin `enum`, `format` ni `pattern`. Para cada uno: ¿tiene tope en el
+   *spec*? ¿en un VO? ¿en un `CHECK`? (A-20 dejó la pista: los 12 `maxLength` del *spec* son de `staff-*`).
+3. **Las listas** (`array`) en cuerpos: `maxItems` en el *spec* y quién lo cumple.
+4. **Los campos `readOnly` que aparecen en un tipo de escritura** (el generador ignora `readOnly`, §5.5).
+   Solo listarlos; los ataca A-28.
+
+**Entrega:** §6-bis con las columnas *Entrada · Tipo · Lo que declara el spec · Quién lo cumple* rellenas.
+
+---
+
+### A-25 · Tamaño y cantidad · 1 sesión · **premisa**
+
+**La pregunta:** ¿hay alguna entrada cuyo tamaño no tenga techo, de forma que **una** petición tumbe el
+proceso o deje guardado algo que luego no se puede servir?
+
+**Leer antes:** `Configure.swift` (la cadena de middleware); `VaporTransport.swift` de `swift-openapi-vapor`;
+`PhotoHandler.swift`; `Sources/Imaging/`.
+
+1. **El cuerpo JSON.** La sospecha de §6: el transporte registra las rutas con `body: .stream`, así que
+   `routes.defaultMaxBodySize` de Vapor no actúa, y el *runtime* recoge el JSON con `upTo: .max`. Medir con
+   un cuerpo de 100 MB a una escritura cualquiera: ¿qué código devuelve y cuánta memoria pide el proceso?
+   ¿Pasa **antes** de resolver el tenant (con un club inexistente)?
+2. **La foto**: `maxPhotoBytes` al recoger, `PhotoRules.maxPoints` antes de decodificar. ¿El tope de puntos
+   se mira **antes** de reservar los píxeles? (Una imagen de 20 KB que declara 60.000×60.000.)
+3. **Las listas en cuerpos** (de A-24·3): un `replaceSanctionBrackets` con 100.000 tramos. ¿Se guarda? ¿Se
+   puede leer después, y calcular las sanciones con ella?
+4. **Las listas en respuestas**: `perPage` 1–100 en los tres paginados; ¿qué listas **no** paginan y crecen
+   con lo que el cliente ha escrito? (Si una escritura sin tope hace que una lectura sin paginar acabe siendo
+   inservible, es de aquí.) `searchPlayerProfiles`: ¿cuántas palabras admite y cuánto `LIKE` genera?
+
+---
+
+### A-26 · Lo que se interpreta · 1 sesión · **premisa**
+
+**La pregunta:** ¿llega algún dato del cliente a un sitio donde se **interpreta** en vez de guardarse, de
+forma que un valor raro cambie lo que hace la operación?
+
+**Leer antes:** `SQLHelpers.swift`; `PlayerRecord.swift` (la búsqueda); `TenantRouting.swift`,
+`TenantResolver.swift`, `TenantResolutionMiddleware.swift`; el almacén de fotos; `RFFMEndpoints.swift`.
+
+1. **SQL a mano.** Los 49 `.raw(` y los `unsafeRaw` de `Sources`: para cada uno, ¿el texto crudo es una
+   **constante del código** o puede venir de fuera? Los de `SQLHelpers` son de migración (constantes, se
+   comprueba); los de ejecución son `PlayerRecord.swift:344,462-469` y `MatchReportRecords.swift:382,726`.
+   El `LIKE` de la búsqueda: la cabecera dice que `PlayerSearch` deja solo letras; probarlo con `%`, `_`,
+   `\` y letras de otros alfabetos. Un `%` que llegue al `LIKE` no es una fuga: es **una búsqueda que
+   devuelve lo que no debe**.
+2. **El tenant hasta el `search_path`.** ¿El *schema* sale de `public.tenants` (dato del servidor) o del
+   *host*? La lectura de preparación dice lo primero; confirmarlo con *hosts* raros (comillas, mayúsculas,
+   Unicode, puerto, `X-Club` en un entorno que no la admite). Aquí lo que se mira es que un *host* raro no
+   resuelva **el club equivocado**; que alguien elija otro club a propósito es de la perspectiva 3.
+3. **Rutas de fichero.** Dónde guarda la foto y con qué nombre: ¿interviene algo del cliente (id de ruta,
+   nombre del fichero del *multipart*, `Content-Type`)?
+4. **Los parámetros que se reenvían a la federación**: los cuatro valores que `coordinate(fromCalendarURL:)`
+   saca de la URL acaban en peticiones a la RFFM. ¿Se codifican al construir la URL de salida, o un valor con
+   `&` o `/` cambia la petición? Un enganche guardado con una coordenada así **falla en cada pasada**.
+
+---
+
+### A-27 · El texto libre · 1 sesión
+
+**La pregunta:** de los textos que se escriben a mano y se guardan tal cual, ¿cuáles no deberían entrar,
+porque rompen algo al leerlos, buscarlos, compararlos o pintarlos?
+
+**Leer antes:** el inventario de textos de A-24; `EntryComment` (`MatchReport.swift:94`); `NormalizedName`,
+`CastilianNames`, `PlayerSearch`.
+
+1. **Topes**: cada texto libre sin tope en el Dominio (de A-24·2). Reproducción: un nombre de 1 MB que entra
+   y sale por la API (si A-25·1 no lo para antes), y lo que pasa con él en las listas y en el acta.
+2. **Recorte y vacío**: `minLength: 1` en el *spec*; ¿el Dominio recorta antes de contar? ¿Qué pasa con
+   `"   "`, `"\u{200B}"` (espacio de ancho cero) o `"\u{00A0}"`? Un nombre que *parece* vacío y no lo es.
+3. **Caracteres de control**: `\u{0000}` (Postgres lo rechaza en `text`: ¿400 o 500?), saltos de línea y
+   tabuladores en un nombre, `\u{202E}` (cambio de dirección) que desordena cómo se pinta.
+4. **Normalización Unicode**: `"José"` en NFC y en NFD. ¿Son el mismo jugador para los `UNIQUE`, para la
+   búsqueda y para el casado con la federación (`NormalizedName`)? Dos perfiles para la misma persona, uno de
+   ellos invisible a la búsqueda, es exactamente un dato que rompe operaciones futuras.
+5. **Lo que el frontal va a usar como enlace o imagen**: si algún campo escribible acaba en un `href` o un
+   `src` (`crestUrl` del club, si lo es), ¿se valida que sea una URL `https`? Una URL inválida guardada
+   rompe la pantalla de todos los que la abran.
+
+---
+
+### A-28 · Ida y vuelta · 1 sesión
+
+**La pregunta:** lo que una escritura acepta, ¿se puede **leer, editar, borrar, ingerir y calcular**
+después? Es la pregunta de H-103, hecha a cada escritura del `filter`.
+
+**Leer antes:** H-103 y H-108 (*"`Persistence` reconstruye por el `init` que valida"*); H-120 (los `CHECK`
+repiten los VO); LLD §5.5 (la frontera de propiedad); `D-21`, `D-65`, `D-66`.
+
+1. **Escritura contra lectura.** Para cada escritura, los valores **en el borde** de lo que acepta (rangos,
+   longitudes, opcionales a `null`, fechas límite). ¿El `init` que valida al leer acepta **todo** lo que el
+   camino de escritura deja guardar? Una diferencia entre los dos caminos es un H-103.
+2. **Dominio contra `CHECK`.** Lo contrario: ¿hay algo que el Dominio acepta y la base rechaza? Eso es un
+   500 al escribir (S3), y H-120 dice que los `CHECK` son copia de los VO: se ataca la copia en el borde.
+3. **Ids cruzados.** En las escrituras que llevan varios ids (gol con jugador y partido, tarjeta, cambio,
+   ausencia, convocatoria): un jugador de **otro equipo**, de **otra temporada**, borrado (`deleted_at`), un
+   partido sin jugar o de otra competición. A-21 dice que las reglas entre agregados viven en los casos de
+   uso (`Goals.swift:196`); aquí se buscan **las que faltan**, mirando qué cálculo posterior se tuerce
+   (estadísticas, sanciones, el directo).
+4. **Campos que no son del BFF** (de A-24·4): mandar cada campo `readOnly` que aparezca en un tipo de
+   escritura (`federationTeamId`, `slug`, `modality`, `lastSyncedAt`…) y ver si el servidor lo ignora, lo
+   rechaza o **lo guarda**. Si lo guarda, ¿qué hace la siguiente pasada de ingesta con él (`D-21`)?
+5. **Valores que pone el servidor.** ¿Alguna escritura acepta un instante o un id que debería poner él
+   (`createdAt`, la hora de una marca del reloj)? Una hora del cliente fuera de la duración del partido
+   rompe `LiveMinutes`.
+6. **Borrar y rehacer.** Crear, borrar y volver a crear lo mismo (el mismo dorsal, la misma convocatoria, la
+   misma ausencia): ¿los `UNIQUE` parciales sobre `deleted_at IS NULL` lo permiten, o queda bloqueado para
+   siempre?
+
+---
+
+### A-29 · La foto y la URL del enganche · ½–1 sesión
+
+**La pregunta:** las dos entradas que no son JSON, ¿dejan guardado algo que luego no se pueda usar?
+
+**Leer antes:** `D-35`; `PhotoHandler.swift`, `Sources/Imaging/`, `Sources/Storage/`; `RFFMEndpoints.swift`
+(`isOwnCalendarURL`, `coordinate`); `PreviewFederationLink`, `LinkTeamToFederation`.
+
+1. **La foto**: el `Content-Type` contra los bytes (`D-35`: falseado es 400); un fichero truncado, un PNG con
+   paleta o transparencia, un JPEG progresivo o CMYK. ¿Se **reencoda siempre** (`LibraryPhotoSanitizer`), de
+   modo que lo que se guarda lo puede abrir cualquier cliente? ¿O hay un camino que guarda los bytes tal
+   cual?
+2. **La URL del enganche.** El servidor **no la pide**: saca la coordenada y llama a su propio *host*
+   (`D-97`). Lo que importa es **qué coordenada sale**, porque se guarda y la ingesta la usa en cada pasada.
+   Probar: `https://rffm.es@otro.com/…`, `https://rffm.es.otro.com/…`, `HTTPS://RFFM.ES:443/…`, la URL con
+   fragmento (`#`), con el `?` dos veces (el `split(separator: "?").last` de `coordinate`), con parámetros
+   repetidos y con valores codificados (`%20`). ¿Alguna da una coordenada que no es la que el usuario veía?
+3. **Lo que vuelve de la federación** (decisión 1): ¿los textos que trae (nombres, rótulos) pasan por los
+   mismos VO que los del BFF? LLD §5.5 lo promete (*"para que el job de ingesta pase por la misma regla"*).
+   Si la ingesta guarda algo que el BFF no aceptaría, el club no podrá **editar** esa fila después.
+
+---
+
+### A-30 · Cierre · ½ sesión
+
+1. **Los 500.** Todo dato inválido que en los bloques anteriores haya acabado en 500 en vez de 400/422,
+   reunido: ¿es una familia (p. ej., errores de Postgres que nadie traduce) o casos sueltos?
+2. **Consolidar §6-bis**: cada entrada con su veredicto.
+3. **Veredicto de la premisa** (§1) y **qué queda antes de abrir la auth**.
+4. **Cerrar §10**: la lista que hereda la perspectiva 3, ordenada.
+
+---
+
+## 6. Libro de hallazgos
+
+| # | Bloque | Severidad | Hallazgo | Reproducción | Estado | Se arregla en |
+|---|---|---|---|---|---|---|
+| **H-123** | A-24 → A-27 | **S3** *provisional* — la gradúa A-27 | **Nueve textos libres de escritura no tienen tope en ningún sitio**: ni `maxLength` en el *spec*, ni VO en el Dominio, ni `CHECK` en la base. `updateClub`: `name`, `shortName`. `updateCompetition`: `divisionLabel`, `groupLabel`, `federationCompetitionId`, `federationGroupId`. `createSeason`: `federationSeasonId`. `createTeam`: `letter`. `linkTeamToFederation`: `ownTeamFederationId`. Los cuatro identificadores de federación, además, **se reenvían a la RFFM** en cada pasada (A-26·4), y `letter` forma parte de la clave única del equipo (§3.5), o sea, de un índice *btree*. **Corrige la observación de A-20**: sí hay dos topes declarados y cumplidos, `fullName` (120, `PlayerName.maxLength`) y `comment` (500, `EntryComment.maximumLength`). | Inventario de A-24 (`/tmp/a24/inventario.rb`, ver la nota de cierre); `grep -rnE "maxLength\|count <=" Sources/Domain` → solo `PlayerName` y `EntryComment`; `grep -rn char_length Sources/Persistence` → solo `comment`. | Abierto | Regla 13: un `D-nn` con el tope de cada uno, en el VO |
+| **H-124** | A-24 | **S3** | **`triggerIngestion` es la única escritura que acepta claves desconocidas, y una errata cambia lo que hace.** `TriggerIngestionRequest` no lleva `additionalProperties: false` (las otras 20 escrituras JSON sí), así que el código generado no llama a `ensureNoAdditionalProperties`. Un `{"competitionID": [...]}` —con la errata de mayúsculas— se decodifica como `{}`, que el contrato define como *"la temporada vigente entera"*: el usuario pide resincronizar **un** equipo y el servidor lanza **todas** las competiciones de la temporada, con `202` en vez de `200`. No guarda nada inválido (la ingesta es idempotente), por eso no es S2; pero es el único sitio donde un cuerpo mal escrito **no da 400**. | Sonda de nivel 1 sobre el tipo generado: `{"competitionID": [uuid]}` decodifica con `seasonId == nil` y `competitionIds == nil`; la misma errata en `CreateGoalRequest` lanza. En `Types.swift`, `TriggerIngestionRequest` no tiene `init(from:)` propio (el sintetizado ignora claves). | Abierto | `additionalProperties: false` en el *spec* |
+| **H-125** | A-24 | **S3** — *documental en una mitad* | **El *spec* y el código no dicen lo mismo en tres entradas.** (1) `searchPlayerProfiles.q` declara `maxLength: 120` y **nadie lo cumple**: `PlayerSearch` exige 3 letras y no pone techo, así que el número de palabras —y de `LIKE` en el SQL (`PlayerRecord.swift:461`)— no tiene límite (lo mide A-25·4). Es la única palabra clave de rango del *spec* que §5.5 asigna a un VO y no está en el VO. (2) `getPlayerPhotoFile.signature` declara `maxLength: 200` y tampoco se comprueba; la firma se compara, así que una larga solo falla, y sin coste visible. (3) Al revés: `LinkTeamToFederationRequest.seasonLabel` **no** declara el `pattern` de `SeasonLabel` y el *handler* sí lo exige (`FederationLinkHandler.swift:110`); el contrato publicado se queda corto. | Inventario de A-24; `PlayerSearch.swift:32-38`; `grep -n signature Sources/Application/PlayerPhotos.swift`. | Abierto | (1) el tope en `PlayerSearch`; (3) `$ref: SeasonLabel` en el *spec* |
+| **H-126** | A-24 | **S4** — lo que se sostiene, para no volver a medirlo | **El resto del contrato de entrada se cumple, y dónde dice §5.5.** **Cero campos `readOnly` en los tipos de escritura** del `filter`: cada escritura tiene su esquema propio y los campos de la ingesta (`slug`, `federationTeamId`, `modality`, `lastSyncedAt`) **no existen** en ellos, así que A-28·4 no tiene qué atacar (la advertencia de §5.5 vale para el *spec* entero, no para lo implementado). **Cero cabeceras declaradas**: las únicas que se leen son `Host`/`X-Club` (el middleware) y el `Content-Type` de la foto. Todos los ids de ruta y consulta son UUID que lee el *handler* (`INVALID_UUID`). **Cada rango numérico declarado se cumple**: `page ≥ 1`, `perPage` y `limit` 1–100 en el *handler*; dorsal, minuto, minutos, año de nacimiento y umbrales (> 0 y ascendentes, `SanctionBracket.derive`) en el Dominio (H-111). **Cada `minItems` también**: `competitionIds` en el *handler*, `playersOut` en `Substitution`, y `playersIn` por *"tantos como salen"*. El `pattern` de `photoKey`, en `PhotoKey.init?`; las fechas `format: date` de la ausencia, en el *handler* (`AbsenceHandler.swift:151`); `minLength: 1` de los textos, en el Dominio con `trimmed.isEmpty` (pero ver la sospecha de A-27). | Inventario de A-24 y los `grep` de su nota de cierre. | — | — |
+| **H-127** | A-25 | **S1** | **Los cuerpos JSON no tienen tope: el servidor recoge entero lo que le manden, y la memoria crece ×4–5 sobre el tamaño del cuerpo.** `swift-openapi-vapor` registra cada ruta con `body: .stream` (`VaporTransport.swift:44`), así que `routes.defaultMaxBodySize` de Vapor no actúa; y el *runtime* recoge el JSON con `Data(collecting: body, upTo: .max)` (`CurrencyExtensions.swift:141,163,193`). Nada en `Configure.swift` lo limita antes. **Basta conocer el *slug* de un club, que es público** (va en el subdominio): con un club o una ruta inexistentes el cuerpo **no** se lee. Con un club válido se lee **siempre, entero, antes del *handler***, aunque la operación acabe en 404 o el JSON esté mal formado. **La memoria no se devuelve** al terminar (se queda en el *heap* del proceso). En un contenedor de 512 MB–1 GB, que es lo habitual en un PaaS, **una petición de ~150–250 MB mata el proceso, y con él la API de todos los clubes**. *Ese último paso es por construcción*: en el Mac no se ha llevado el proceso hasta el OOM. | Servidor local (`serve --port 8799`), `PATCH /v1/competitions/{id inexistente}` con `{"divisionLabel":"a…"}`: **100 MB → 404 en 2,9 s, pico de 383 MB** (desde 11 MB); **300 MB → 404 en 6,7 s, pico de 1,41 GB, y después 1,41 GB**; 100 MB cortado (JSON roto) → 400, pico de 1,51 GB. Con `X-Club: no-existe` o `POST /v1/nada`: 404 y pico de 26 MB. | Abierto | Un tope de cuerpo **antes** del transporte generado (middleware que corte por `Content-Length` y al contar bytes del flujo), con su `D-nn` (regla 13). La foto conserva el suyo |
+| **H-128** | A-25 | **S1** | **Una lista sin `maxItems` congela la API de todos los clubes, y lo que deja guardado ralentiza cada lectura de estadísticas después.** `replaceSanctionBrackets` acepta cualquier número de umbrales (ascendentes y > 0 es la única regla, `D-51`), y `FluentSanctionBracketRepository.replace` hace **un `INSERT` por tramo**, uno tras otro, dentro de la transacción de la petición. Por `D-100` (H-77) **todas las transacciones de tenant del proceso van en fila**, así que mientras dura, **ninguna otra petición de ningún club** consigue conexión: esperan 10 s y salen con **500** (`connectionRequestTimeout`). **Lo que queda guardado también rompe**: con 100.000 tramos, cada `listTeamPlayerStats` de esa competición tarda **12 s** (frente a menos de 1 s), y `PUT` devuelve 19 MB. Se arregla con otro `PUT` de pocos tramos, pero hasta que alguien se dé cuenta, la pantalla de la plantilla no se puede usar. **La misma clase, por construcción y sin reproducir**: `triggerIngestion.competitionIds` hace un `find` por id, también en fila, y **no deduplica** antes del bucle (`IngestClubCalendars.swift:298`; `accept` e `inFlight` deduplican el trabajo, no las consultas). | Sonda temporal de nivel 4 (`APITests`, club de `PlayerStatisticsEndpointTests`, base de test): **20.000 umbrales (109 KB) → 200 a los 17 s; un `GET /v1/club` lanzado a los 2 s espera 10 s y da 500**, cuando sin carga tarda 5 ms. **100.000 umbrales (589 KB) → 200 a los 127 s, 19 MB de respuesta; `listTeamPlayerStats` después, 12,4 s.** La sonda se borró. | Abierto | `maxItems` en el *spec* **y** en el Dominio (`SanctionBracket.derive`), y el `replace` en un solo `INSERT`; deduplicar `competitionIds` y leerlos en una consulta |
+| **H-129** | A-25 | **S4** — lo que se sostiene, para no volver a medirlo | **Lo que sí tiene techo.** **El tenant es el primer filtro**: con un club o una ruta desconocidos el cuerpo no se lee (H-127). **La foto**: tope de 5 MB al recoger (`PhotoHandler.swift:40`) y **los puntos se miran en la cabecera, antes de decodificar** (`LibraryPhotoSanitizer.swift:27`). Medido en el borde, con una imagen de un solo color de 5.477 × 5.477 (30 M de puntos): **un PNG de 99 KB llega a 289 MB de pico y 48 s; un JPEG de 474 KB, a 300 MB y 55 s**. Son cifras de *build* de depuración, y el tiempo en *release* será bastante menor (la cabecera da unos 2 s para 12 MP). La memoria tiene techo: es el precio del tope de 30 M elegido en `D-116`. **La paginación**: `perPage` y `limit` 1–100 en los cuatro sitios. **La búsqueda**: sin tope propio (H-125), pero **el límite de URL de NIO (~80 KB) la corta en unas 13.000 palabras**, que generan unos 39.000 parámetros, por debajo de los 65.535 de Postgres; **10.000 palabras tardan 0,5 s**. **Las listas del cambio** (`playersOut`/`playersIn`): cada jugador tiene que estar convocado y la primera que falla para el bucle, así que están acotadas por la convocatoria real. | Servidor local y sondas temporales de nivel 1 (`ImagingTests`) y 4, todas borradas; `curl` de búsqueda contra `celtic-castilla` (solo lectura). | — | — |
+
+*Sospechas que A-24 pasa a otros bloques:*
+
+- **A-25·3:** ninguna lista de cuerpo tiene `maxItems` en el *spec* ni en el código: `thresholds` (tampoco
+  `minItems`), `playersOut`/`playersIn`, `competitionIds`.
+- **A-27·2:** `String.trimmed` (`Club.swift:60`), que sostiene **todos** los `minLength: 1`, solo quita
+  espacio, tabulador y `\n`: ni `\r`, ni el espacio duro (`U+00A0`), ni el de ancho cero (`U+200B`).
+- **A-28·2:** el tope del comentario **no cuenta lo mismo en los dos sitios**: el Dominio usa `String.count`
+  (grafemas) y el `CHECK` usa `char_length` (puntos de código). 500 banderas (`🇪🇸`, dos puntos de código cada
+  una) pasan el VO y la base las rechaza: un 500 al escribir. Y `full_name` **no tiene `CHECK`** de longitud,
+  así que el tope de 120 no tiene segunda línea (H-120 no lo listaba, pero conviene saberlo).
+- **A-28·5:** el `id` que pone el móvil en `createGoal`, `createCard`, `createAppearance` y
+  `createSubstitution` (`D-165`): *"si ya hay uno con él, también borrado, se responde 200 con el que hay"*.
+  ¿Y si ese id es de un gol **de otro partido**, o el cuerpo no coincide con lo guardado? Y `recordClockMark.at`,
+  la hora de la marca, la pone el cliente.
+
+*Sospechas registradas al preparar el plan (2026-12-08), sin severidad hasta que su bloque las confirme:*
+
+- **A-25:** → **Confirmada: H-127 (S1).** **Los cuerpos JSON no tienen tope.** `swift-openapi-vapor` registra cada ruta con `body: .stream`
+  (`VaporTransport.swift:44`), así que el `defaultMaxBodySize` de Vapor no se aplica, y `swift-openapi-runtime`
+  recoge el JSON con `Data(collecting: body, upTo: .max)` (`CurrencyExtensions.swift:141,163,193`). La foto es
+  la única entrada con tope propio (`PhotoHandler.swift:40`). Si se confirma, toca **las 64 a la vez**.
+- **A-24 / A-27:** ningún texto libre de escritura del `filter` tiene `maxLength` (A-20); el único tope del
+  Dominio que se ha visto es `EntryComment.maximumLength = 500`. → **Confirmada y corregida por A-24: H-123**
+  (son nueve sin tope; `fullName` y `comment` sí lo tienen).
+
+### Nota de cierre de A-24 · el mapa de entrada (2026-12-08)
+
+**Cuatro hallazgos: tres S3 (H-123 provisional, H-124, H-125) y un S4 (H-126).** A-24 no es bloque de la
+premisa.
+
+**El método**, para que el recuento se pueda repetir (la lección de H-72): un *script* de Ruby
+(`ruby -ryaml`, el mismo de F10-ter) que recorre el *spec*, se queda con las operaciones del `filter`, sigue
+los `$ref`, aplana `allOf` y trata `oneOf [X, null]` como *X anulable*, y emite una fila por entrada (ruta,
+consulta, cabecera y cada campo del cuerpo, recursivo) con las palabras clave que declara. **No está
+versionado**: vive en `/tmp/a24/inventario.rb`. Si se quiere repetir en la perspectiva 3, se sube a
+`Tools/Census` (decisión de la ronda de arreglos).
+
+**Las cifras.** **64 operaciones, 63 con entrada** (`getClub` no recibe nada) y **246 entradas**: 98 de ruta
+y consulta, **148 de cuerpo** en **22 escrituras** (21 JSON y la foto). **Cero cabeceras** declaradas.
+
+*Filas del inventario; un `enum` anulable cuenta dos (la alternativa y el valor).*
+
+| Clase de entrada | Filas | Quién la cumple | Hueco |
+|---|---|---|---|
+| UUID (ruta, consulta, cuerpo) | la mayoría | *Handler* (`INVALID_UUID`) | — |
+| `enum` | 33 | Código generado | — |
+| Rango numérico (`minimum`/`maximum`) | 23 | *Handler* (`page`, `perPage`, `limit`) o Dominio (el resto) | — |
+| `minItems` | 3 | *Handler* (`competitionIds`) o Dominio (`playersOut`, `playersIn`) | `thresholds` sin `minItems`; **ninguna** lista con `maxItems` → A-25·3 |
+| `pattern` | 2 (`label`, `photoKey`) | Dominio / `Application` | `seasonLabel` del enganche, sin `pattern` en el *spec* (H-125) |
+| Fechas `format: date` | 6 | *Handler* | — |
+| **Texto libre** | **20** (14 campos distintos) | `minLength` en el Dominio; tope en `fullName` (×2) y `comment` (×6) | **9 sin tope** (H-123); `q` y `signature` con tope declarado y no cumplido (H-125) |
+| `readOnly` en escritura | **0** | — (no existen) | — |
+| Claves desconocidas | 21 cuerpos JSON | Código generado, en 20… | …y `triggerIngestion` no (H-124) |
+
+**La lectura.** §5.5 se cumple **casi entera**: cada palabra clave tiene dueño, y el dueño es el que la tabla
+dice. Los huecos son de dos clases. **Lo que nadie declaró**: los topes de nueve textos y de cuatro listas;
+ahí no hay contradicción entre *spec* y código, sencillamente no se decidió (A-25 y A-27 dirán cuánto
+cuesta). **Lo que se declaró y se perdió por el camino**: el tope de `q` y el `additionalProperties` de
+`triggerIngestion`. Esos son los baratos.
+
+### Nota de cierre de A-25 · ¿hay entradas sin techo? (2026-12-08)
+
+**Dos S1 (H-127, H-128) y un S4 (H-129).** Es el primer bloque de la premisa, y **ya pone dos S1 sobre la
+mesa**: el umbral de §1 es *"más de dos"* entre A-25 y A-26, así que **un solo S1 más en A-26 convierte la
+perspectiva en fase de reparación**.
+
+**Lo que tienen en común los dos S1, y por qué no se vieron antes.** Ninguno es un fallo de validación en el
+sentido de A-20: los dos datos son **válidos para el Dominio** (un nombre de 300 MB, cien mil umbrales
+ascendentes). Lo que falla es **la cantidad**, que nadie declaró, y cada uno la convierte en otra cosa: H-127
+en memoria, H-128 en tiempo de conexión. Y H-128 es más grave de lo que parece por su tamaño (**109 KB**, que
+pasaría cualquier tope razonable de H-127), porque se apoya en una decisión buena tomada por otra razón: el
+*pool* de una conexión de `D-100`, que pone **todas** las transacciones del proceso en fila para evitar tres
+carreras de `INSERT`. Esa fila hace que una transacción larga de un club sea una espera para todos. **Arreglar
+H-127 no arregla H-128**: hacen falta los dos.
+
+**Cómo se midió**, para repetirlo: un servidor propio en el puerto 8799 contra la base de trabajo, **sin
+escribir nada en `celtic-castilla`**: escrituras contra ids inexistentes (el cuerpo se decodifica entero y
+luego sale el 404) y lecturas. Lo que necesitaba escribir (los tramos) se hizo en la base de test con una
+sonda de `APITests`, y la foto, en el saneador directamente, porque el caso de uso exige un jugador real
+antes de sanear. Las tres sondas se borraron.
+
+**Una trampa del instrumento, apuntada para A-26**: el decodificador de consulta del *runtime* **no traduce
+`+` por espacio** (RFC 3986, no `application/x-www-form-urlencoded`). Las primeras medidas de la búsqueda
+mandaban `coy+coy`, que llega como la palabra `coycoy`, y daban `[]`. La web no lo sufre (`openapi-fetch` usa
+`encodeURIComponent`, que manda `%20`), pero un cliente que codifique como formulario **busca otra cosa sin
+que nada falle**.
+- **A-26:** el tenant **parece** cerrado: el *slug* se resuelve contra `public.tenants` antes de llegar al
+  `SET LOCAL search_path TO \(ident:)`, y `X-Club` solo existe en `development`/`testing`. Hay que
+  confirmarlo, no suponerlo.
+- **A-26 / A-29:** `coordinate(fromCalendarURL:)` trocea la consulta a mano (`split` por `?`, `&` y `=`),
+  sin decodificar; los valores se guardan y van a peticiones a la RFFM en cada pasada.
+
+---
+
+## 6-bis. La matriz de entradas
+
+*La rellena A-24; los demás bloques, sus columnas.* De las 246 entradas, aquí van **las que no son UUID,
+`enum` ni booleano** —esas las cumple el generado o el *handler* sin excepción (H-126)— más las listas, las
+fechas y las que el plan señala.
+
+| Operación | Entrada | Tipo | Declara el *spec* | Quién lo cumple (§5.5) | Tope (A-25/A-27) | Se interpreta (A-26) | Ida y vuelta (A-28) | Hallazgos |
+|---|---|---|---|---|---|---|---|---|
+| `updateClub` | `name`, `shortName` | texto | `minLength: 1` | Dominio (`Club.init`, `trimmed`) | **Ninguno** | | | H-123 |
+| `updateClub` | `settings` | objeto vacío | `additionalProperties: false`, sin campos | Generado | — | | | — |
+| `createSeason` | `label` | texto | `pattern ^\d{4}/\d{2}$` | Dominio (`SeasonLabel`) | Por el patrón | | | — |
+| `createSeason` | `federationSeasonId` | texto | `minLength: 1` | Dominio (`Season.init`) | **Ninguno** | Se reenvía a la federación | | H-123 |
+| `updateCompetition` | `divisionLabel`, `groupLabel` | texto | `minLength: 1` | Dominio (`Competition.swift:109`) | **Ninguno** | | | H-123 |
+| `updateCompetition` | `federationCompetitionId`, `federationGroupId` | texto | `minLength: 1` | Dominio | **Ninguno** | Se reenvían a la federación | | H-123 |
+| `createTeam` | `letter` | texto anulable | `minLength: 1` | Dominio (`Team.swift:84`) | **Ninguno** | En la clave única (índice) | | H-123 |
+| `previewFederationLink`, `linkTeamToFederation` | `federationCalendarUrl` | texto | `format: uri` | Adaptador de federación (`coordinate`) | Ninguno | **Se trocea a mano** | La coordenada se guarda | — (A-29·2) |
+| `linkTeamToFederation` | `ownTeamFederationId` | texto | `minLength: 1` | Dominio (`TeamRegistration.swift:99`) | **Ninguno** | Se compara con lo que publica la federación | | H-123 |
+| `linkTeamToFederation` | `seasonLabel` | texto | **nada** | *Handler* (`SeasonLabel`) | Por el patrón | | | H-125 |
+| `recordClockMark` | `at` | instante | `format: date-time` | Generado | — | | **Hora del cliente** | (A-28·5) |
+| `createPlayer`, `updatePlayer` | `fullName` | texto | `minLength: 1`, `maxLength: 120` | Dominio (`PlayerName`) | 120, **sin `CHECK`** | | | (A-28·2) |
+| `createPlayer`, `updatePlayer` | `birthYear` | entero | 1900–2100 | Dominio | Rango | | | — |
+| `uploadPlayerPhoto` | cuerpo | binario JPEG/PNG | — | *Handler* (`maxPhotoBytes`) e `Imaging` | `maxPhotoBytes`, `maxPoints` | Se decodifica | Se reencoda | (A-25·2, A-29·1) |
+| `getPlayerPhotoFile` | `photoKey` | texto | `pattern`, `maxLength: 40` | `Application` (`PhotoKey.init?`) | Por el patrón | **Ruta de fichero** | | (A-26·3) |
+| `getPlayerPhotoFile` | `signature`, `expires` | texto, entero | `maxLength: 200`; `int64` | **Nadie** el tope; se compara | Ninguno | | | H-125 |
+| `searchPlayerProfiles` | `q` | texto | `minLength: 3`, `maxLength: 120` | Dominio (`PlayerSearch`), **solo el mínimo** | **Ninguno** | **Una cláusula `LIKE` por palabra** | | H-125 |
+| `createAbsence`, `updateAbsence` | `startDate`, `expectedReturnDate`, `actualReturnDate` | fecha | `format: date` | *Handler* (`AbsenceHandler.swift:151`) | — | | Orden entre fechas → A-28·1 | — |
+| Ausencia, tarjeta, gol (crear y editar) | `comment` | texto anulable | `maxLength: 500` | Dominio (`EntryComment`) y `CHECK` | 500, **contados distinto** | | | (A-28·2) |
+| Cambio, gol, tarjeta, convocatoria (crear) | `id` | UUID opcional | `format: uuid` | *Handler* | — | | **Lo pone el móvil** (`D-165`) | (A-28·5) |
+| `replaceSanctionBrackets` | `thresholds[]` | lista de enteros | `minimum: 1` por elemento | Dominio (`SanctionBracket.derive`) | **Sin `maxItems`: 109 KB congelan la API 17 s** | | **100.000 tramos: 12 s por lectura de estadísticas** | **H-128** |
+| `createSubstitution` | `playersOut[]`, `playersIn[]` | listas de UUID | `minItems: 1` | Dominio (`Substitution`) | Sin `maxItems`, acotada por la convocatoria | | | H-129 |
+| `triggerIngestion` | `competitionIds[]` | lista de UUID | `minItems: 1` | *Handler* | **Sin `maxItems` ni deduplicado: un `find` por id, en fila** | | | H-128 (por construcción) |
+| **Las 21 escrituras JSON** | el cuerpo entero | — | — | **Nadie** | **Sin tope: ×4–5 en memoria, no se devuelve** | | | **H-127** |
+| `triggerIngestion` | el cuerpo | objeto | **sin `additionalProperties: false`** | — | | **Una errata = la temporada entera** | | H-124 |
+| Los tres paginados | `page`, `perPage` | entero | `page ≥ 1`, `perPage` 1–100 | *Handler* | Rango | | | — |
+| `listIngestionRuns` | `limit` | entero | 1–100 | *Handler* | Rango | | | — |
+
+---
+
+## 7. Estado
+
+| Bloque | Estado |
+|---|---|
+| A-24 | **Cerrado** 2026-12-08 — H-123…H-126, cero S1 |
+| A-25 | **Cerrado** 2026-12-08 — H-127, H-128 (**dos S1**), H-129. **Un S1 más en A-26 dispara §1** |
+| A-26 | Pendiente |
+| A-27 | Pendiente |
+| A-28 | Pendiente |
+| A-29 | Pendiente |
+| A-30 | Pendiente |
+
+---
+
+## 8. Ronda de arreglos
+
+Como en la perspectiva 1: **después** de cerrar A-30, en rama aparte, un arreglo por commit, con
+`REQUIRE_DB=1 swift test --xunit-output` y el recuento de `<testcase>` antes de cada uno.
+
+---
+
+## 9. Decisiones del desarrollador
+
+1. **¿Entran las respuestas de la federación?**
+   → **Decidido (2026-12-08): solo como un punto** (A-29·3: ¿pasan por los mismos VO que el BFF?), no un
+   bloque. El adaptador y su *parser* tienen sus tests contra volcados reales.
+2. **¿Contra qué se mide?**
+   → **Decidido (2026-12-08): contra datos inválidos, no contra un atacante.** No hay autenticación ni
+   autorización: todo el mundo puede hacer todo, así que lo único que se puede auditar hoy es que **un dato
+   inválido no rompa operaciones futuras**. La escala de §2 está escrita con ese criterio, y lo que solo
+   tiene sentido frente a un atacante va a §10.
+3. **¿Fichero aparte o sección dentro de `Plan de auditoría-003.md`?**
+   → **Decidido (2026-12-08): fichero aparte**, y la perspectiva 3 tendrá el suyo: cuando haya auth, la
+   lista de §10 es su punto de partida.
+
+---
+
+## 10. Lo que se pasa a la perspectiva 3
+
+Preguntas que salen al preparar o ejecutar esta perspectiva y que **solo tienen sentido con un actor que
+quiere hacer daño o que no debería poder hacer algo**. Se anotan aquí y no se auditan.
+
+| De | Pregunta | Por qué espera a la auth |
+|---|---|---|
+| Preparación | ¿Algún error devuelve lo que entró? (`RFFMURLError.notThisFederation(url:)` lleva la URL del cliente; `ProblemMiddleware` con `exposesInternalDetail` fuera de producción) | El eco solo es problema si quien lo lee no debía verlo |
+| Preparación | Los metadatos de la foto (EXIF con GPS de un menor): ¿se quitan al reencodar? | Es privacidad, no validez; con el reencodado de A-29·1 se sabrá de paso |
+| Preparación | El enlace firmado de `getPlayerPhotoFile`: caducidad, qué firma, si sirve para otro jugador | Es acceso |
+| Preparación | `triggerIngestion` y `linkTeamToFederation`: cuántas peticiones a la federación provoca cada llamada, y qué impide repetirla mil veces | Con autorización, la pregunta es *quién* puede dispararla |
+| Preparación | Texto del cliente en los logs sin escapar (saltos de línea que falsifican entradas) | Solo importa frente a alguien que lo busque |
+| Preparación | Elegir otro club por el *host* o por `X-Club` | Es la resolución de tenant con *claims* (§7.2) |
+| A-25 | La foto cuesta ~300 MB y decenas de segundos de CPU en el borde de `D-116`, y **no hay límite de subidas a la vez** | Es volumen deliberado: con autorización, la pregunta es cuántas a la vez y quién |
+| A-25 | Un JSON mal formado devuelve en `detail` el `DecodingError` entero del *runtime* | Es eco: lo que entró vuelve a salir |
+| Preparación | `RequestTraceMiddleware` y su doble candado: ¿aguanta en cualquier entorno que no sea `development`/`testing`? | Es fuga de datos personales, no validez |
