@@ -1,5 +1,8 @@
 # Plan de auditoría-003 · Perspectiva 2 · Los datos que entran
 
+> **Cerrada el 2026-12-08** con A-30: siete bloques, 17 hallazgos (H-123 … H-139), **dos S1** y cuatro S2.
+> La premisa de §1 no salta. Ver la nota de cierre de A-30 en §6: el veredicto y la ronda de arreglos (§8).
+>
 > **Abierto el 2026-12-08**, con las decisiones de §9 tomadas.
 >
 > Es la **segunda perspectiva** de la [auditoría 003](./Plan%20de%20auditor%C3%ADa-003.md) (su §0), y se abre
@@ -380,6 +383,52 @@ mandaban `coy+coy`, que llega como la palabra `coycoy`, y daban `[]`. La web no 
 `encodeURIComponent`, que manda `%20`), pero un cliente que codifique como formulario **busca otra cosa sin
 que nada falle**.
 
+### Nota de cierre de A-30 · los 500, el veredicto y lo que pide la ronda de arreglos (2026-12-08)
+
+#### Los 500: una familia, no casos sueltos
+
+| Hallazgo | Dato que entra | Quién dice que no | Código de Postgres |
+|---|---|---|---|
+| H-133 | `\u0000` en cualquier texto libre | Postgres (`text` no admite el nulo) | `22021` |
+| H-133 | Una `letter` larga | El índice único del equipo | `54000` |
+| H-136 | Un comentario con emojis | El `CHECK` del comentario | `23514` |
+| H-128 | *Cualquier* petición mientras dura una transacción larga | El *pool* de `D-100` | `connectionRequestTimeout` |
+
+**`ProblemMiddleware` no traduce ningún error de Postgres a 4xx**, y está bien que no lo haga: H-120 dejó
+escrito que las restricciones son **segunda línea** y que la regla vive en el VO. Los tres primeros son los
+sitios donde **la segunda línea resultó ser la primera**. El arreglo no es traducir `22021` o `23514` a 422,
+sino **poner la regla en el VO** para que la base no llegue a verlo. El cuarto es otra cosa: no es un dato
+malo de esa petición, sino de **otra**, y se cierra con H-128.
+
+#### El veredicto
+
+**Perspectiva 2 cerrada: siete bloques, 17 hallazgos (H-123 … H-139).**
+
+| Severidad | Hallazgos |
+|---|---|
+| **S1** | **H-127** (el cuerpo sin tope), **H-128** (una lista de tramos que congela la API) |
+| **S2** | **H-123** (nueve textos sin tope), **H-130** (la coordenada sin codificar), **H-131** (la URL con fragmento), **H-134** (caracteres invisibles y de control) |
+| **S3** | H-124 (`triggerIngestion` y las claves desconocidas), H-125 (*spec* y código), H-133 (los 500 de la base), H-136 (el comentario contado dos veces), H-137 (el `id` del móvil) |
+| **S4** | H-126, H-129, H-132, H-135, H-138, H-139 |
+
+**La premisa de §1 no salta** (A-25 + A-26: dos S1, el umbral es *"más de dos"*). **La respuesta a la
+pregunta de la perspectiva**, en una línea: **lo que entra por el Dominio es sólido; lo que no tiene dueño en
+el Dominio, no.** Los VO con reglas de verdad (`PlayerName`, los rangos de H-111, `Slug`, `SeasonLabel`, la
+foto) aguantan todo lo que se les ha tirado. Los hallazgos están donde **no hay VO**:
+- **la cantidad**: el cuerpo (H-127) y las listas (H-128);
+- **los textos que no son nombres**: H-123, H-134, H-133;
+- **lo que sale hacia la federación**: H-130, H-131;
+- **las costuras del directo**: H-136, H-137.
+
+**Datos ya rotos en la base de trabajo: ninguno.** Consultado en `club_celtic-castilla` (solo lectura): cero
+coordenadas con `#`, `&`, `%`, `?` o espacios (7 competiciones, 2 temporadas), cero `letter` no alfanuméricas
+(113 equipos), ningún comentario de gol por encima de 450 (207 goles) y 4 tramos. **Los arreglos no necesitan
+migración de limpieza**, y el servidor no está desplegado, así que no hay más bases que mirar.
+
+**Antes del despliegue**, además de lo que ya tenía su dueño (H-77, H-114): **H-127 y H-128**. Los dos dejan
+a todos los clubes sin servicio con una petición. **Antes de la auth**: nada de esta perspectiva. La lista de
+§10 es lo que la perspectiva 3 se lleva.
+
 ### Nota de cierre de A-29 · ¿lo que acaba en disco o en red se trata como hostil? (2026-12-08)
 
 **Un S4 (H-139). Nada nuevo que arreglar**: lo que este bloque temía de la URL ya lo encontró A-26 (H-130,
@@ -507,7 +556,7 @@ fechas y las que el plan señala.
 | A-27 | **Cerrado** 2026-12-08 — H-133, H-134 (S2), H-135; H-123 graduado a S2 |
 | A-28 | **Cerrado** 2026-12-08 — H-136, H-137 (S3), H-138; ningún H-103 nuevo |
 | A-29 | **Cerrado** 2026-12-08 — H-139 (S4). Lo que temía de la URL lo encontró A-26 |
-| A-30 | Pendiente |
+| A-30 | **Cerrado** 2026-12-08 — **perspectiva 2 cerrada**: 17 hallazgos, dos S1, cuatro S2. La premisa no salta |
 
 ---
 
@@ -515,6 +564,42 @@ fechas y las que el plan señala.
 
 Como en la perspectiva 1: **después** de cerrar A-30, en rama aparte, un arreglo por commit, con
 `REQUIRE_DB=1 swift test --xunit-output` y el recuento de `<testcase>` antes de cada uno.
+
+**Propuesta** (2026-12-08, pendiente de las decisiones de abajo). La numeración sigue la de la perspectiva 1
+(R-1…R-9).
+
+#### Ronda 1 · los S1, antes de cualquier despliegue
+
+| Orden | Arreglo | Hallazgos | Qué | Prueba que lo cierra |
+|---|---|---|---|---|
+| **R-10** | El tope del cuerpo | H-127 | Un *middleware* **antes** del transporte generado que corte por `Content-Length` y, sin ella, al contar los bytes del flujo; 413 con `Problem`. La foto conserva su tope propio, que es mayor | Nivel 4: un cuerpo de tope + 1 → 413, **sin** llegar al *handler*; uno justo en el tope → el código de siempre |
+| **R-11** | Las listas | H-128 | `maxItems` en el *spec* y en el Dominio (`SanctionBracket.derive`), y `replace` en un solo `INSERT`; `competitionIds` deduplicado y leído en **una** consulta | Nivel 4: tope + 1 umbrales → 422; la sonda de A-25 (una lectura concurrente durante el `PUT`) en verde |
+
+#### Ronda 2 · los S2
+
+| Orden | Arreglo | Hallazgos | Qué | Prueba que lo cierra |
+|---|---|---|---|---|
+| **R-12** | La coordenada hacia la federación | H-130, H-131 | La URL de salida con `URLComponents.queryItems` (cada valor codificado); la URL pegada leída con `URLComponents` (decodifica y separa el fragmento) y **parámetros repetidos rechazados** | Nivel 1: los casos de la sonda de A-26 (`&` inyectado, `#…`, `%26`, `grupo` repetido) |
+| **R-13** | Un VO de etiqueta | H-123, H-134, H-133 (1) | El tipo que usan los nueve textos de H-123 en lugar de `trimmed.isEmpty`: la limpieza de `PlayerName` (NFC, espacios Unicode, sin control ni formato) **con tope**, sin la regla de las dos palabras; `trimmed` retirado | Nivel 1 sobre el VO; nivel 4: los casos de la sonda de A-27 → 422 |
+
+#### Ronda 3 · los S3 baratos
+
+| Arreglo | Hallazgos | Qué |
+|---|---|---|
+| **R-14** | H-124 | `additionalProperties: false` en `TriggerIngestionRequest` |
+| **R-15** | H-125 | El tope de `q` en `PlayerSearch`; `$ref: SeasonLabel` en el `seasonLabel` del enganche |
+| **R-16** | H-136 | Que el VO y el `CHECK` del comentario cuenten lo mismo |
+| **R-17** | H-137 | Enmienda a `D-165`: el mismo `id` con otro partido o equipo, 409 |
+
+#### Decisiones del desarrollador antes de empezar
+
+1. **Los topes** (regla 13): ¿cuánto mide el cuerpo de una petición JSON (R-10), cuántos tramos de sanción y
+   cuántas competiciones por petición (R-11), y cuánto cada texto de H-123 (R-13)?
+2. **Qué es *"500 caracteres"*** para quien escribe un comentario (R-16): ¿lo que ve (grafemas, y el
+   `CHECK` fuera o en `unicodeScalars`) o lo que cuenta la base?
+3. **Qué es *"el mismo"* evento** en un reenvío del directo (R-17): ¿basta partido y equipo, o hay que
+   comparar el cuerpo entero?
+4. **¿Rondas 2 y 3 en la misma rama que la 1**, como se hizo en la perspectiva 1?
 
 ---
 
@@ -535,6 +620,8 @@ Como en la perspectiva 1: **después** de cerrar A-30, en rama aparte, un arregl
 ---
 
 ## 10. Lo que se pasa a la perspectiva 3
+
+> **Cerrada con A-30** (2026-12-08): nueve preguntas. Es el punto de partida del fichero de la perspectiva 3.
 
 Preguntas que salen al preparar o ejecutar esta perspectiva y que **solo tienen sentido con un actor que
 quiere hacer daño o que no debería poder hacer algo**. Se anotan aquí y no se auditan.
