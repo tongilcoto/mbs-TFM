@@ -61,6 +61,66 @@ struct RFFMCalendarURLTests {
         }
     }
 
+    // ── Auditoría 003 · H-130 y H-131: lo que se lee de la URL y lo que sale hacia la RFFM ──────────────────
+
+    static func query(_ url: String) -> [String: [String]] {
+        Dictionary(grouping: URLComponents(string: url)?.queryItems ?? [], by: \.name)
+            .mapValues { $0.map { $0.value ?? "" } }
+    }
+
+    static func coordinate(competition: String = "24037548", group: String = "24037549") -> FederationCoordinate {
+        FederationCoordinate(federationSeasonID: "21", federationCompetitionID: competition,
+                             federationGroupID: group, modality: .futbol11)
+    }
+
+    /// H-130: un valor con `&` cambiaba la petición (dos `temporada`). Ahora cada valor va codificado.
+    @Test("un valor con & o = no añade parámetros a la petición que sale", arguments: [
+        "1&temporada=999", "1=2", "1#x", "1?x=2", "1 2", "1+2", "1/2",
+    ])
+    func outgoingValuesAreEncoded(value: String) {
+        let endpoints = RFFMEndpoints()
+        let calendar = Self.query(endpoints.calendar(for: Self.coordinate(competition: value)))
+        #expect(calendar["temporada"] == ["21"])
+        #expect(calendar["competicion"] == [value])
+        let standings = Self.query(endpoints.standings(for: Self.coordinate(group: value), round: 3))
+        #expect(standings["idGroup"] == [value])
+        #expect(standings["round"] == ["3"])
+        let scorers = Self.query(endpoints.scorers(for: Self.coordinate(group: value)))
+        #expect(scorers["idGroup"] == [value])
+        #expect(scorers["idCompetition"] == ["24037548"])
+    }
+
+    @Test("un código con / no cambia la ruta de la ficha ni del acta")
+    func pathSegmentsAreEncoded() {
+        let endpoints = RFFMEndpoints()
+        for url in [endpoints.teamSheet(federationTeamID: "1/../x"), endpoints.matchReport(federationMatchID: "1/../x")] {
+            let path = URLComponents(string: url)?.percentEncodedPath ?? ""
+            #expect(path.split(separator: "/").count == 2, "\(path)")
+        }
+    }
+
+    /// H-131: `…&grupo=7#jornada-3` guardaba `7#jornada-3`, y el `#` se comía lo que iba detrás en la
+    /// clasificación y los goleadores.
+    @Test("el fragmento de la URL pegada no entra en la coordenada")
+    func theFragmentIsNotPartOfTheCoordinate() throws {
+        let coordinate = try RFFMEndpoints.coordinate(fromCalendarURL: Self.url + "#jornada-3")
+        #expect(coordinate.federationGroupID == "24037549")
+    }
+
+    @Test("un valor codificado en la URL pegada se lee decodificado")
+    func pastedValuesAreDecoded() throws {
+        let coordinate = try RFFMEndpoints.coordinate(
+            fromCalendarURL: Self.url.replacingOccurrences(of: "competicion=24037548", with: "competicion=2403%37548"))
+        #expect(coordinate.federationCompetitionID == "24037548")
+    }
+
+    @Test("un parámetro repetido se rechaza: no se adivina cuál quería")
+    func aRepeatedParameterIsRejected() {
+        #expect(throws: RFFMURLError.repeatedParameter(name: "grupo", url: Self.url + "&grupo=8")) {
+            try RFFMEndpoints.coordinate(fromCalendarURL: Self.url + "&grupo=8")
+        }
+    }
+
     @Test("un `tipojuego` que no está en el catálogo se rechaza")
     func anUnknownGameTypeIsRejected() {
         #expect(throws: (any Error).self) {
