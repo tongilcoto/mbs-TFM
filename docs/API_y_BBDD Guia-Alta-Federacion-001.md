@@ -393,5 +393,6 @@ dueño **antes del segundo conector**; si la federación nueva cae en alguna, el
 | **Vive en otra zona horaria** (las dos canarias) | El núcleo lee las horas en `Europe/Madrid`: apertura del acta, directo y cambio de temporada, una hora movidos | H-105 |
 | **Publica nombres que no son castellanos** (catalán, gallego, euskera) | El diccionario de nombres castellanos se aplica igual: «RAMON» se guardaría «RAMÓN» | H-121 |
 
-Y una que **sí** se puede declarar, pero el compilador no la exige: `isRestDay` tiene valor por omisión
-(promesa 8, H-116).
+La promesa 8 (`isRestDay`), en cambio, **la exige el compilador** desde la R-6 de la auditoría 003: el `init` de
+`FederationMatch` ya no tiene valor por omisión, así que un adaptador que no decida sobre el descanso no compila
+(H-116).

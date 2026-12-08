@@ -105,14 +105,14 @@ struct FederationLinkEndpointTests {
                     away: teamRef("3349087", "C.D. GALAPAGAR 'B'"),
                     homeScore: nil, awayScore: nil,
                     date: instant("2025-11-15"), kickoff: nil,
-                    venue: nil, venueCode: nil),
+                    venue: nil, venueCode: nil, isRestDay: false),
                 FederationMatch(
                     federationMatchID: "2",
                     home: teamRef(nil, "C.D. SIN CODIGO"),
                     away: teamRef("3349088", "A.D. TORRELODONES 'A'"),
                     homeScore: nil, awayScore: nil,
                     date: instant("2025-11-22"), kickoff: nil,
-                    venue: nil, venueCode: nil)
+                    venue: nil, venueCode: nil, isRestDay: false)
             ])
         ])
 
@@ -145,7 +145,7 @@ struct FederationLinkEndpointTests {
                     home: $0.home, away: $0.away,
                     homeScore: nil, awayScore: nil,
                     date: $0.date.map { $0.addingTimeInterval(-365 * 24 * 3600) },
-                    kickoff: nil, venue: nil, venueCode: nil)
+                    kickoff: nil, venue: nil, venueCode: nil, isRestDay: false)
             })
         ])
 

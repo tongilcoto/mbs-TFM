@@ -80,7 +80,7 @@ struct IngestCalendarTests {
         FederationMatch(
             federationMatchID: federationMatchID, home: home, away: away,
             homeScore: homeScore, awayScore: awayScore, date: date,
-            kickoff: kickoff, venue: venue, venueCode: "103")
+            kickoff: kickoff, venue: venue, venueCode: "103", isRestDay: false)
     }
 
     static func teamRef(

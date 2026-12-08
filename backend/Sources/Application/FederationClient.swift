@@ -53,7 +53,8 @@ public import enum Domain.Modality
 ///    fuente empareja al que descansa con un equipo ficticio, el adaptador lo
 ///    reconoce y marca ese partido. Sin la marca, la racha y el resumen de la
 ///    portada no ven el descanso, y nada lo avisa. **Es condición para integrar
-///    un conector nuevo.**
+///    un conector nuevo**, y desde H-116 la exige el compilador: el `init` de
+///    `FederationMatch` no tiene valor por omisión para `isRestDay`.
 /// 9. **La plantilla es la de hoy, y vacía es una respuesta**
 ///    (`fetchTeamRoster`, `D-120`): la fuente no dice de qué temporada es, así
 ///    que solo se pide para la vigente; una ficha sin jugadores no es error, y
@@ -87,9 +88,7 @@ public import enum Domain.Modality
 /// - **Su zona horaria**: el núcleo lee las horas en `Europe/Madrid` (H-105).
 /// - **Su idioma**: el diccionario castellano de nombres se aplica a todas
 ///   (H-121).
-///
-/// Y una que sí puede, pero sin que el compilador lo exija: `isRestDay` tiene
-/// valor por omisión (H-116).
+
 ///
 /// # Sin estado, y no es un detalle de estilo
 ///
@@ -573,7 +572,9 @@ public struct FederationMatch: Equatable, Sendable {
         kickoff: WallClockTime?,
         venue: String?,
         venueCode: String?,
-        isRestDay: Bool = false
+        // **Sin valor por omisión** (A-19·H-116): es la promesa 8, y un `false` por defecto dejaba compilar al
+        // adaptador que no sabe del descanso —que es justo el fallo que nada avisa—. Cada adaptador lo decide.
+        isRestDay: Bool
     ) {
         self.federationMatchID = federationMatchID
         self.home = home
