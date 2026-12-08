@@ -288,6 +288,9 @@ repiten los VO); LLD §5.5 (la frontera de propiedad); `D-21`, `D-65`, `D-66`.
 | **H-133** | A-27 → A-30 | **S3** | **Dos datos inválidos que acaban en 500 en vez de 4xx.** (1) **`\u0000` en cualquier texto libre**: el Dominio lo deja pasar, porque ninguno de los VO de texto, salvo `PlayerName`, mira los caracteres, y Postgres lo rechaza en `text` (`PSQLError`). Sale `500 INTERNAL`. (2) **Una `letter` larga** (3.000 letras aleatorias): no cabe en la fila del índice único del equipo (`TeamRecord.swift:67`) y también sale 500. Las 3.000 `a` repetidas **sí entraban**, porque Postgres las comprime: el borde depende del contenido. No se guarda nada inválido, por eso no pasa de S3; pero el cliente no sabe qué ha hecho mal. Es la primera familia de la lista que A-30·1 tiene que reunir. | Sonda temporal de nivel 4 (`APITests`, club de `TeamCreationEndpointTests`): `POST /v1/teams` con `letter` `\u0000` → 500; con 3.000 letras aleatorias → 500; `PATCH /v1/club` con `name` `a\u0000b` → 500. Borrada. | Abierto | El carácter nulo fuera, en el VO; el tope de H-123 cubre el (2) |
 | **H-134** | A-27 | **S2** | **Los textos que no son nombres de jugador aceptan caracteres invisibles y de control, y con ellos se hacen dos cosas que parecen la misma.** `String.trimmed` (`Club.swift:60`), que sostiene **todos** los `minLength: 1` salvo `PlayerName`, solo quita espacio, tabulador y `\n`. Nada filtra el resto. Así que un **espacio duro** (`U+00A0`), un **espacio de ancho cero** (`U+200B`), un **`\r`** o un **cambio de dirección** (`U+202E`, que da la vuelta a lo que se pinta detrás) **cuentan como "no vacío" y se guardan**: en `letter`, en el nombre del club y, por construcción, en las otras etiquetas de H-123 y en el comentario (`EntryComment` usa el mismo `trimmed`). Lo más caro es `letter`: **un equipo con `letter` = espacio duro se pinta igual que uno sin letra**, la clave única los ve distintos, y **no se puede corregir por la API**. Son dos «Alevín» que el club no puede distinguir ni arreglar. | La misma sonda: `letter` `U+00A0`, `U+200B`, `U+000D` y `U+202E A` → **201**, y la respuesta trae exactamente esos caracteres; `PATCH /v1/club` con `name` `U+00A0`, `U+200B` y `U+202E abc` → **200**, y se leen así. | Abierto | Un VO de texto común —«etiqueta»— con la limpieza de `PlayerName` (espacios Unicode, sin control ni formato), y `trimmed` retirado |
 | **H-135** | A-27 | **S4** — lo que se sostiene, para no volver a medirlo | **Los nombres de jugador y la equivalencia Unicode aguantan.** `PlayerName` es el modelo que los demás textos no siguen: pasa a forma compuesta (NFC) **antes** de nada, parte por cualquier espacio Unicode, solo admite letras, espacio, guion y apóstrofo, y exige dos palabras. Así que ninguno de los casos de H-134 entra en un nombre de jugador. **Las dos formas de `É`** (`U+00C9` y `E` + `U+0301`): el segundo equipo da **409 `TEAM_ALREADY_REGISTERED`**, porque la comprobación previa compara cadenas de Swift (`CreateTeam.swift:77`), que son iguales por equivalencia canónica. Ojo: la base **no**, porque compara bytes, y la otra forma solo la para el caso de uso. **A-27·5 no tiene objeto**: ningún campo escribible del `filter` acaba en un `href` ni en un `src` (`crestUrl` no está en `UpdateClubRequest`, y `photoUrl` la compone el servidor). | La misma sonda; `grep -n "precomposed" Sources/Domain/PlayerName.swift`. | — | — |
+| **H-136** | A-28 → A-30 | **S3** | **El tope del comentario se cuenta de dos maneras, y un comentario corriente con emojis acaba en 500.** `EntryComment` cuenta **caracteres visibles** (`String.count`, grafemas: `MatchReport.swift:104`) y los tres `CHECK` cuentan **puntos de código** (`char_length`: `chk_goals_comment`, el de tarjetas y `chk_absences_comment`). Cada emoji corriente lleva dos o más (`⚽️` = balón + selector de variante; una bandera, dos letras regionales), así que **un comentario que el Dominio acepta lo rechaza la base**, con un 500 que no dice qué pasa. No hace falta forzarlo: 450 letras con 30 balones ya no caben. **En el directo es peor que en la web**: el móvil guarda lo apuntado y lo reenvía (`D-165`), y un 500 no es un rechazo del que pueda aprender. H-120 tenía estos `CHECK` por *"copia del VO"*: son una copia que **mide distinto**. | Sonda temporal de nivel 4 (`APITests`, club de `GoalEndpointTests`): `POST /v1/goals` con 500 `🇪🇸` (500 grafemas, 1.000 puntos) → **500** `INTERNAL` (`sqlState: 23514`); con 300 `⚽️` (300 / 600) → **500**; con 500 letras → 201. Borrada. | Abierto | Que los dos cuenten lo mismo: el VO en `unicodeScalars.count`, o el `CHECK` quitado y el tope solo en el VO. Es un `D-nn`: qué es *"500 caracteres"* para quien escribe |
+| **H-137** | A-28 | **S3** | **El `id` que pone el móvil (`D-165`) devuelve lo que haya con ese id aunque lo que llega sea otra cosa, y el evento nuevo se pierde sin aviso.** `record` busca el id **antes de cualquier comprobación** (`Goals.swift:206`, y lo mismo en `Cards.swift:166`, `Appearances.swift:233` y `Substitutions.swift:100`) y, si existe, responde 200 con lo guardado, *"sin mirar nada más"*. `D-165` lo decidió para el **reenvío**, que es *el mismo* evento. Pero el servidor no comprueba que lo sea: un móvil que reutilice un id por un error suyo (dos goles seguidos con el mismo, un borrador clonado…) recibe **200 con otro gol**, y el que se quería apuntar **no existe**. Por la regla 11 no se discute la decisión, sino lo que no previó: el reenvío y el choque **se distinguen comparando el cuerpo**, y hoy no se compara. Además, se salta las comprobaciones: con un id existente, un alta que sería 422 (un partido entre dos rivales, `D-130`) también da 200. | La misma sonda: gol 1 (`cadeteA`, minuto 10, «el primero») → 201; gol 2 (`rival`, minuto 77, otro comentario) **con el id del 1** → **200 con el gol 1 tal cual**; el mismo id en `s.rivals` (sin id, 422) → **200**. | Abierto | Enmienda a `D-165`: el mismo id con **otro** partido o equipo es **409** (choque), y con el mismo, 200 (reenvío). Qué campos cuentan para *"el mismo"*, lo decide el desarrollador |
+| **H-138** | A-28 | **S4** — lo que se sostiene, para no volver a medirlo | **La ida y vuelta aguanta en todo lo que pasa por el Dominio.** **Escritura contra lectura**: `Persistence` reconstruye con el **mismo** `init` que valida al escribir (H-108), así que lo que entra por la API se puede leer. Las dos asimetrías que hay son de la base contra el Dominio, no al revés: H-136 y la `letter` larga de H-133. **Ids cruzados**: la temporada del jugador se comprueba contra la del partido (`MatchReportRules.requirePlayer`), y el equipo contra el partido (`requireTeam`). Que el jugador **no** tenga que ser de ese equipo ni estar convocado lo decide `D-46` (*"dos registros manuales independientes; vale igual para `Goal`"*), y los refuerzos (R8) lo necesitan. La tarjeta de una ausencia se comprueba contra el jugador (`Absences.swift:31`). **Campos que no son del BFF**: ninguno en los tipos de escritura (H-126). **Valores que pone el cliente**: la hora del reloj (`at`) solo se compara con la marca anterior, y la primera vale para siempre (`D-166`), pero **las cuentas no la usan**: los minutos salen del minuto de cada evento, que el Dominio limita a 0–120 y la web corrige. Una hora disparatada se ve, no se propaga. **Borrar y rehacer**: los cinco `UNIQUE` de las tablas con borrado lógico llevan `WHERE deleted_at IS NULL` (dorsal, perfil por temporada, convocatoria, tarjeta, ausencia abierta), así que lo borrado no bloquea lo nuevo. | Lecturas citadas; `grep -n partialUniqueIndex -A3 Sources/Persistence/*.swift`. | — | — |
 
 *Sospechas que A-24 pasa a otros bloques:*
 
@@ -295,11 +298,11 @@ repiten los VO); LLD §5.5 (la frontera de propiedad); `D-21`, `D-65`, `D-66`.
   `minItems`), `playersOut`/`playersIn`, `competitionIds`.
 - **A-27·2:** → **Confirmada por A-27: H-134.** `String.trimmed` (`Club.swift:60`), que sostiene **todos** los `minLength: 1`, solo quita
   espacio, tabulador y `\n`: ni `\r`, ni el espacio duro (`U+00A0`), ni el de ancho cero (`U+200B`).
-- **A-28·2:** el tope del comentario **no cuenta lo mismo en los dos sitios**: el Dominio usa `String.count`
+- **A-28·2:** → **Confirmada: H-136.** El tope del comentario **no cuenta lo mismo en los dos sitios**: el Dominio usa `String.count`
   (grafemas) y el `CHECK` usa `char_length` (puntos de código). 500 banderas (`🇪🇸`, dos puntos de código cada
   una) pasan el VO y la base las rechaza: un 500 al escribir. Y `full_name` **no tiene `CHECK`** de longitud,
   así que el tope de 120 no tiene segunda línea (H-120 no lo listaba, pero conviene saberlo).
-- **A-28·5:** el `id` que pone el móvil en `createGoal`, `createCard`, `createAppearance` y
+- **A-28·5:** → **El `id`, confirmada: H-137; la hora del reloj, descartada por `D-166` (H-138).** El `id` que pone el móvil en `createGoal`, `createCard`, `createAppearance` y
   `createSubstitution` (`D-165`): *"si ya hay uno con él, también borrado, se responde 200 con el que hay"*.
   ¿Y si ese id es de un gol **de otro partido**, o el cuerpo no coincide con lo guardado? Y `recordClockMark.at`,
   la hora de la marca, la pone el cliente.
@@ -375,6 +378,25 @@ antes de sanear. Las tres sondas se borraron.
 mandaban `coy+coy`, que llega como la palabra `coycoy`, y daban `[]`. La web no lo sufre (`openapi-fetch` usa
 `encodeURIComponent`, que manda `%20`), pero un cliente que codifique como formulario **busca otra cosa sin
 que nada falle**.
+
+### Nota de cierre de A-28 · ¿lo que entra se puede usar después? (2026-12-08)
+
+**Dos S3 (H-136, H-137) y un S4 (H-138). Ningún H-103 nuevo.**
+
+**La pregunta del bloque —el H-103 de cada escritura— tiene buena respuesta**: no hay ninguna escritura que
+deje guardado algo que luego no se pueda leer. Es la consecuencia directa de H-108 (*"`Persistence`
+reconstruye por el `init` que valida"*): cuando el mismo `init` guarda la puerta de entrada y la de salida,
+lo que entra, sale. H-103 existió porque `provision-tenant` **no pasaba por el `init`**, y R-5 lo cerró.
+
+**Lo que se rompe está en las costuras, no en el Dominio.** H-136 es la base midiendo distinto que el VO del
+que se dice copia; H-137, un atajo antes de las comprobaciones que da por hecho que el cliente nunca se
+equivoca de id. Los dos salen del directo (`D-165`, emojis tecleados en un móvil), que es lo último que se
+construyó y lo que menos ha pasado por una auditoría.
+
+**Las sospechas de A-24 para este bloque**: la del comentario, confirmada (H-136); la del `id` del móvil,
+confirmada (H-137); la de la hora del reloj, **descartada** por `D-166`. Y la de `full_name` sin `CHECK`
+queda en nota: el tope de 120 solo lo pone el VO, y como todo nombre de jugador pasa por `PlayerName`, hoy
+no hace falta segunda línea.
 
 ### Nota de cierre de A-27 · ¿qué texto no debería entrar? (2026-12-08)
 
@@ -472,7 +494,7 @@ fechas y las que el plan señala.
 | A-25 | **Cerrado** 2026-12-08 — H-127, H-128 (**dos S1**), H-129. **Un S1 más en A-26 dispara §1** |
 | A-26 | **Cerrado** 2026-12-08 — H-130, H-131 (S2), H-132. **La premisa de §1 no salta** (dos S1 entre A-25 y A-26) |
 | A-27 | **Cerrado** 2026-12-08 — H-133, H-134 (S2), H-135; H-123 graduado a S2 |
-| A-28 | Pendiente |
+| A-28 | **Cerrado** 2026-12-08 — H-136, H-137 (S3), H-138; ningún H-103 nuevo |
 | A-29 | Pendiente |
 | A-30 | Pendiente |
 
