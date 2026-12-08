@@ -6506,9 +6506,11 @@ components:
             almacena en la `Competition`; el equipo ya lo tiene congelado desde su alta y **no** se pisa.
         seasonLabel:
           type: string
+          # El patrón de `SeasonLabel`, que el handler ya exigía y el contrato no decía (auditoría 003, H-125).
+          pattern: '^\d{4}/\d{2}$'
           description: |
             Etiqueta de la temporada, solo si el `preview` devolvió `season.exists = false` y hay que
-            crearla. Se envía la que propuso el `preview` salvo corrección.
+            crearla. Se envía la que propuso el `preview` salvo corrección. Con la forma de `SeasonLabel`.
           examples: ['2024/25']
 
     IngestJobResponse:

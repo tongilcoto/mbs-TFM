@@ -29,8 +29,12 @@ public struct PlayerSearch: Equatable, Sendable {
     public static let foldFrom = Array("ÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ'’-")
     public static let foldTo = Array("AAAAAEEEEIIIIOOOOOUUUUNC   ")
 
-    /// `nil` con menos de tres letras: el buscador no busca.
+    /// Hasta 120 caracteres, como declara el contrato (auditoría 003, H-125): cada palabra es una cláusula `LIKE`.
+    public static let maximumLength = 120
+
+    /// `nil` con menos de tres letras —el buscador no busca— o con más de `maximumLength` caracteres.
     public init?(_ raw: String) {
+        guard raw.count <= Self.maximumLength else { return nil }
         let words = Self.fold(raw)
             .split(separator: " ")
             .map { String($0.filter(\.isLetter)) }
