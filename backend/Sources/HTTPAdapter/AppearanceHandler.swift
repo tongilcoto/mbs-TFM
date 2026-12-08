@@ -68,23 +68,21 @@ extension APIHandler {
     {
         let actor = try actors.currentActor()
         let query = input.query
-        // **Dos puertas, y exactamente una** (`D-43`); `teamId`, solo con el partido.
-        guard (query.matchId == nil) != (query.playerId == nil), query.teamId == nil || query.matchId != nil else {
-            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
-                status: 400, code: .MISSING_SCOPE, title: "Falta el ámbito de la convocatoria",
-                detail: "Hace falta matchId o playerId, uno solo; teamId va con matchId."))))
-        }
-        let scope: ListAppearances.Scope
+        // **El ámbito** lo decide `ListAppearances.Scope` (`D-43`, A-20·H-109); aquí, solo el formato y su 400.
+        let scope: ListAppearances.Scope?
         do {
-            if let matchId = query.matchId {
-                scope = .match(MatchID(raw: try Self.uuid(matchId, field: "matchId")),
-                               teamID: try query.teamId.map { TeamID(raw: try Self.uuid($0, field: "teamId")) })
-            } else {
-                scope = .player(PlayerID(raw: try Self.uuid(query.playerId ?? "", field: "playerId")))
-            }
+            scope = ListAppearances.Scope(
+                matchID: try query.matchId.map { MatchID(raw: try Self.uuid($0, field: "matchId")) },
+                teamID: try query.teamId.map { TeamID(raw: try Self.uuid($0, field: "teamId")) },
+                playerID: try query.playerId.map { PlayerID(raw: try Self.uuid($0, field: "playerId")) })
         } catch let error as InvalidUUID {
             return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
                 status: 400, code: .INVALID_UUID, title: "`\(error.field)` no es un UUID", detail: error.value))))
+        }
+        guard let scope else {
+            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
+                status: 400, code: .MISSING_SCOPE, title: "Falta el ámbito de la convocatoria",
+                detail: "Hace falta matchId o playerId, uno solo; teamId va con matchId."))))
         }
         let status = query.status?.toDomain()
         let rows = try await unitOfWork.withRepositories(actor: actor) { r in

@@ -123,7 +123,7 @@ public struct GetMatch: Sendable {
         // **Con la misma lectura que la lista**, para que el partido salga igual en
         // los dos sitios: la jornada entera cabe en una página.
         let page = try await list.execute(
-            actor: actor, query: ListMatches.Query(roundID: match.roundID, perPage: 100))
+            actor: actor, query: .round(match.roundID, perPage: 100))
         guard let line = page.lines.first(where: { $0.match.id == id }) else {
             throw ApplicationError.matchNotFound(id: "\(id)")
         }
@@ -169,10 +169,21 @@ public struct ListAppearances: Sendable {
         self.appearances = appearances
     }
 
-    /// Las dos puertas, y exactamente una (`D-43`): lo comprueba el adaptador.
-    public enum Scope: Sendable {
+    /// Las dos puertas, y exactamente una (`D-43`). **Sin una de ellas no existe**: el `init` devuelve `nil`, y el
+    /// adaptador responde 400 `MISSING_SCOPE` (A-20·H-109).
+    public enum Scope: Equatable, Sendable {
         case match(MatchID, teamID: TeamID?)
         case player(PlayerID)
+
+        /// **La regla del ámbito, en un solo sitio**: el partido o el jugador, uno solo; el equipo, solo con el
+        /// partido.
+        public init?(matchID: MatchID?, teamID: TeamID?, playerID: PlayerID?) {
+            switch (matchID, playerID) {
+            case (let match?, nil): self = .match(match, teamID: teamID)
+            case (nil, let player?) where teamID == nil: self = .player(player)
+            default: return nil
+            }
+        }
     }
 
     public func execute(_ scope: Scope, status: AppearanceStatus? = nil) async throws -> [AppearanceLine] {

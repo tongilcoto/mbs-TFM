@@ -2203,6 +2203,7 @@ struct SeasonResponse: Content {
   |---|---|
   | `pattern`, longitudes y rangos (`SeasonLabel`, dorsal, minuto…) | **Value Objects del Dominio** (§4.1) — no el adaptador, para que el job de ingesta (§2.3-b) pase por la misma regla |
   | `minProperties: 1` de los `PATCH` | Comprobación explícita en el adaptador primario |
+  | **El ámbito obligatorio de una lista** (uno de varios parámetros de consulta, o una pareja: `matchId` o `playerId`, `teamId` y `seasonId` juntos…), que el generador no puede expresar | **Un tipo de `Application` que no se construye sin ámbito**: el `Scope` de cada lista —o su `Query`—, con un `init?` que es **la regla, en un solo sitio**. El caso de uso recibe ese tipo, no los opcionales; el adaptador lee el formato (los UUID) y traduce el `nil` a 400 `MISSING_SCOPE`. Excluyentes, un `enum` (`ListAbsences.Scope`, `ListAppearances.Scope`, `ListCards.Scope`); combinables, un `struct` (`ListGoals.Scope`, `ListMatches.Query`) (auditoría 003, H-109) |
   | `default` de los parámetros de consulta (`page`, `pageSize`, `sort`, `includeArchived`, `cascade`) | El *handler*, al leer el parámetro opcional |
   | Autenticación y tenant | Middleware de Vapor (§6.2, §7.1), colgado del `RoutesBuilder` sobre el que se registra el transporte |
   | Tipos, obligatoriedad, enums, rechazo de campos desconocidos | **Código generado** |

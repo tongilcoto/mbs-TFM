@@ -272,12 +272,12 @@ struct GoalUseCaseTests {
         let s = try await A.seed()
         let late = try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.cadeteA.id, GoalFields(minute: 80))
         let early = try await Self.create(s).execute(matchID: s.match.id, scoringTeamID: s.rival.id, GoalFields(minute: 5))
-        let page = try await Self.list(s).execute(GoalFilter(matchID: s.match.id), page: 1, perPage: 25)
+        let page = try await Self.list(s).execute(try #require(ListGoals.Scope(GoalFilter(matchID: s.match.id))), page: 1, perPage: 25)
         #expect(page.goals.map(\.id) == [early.id, late.id])
         #expect(page.total == 2)
         let nada = MatchID(raw: UUID())
         await #expect(throws: ApplicationError.matchNotFound(id: "\(nada)")) {
-            try await Self.list(s).execute(GoalFilter(matchID: nada), page: 1, perPage: 25)
+            try await Self.list(s).execute(try #require(ListGoals.Scope(GoalFilter(matchID: nada))), page: 1, perPage: 25)
         }
     }
 }

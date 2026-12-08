@@ -170,13 +170,13 @@ struct CardUseCaseTests {
         let early = try await Self.create(s).execute(Self.command(s, .amarilla, player: s.pedro, minute: 5))
         let list = ListCards(matches: FakeMatchRepository(store: s.store), teams: FakeTeamRepository(store: s.store),
                              players: FakePlayerRepository(store: s.store), cards: FakeCardRepository(store: s.store))
-        #expect(try await list.execute(matchID: s.match.id, playerID: nil, teamID: nil, type: nil).map(\.id)
+        #expect(try await list.execute(try #require(ListCards.Scope(matchID: s.match.id, playerID: nil, teamID: nil)), type: nil).map(\.id)
             == [early.id, late.id])
-        #expect(try await list.execute(matchID: s.match.id, playerID: s.pedro.id, teamID: nil, type: nil).map(\.id)
+        #expect(try await list.execute(try #require(ListCards.Scope(matchID: s.match.id, playerID: s.pedro.id, teamID: nil)), type: nil).map(\.id)
             == [early.id])
         let nada = MatchID(raw: UUID())
         await #expect(throws: ApplicationError.matchNotFound(id: "\(nada)")) {
-            try await list.execute(matchID: nada, playerID: nil, teamID: nil, type: nil)
+            try await list.execute(try #require(ListCards.Scope(matchID: nada, playerID: nil, teamID: nil)), type: nil)
         }
     }
 }

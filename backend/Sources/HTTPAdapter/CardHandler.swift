@@ -16,24 +16,24 @@ extension APIHandler {
             .badRequest(.init(body: .application_problem_plus_json(
                 Self.problem(status: 400, code: code, title: title, detail: detail))))
         }
-        // **El ámbito, obligatorio**: el partido, el jugador o los dos (`D-47`); `teamId`,
-        // solo con el partido.
-        guard query.matchId != nil || query.playerId != nil, query.teamId == nil || query.matchId != nil else {
-            return badRequest(.MISSING_SCOPE, "Falta el ámbito de las tarjetas",
-                              "Hace falta matchId, playerId o los dos; teamId va con matchId.")
-        }
-        let (matchID, playerID, teamID): (MatchID?, PlayerID?, TeamID?)
+        // **El ámbito** lo decide `ListCards.Scope` (`D-47`, A-20·H-109); aquí, solo el formato y su 400.
+        let scope: ListCards.Scope?
         do {
-            matchID = try query.matchId.map { MatchID(raw: try Self.uuid($0, field: "matchId")) }
-            playerID = try query.playerId.map { PlayerID(raw: try Self.uuid($0, field: "playerId")) }
-            teamID = try query.teamId.map { TeamID(raw: try Self.uuid($0, field: "teamId")) }
+            scope = ListCards.Scope(
+                matchID: try query.matchId.map { MatchID(raw: try Self.uuid($0, field: "matchId")) },
+                playerID: try query.playerId.map { PlayerID(raw: try Self.uuid($0, field: "playerId")) },
+                teamID: try query.teamId.map { TeamID(raw: try Self.uuid($0, field: "teamId")) })
         } catch let error as InvalidUUID {
             return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
+        }
+        guard let scope else {
+            return badRequest(.MISSING_SCOPE, "Falta el ámbito de las tarjetas",
+                              "Hace falta matchId, playerId o los dos; teamId va con matchId.")
         }
         let type = query._type?.toDomain()
         let cards = try await unitOfWork.withRepositories(actor: actor) { r in
             try await ListCards(matches: r.matches, teams: r.teams, players: r.players, cards: r.cards)
-                .execute(matchID: matchID, playerID: playerID, teamID: teamID, type: type)
+                .execute(scope, type: type)
         }
         return .ok(.init(body: .json(cards.map { $0.toResponse() })))
     }

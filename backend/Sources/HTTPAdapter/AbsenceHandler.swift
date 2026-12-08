@@ -18,22 +18,19 @@ extension APIHandler {
             .badRequest(.init(body: .application_problem_plus_json(
                 Self.problem(status: 400, code: code, title: title, detail: detail))))
         }
-        // **El ámbito, obligatorio y entero**: el jugador, o el equipo **y** la temporada
-        // (`D-40`); a medias no acota nada.
-        let scope: ListAbsences.Scope
+        // **El ámbito** lo decide `ListAbsences.Scope` (A-20·H-109); aquí, solo el formato y su 400.
+        let scope: ListAbsences.Scope?
         do {
-            switch (query.playerId, query.teamId, query.seasonId) {
-            case (let player?, nil, nil):
-                scope = .player(PlayerID(raw: try Self.uuid(player, field: "playerId")))
-            case (nil, let team?, let season?):
-                scope = .roster(TeamID(raw: try Self.uuid(team, field: "teamId")),
-                                SeasonID(raw: try Self.uuid(season, field: "seasonId")))
-            default:
-                return badRequest(.MISSING_SCOPE, "Falta el ámbito de las ausencias",
-                                  "Hace falta playerId, o teamId y seasonId juntos.")
-            }
+            scope = ListAbsences.Scope(
+                playerID: try query.playerId.map { PlayerID(raw: try Self.uuid($0, field: "playerId")) },
+                teamID: try query.teamId.map { TeamID(raw: try Self.uuid($0, field: "teamId")) },
+                seasonID: try query.seasonId.map { SeasonID(raw: try Self.uuid($0, field: "seasonId")) })
         } catch let error as InvalidUUID {
             return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
+        }
+        guard let scope else {
+            return badRequest(.MISSING_SCOPE, "Falta el ámbito de las ausencias",
+                              "Hace falta playerId, o teamId y seasonId juntos.")
         }
         let (type, active, now) = (query._type?.toDomain(), query.active, clock.now())
         let (absences, checks) = try await unitOfWork.withRepositories(actor: actor) { r in

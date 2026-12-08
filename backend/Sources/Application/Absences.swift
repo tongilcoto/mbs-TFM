@@ -83,11 +83,20 @@ public struct ListAbsences: Sendable {
         self.absences = absences
     }
 
-    /// El ámbito: un jugador, o una plantilla. **A medias no se llama**: el adaptador
-    /// responde antes con 400.
-    public enum Scope: Sendable {
+    /// El ámbito: un jugador, o una plantilla (`D-40`). **A medias no existe**: el `init` devuelve `nil`, y el
+    /// adaptador responde 400 `MISSING_SCOPE` (A-20·H-109).
+    public enum Scope: Equatable, Sendable {
         case player(PlayerID)
         case roster(TeamID, SeasonID)
+
+        /// **La regla del ámbito, en un solo sitio**: el jugador solo, o el equipo y la temporada juntos.
+        public init?(playerID: PlayerID?, teamID: TeamID?, seasonID: SeasonID?) {
+            switch (playerID, teamID, seasonID) {
+            case (let player?, nil, nil): self = .player(player)
+            case (nil, let team?, let season?): self = .roster(team, season)
+            default: return nil
+            }
+        }
     }
 
     /// **Por inicio, de la más reciente a la más antigua** (§5.3); el `id` desempata.

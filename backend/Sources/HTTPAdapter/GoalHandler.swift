@@ -38,14 +38,14 @@ extension APIHandler {
         } catch let error as InvalidUUID {
             return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
         }
-        // **El ámbito, obligatorio** (§5.1): una de las cuatro puertas.
-        guard filter.hasScope else {
+        // **El ámbito** lo decide `ListGoals.Scope` (§5.1, A-20·H-109); aquí, solo su 400.
+        guard let scope = ListGoals.Scope(filter) else {
             return badRequest(.MISSING_SCOPE, "Falta el ámbito de los goles",
                               "Hace falta matchId, scoringTeamId, concedingTeamId o scorerPlayerId.")
         }
         let result = try await unitOfWork.withRepositories(actor: actor) { r in
             try await ListGoals(matches: r.matches, teams: r.teams, players: r.players, seasons: r.seasons,
-                                goals: r.goals).execute(filter, page: page, perPage: perPage)
+                                goals: r.goals).execute(scope, page: page, perPage: perPage)
         }
         return .ok(.init(body: .json(.init(
             value1: .init(page: result.page, perPage: result.perPage, total: result.total),

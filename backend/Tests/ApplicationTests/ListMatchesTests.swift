@@ -107,7 +107,9 @@ struct ListMatchesTests {
             own: own, rival: rival, third: third, rivalClub: rivalClub, ordered: ordered, elsewhere: elsewhere)
     }
 
-    static func run(_ seeded: Seeded, _ query: ListMatches.Query) async throws -> ListMatches.Page {
+    /// La consulta llega opcional porque su `init` lo es (sin ámbito no existe, H-109): aquí siempre lo trae.
+    static func run(_ seeded: Seeded, _ query: ListMatches.Query?) async throws -> ListMatches.Page {
+        let query = try #require(query)
         let store = seeded.store
         return try await ListMatches(
             clubs: FakeClubRepository(store: store), seasons: FakeSeasonRepository(store: store),
