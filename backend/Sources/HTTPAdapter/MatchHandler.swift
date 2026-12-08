@@ -36,11 +36,7 @@ extension APIHandler {
         }
         // Los 404 de cada ámbito los lanza el caso de uso.
         let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListMatches(
-                clubs: repositories.clubs, seasons: repositories.seasons, competitions: repositories.competitions,
-                rounds: repositories.rounds, matches: repositories.matches, standingRows: repositories.standingRows,
-                teams: repositories.teams, opponentClubs: repositories.opponentClubs
-            ).execute(actor: actor, query: matchQuery)
+            try await ListMatches(repositories).execute(actor: actor, query: matchQuery)
         }
         return .ok(.init(body: .json(.init(
             value1: .init(page: result.page, perPage: result.perPage, total: result.total),

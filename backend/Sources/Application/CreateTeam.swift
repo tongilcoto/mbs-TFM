@@ -101,3 +101,11 @@ public struct CreateTeam: Sendable {
         return Result(team: try await teams.find(team.id) ?? team, club: club, created: true)
     }
 }
+
+extension CreateTeam {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, clock: any Clock, ids: any UUIDProvider) {
+        self.init(clubs: r.clubs, seasons: r.seasons, teams: r.teams, registrations: r.teamRegistrations, clock: clock, ids: ids)
+    }
+}

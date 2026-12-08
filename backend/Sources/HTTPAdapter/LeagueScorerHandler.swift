@@ -30,10 +30,7 @@ extension APIHandler {
         }
         let federations = federationClients
         let result = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListLeagueScorers(
-                clubs: r.clubs, competitions: r.competitions, scorers: r.leagueScorers, players: r.players,
-                profiles: r.playerProfiles, federations: federations
-            ).execute(competitionID: competitionID, page: page, perPage: perPage)
+            try await ListLeagueScorers(r, federations: federations).execute(competitionID: competitionID, page: page, perPage: perPage)
         }
         return .ok(.init(body: .json(.init(
             value1: .init(page: result.page, perPage: result.perPage, total: result.total),

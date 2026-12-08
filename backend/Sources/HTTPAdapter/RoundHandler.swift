@@ -19,7 +19,7 @@ extension APIHandler {
         }
         let clock = self.clock
         let listing = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListRounds(competitions: repositories.competitions, rounds: repositories.rounds, clock: clock)
+            try await ListRounds(repositories, clock: clock)
                 .execute(competitionID: competitionID)
         }
         return .ok(.init(body: .json(listing.rounds.map { $0.toResponse(isCurrent: $0.id == listing.currentID) })))
@@ -36,7 +36,7 @@ extension APIHandler {
         let clock = self.clock
         // La que no existe la lanza el caso de uso (404 `ROUND_NOT_FOUND`).
         let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetRound(rounds: repositories.rounds, clock: clock).execute(roundID: roundID)
+            try await GetRound(repositories, clock: clock).execute(roundID: roundID)
         }
         return .ok(.init(body: .json(result.round.toResponse(isCurrent: result.isCurrent))))
     }

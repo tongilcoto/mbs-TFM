@@ -105,7 +105,7 @@ public struct APIHandler: APIProtocol {
     {
         let actor = try actors.currentActor()
         let club = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetClub(clubs: repositories.clubs).execute(actor: actor)
+            try await GetClub(repositories).execute(actor: actor)
         }
         return .ok(.init(body: .json(club.toResponse())))
     }
@@ -237,7 +237,7 @@ extension APIHandler {
         // El 422 de la invariante rota **lo traduce el middleware** (§5.4): aquí
         // había un `catch` que lo reconstruía igual, campo a campo (`A-14`·H-63).
         let updated = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await UpdateClub(clubs: repositories.clubs)
+            try await UpdateClub(repositories)
                 .execute(actor: actor, command: command)
         }
         return .ok(.init(body: .json(updated.toResponse())))

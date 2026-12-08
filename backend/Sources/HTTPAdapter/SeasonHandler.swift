@@ -15,7 +15,7 @@ extension APIHandler {
         // tipo generado lo deja en `nil` cuando no viene.
         let includingArchived = input.query.includeArchived ?? false
         let listing = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListSeasons(seasons: repositories.seasons, clock: clock)
+            try await ListSeasons(repositories, clock: clock)
                 .execute(includingArchived: includingArchived)
         }
         return .ok(.init(body: .json(listing.seasons.map {
@@ -45,7 +45,7 @@ extension APIHandler {
         // catálogo, como no aplica `minLength` (`D-65`), así que la forma la
         // rechaza `SeasonLabel`.
         let season = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await CreateSeason(seasons: repositories.seasons, clock: clock, ids: ids)
+            try await CreateSeason(repositories, clock: clock, ids: ids)
                 .execute(command)
         }
         let isCurrent = [season].current(on: clock.now())?.id == season.id

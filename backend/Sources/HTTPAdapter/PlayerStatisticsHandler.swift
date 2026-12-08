@@ -18,7 +18,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let rows = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListTeamPlayerStats(repositories: Self.playerStatisticsRepositories(r))
+            try await ListTeamPlayerStats(repositories: PlayerStatisticsRepositories(r))
                 .execute(actor: actor, teamID: teamID, seasonID: seasonID)
         }
         return .ok(.init(body: .json(rows.map { row in
@@ -44,7 +44,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let stats = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetPlayerStats(repositories: Self.playerStatisticsRepositories(r))
+            try await GetPlayerStats(repositories: PlayerStatisticsRepositories(r))
                 .execute(actor: actor, playerID: playerID)
         }
         return .ok(.init(body: .json(.init(
@@ -56,12 +56,6 @@ extension APIHandler {
             conceded: .init(value1: stats.conceded.toContract()), ownGoals: .init(value1: stats.ownGoals.toContract())))))
     }
 
-    static func playerStatisticsRepositories(_ r: any Repositories) -> PlayerStatisticsRepositories {
-        PlayerStatisticsRepositories(
-            clubs: r.clubs, seasons: r.seasons, teams: r.teams, opponentClubs: r.opponentClubs,
-            registrations: r.teamRegistrations, players: r.players, appearances: r.appearances, goals: r.goals,
-            cards: r.cards, matches: r.matches, brackets: r.sanctionBrackets)
-    }
 }
 
 extension SanctionCountdown {

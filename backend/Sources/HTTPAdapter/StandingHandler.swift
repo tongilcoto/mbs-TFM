@@ -18,10 +18,7 @@ extension APIHandler {
         }
         // La jornada que no existe la lanza el caso de uso (404 `ROUND_NOT_FOUND`).
         let lines = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetStanding(
-                clubs: repositories.clubs, rounds: repositories.rounds, standingRows: repositories.standingRows,
-                matches: repositories.matches, teams: repositories.teams, opponentClubs: repositories.opponentClubs
-            ).execute(actor: actor, roundID: roundID)
+            try await GetStanding(repositories).execute(actor: actor, roundID: roundID)
         }
         return .ok(.init(body: .json(lines.map { $0.toResponse() })))
     }

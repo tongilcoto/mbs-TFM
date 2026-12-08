@@ -187,3 +187,11 @@ public struct GetPlayerStats: Sendable {
             ownGoals: GoalBreakdown.of(events.scored.filter(\.ownGoal)))
     }
 }
+
+extension PlayerStatisticsRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(clubs: r.clubs, seasons: r.seasons, teams: r.teams, opponentClubs: r.opponentClubs, registrations: r.teamRegistrations, players: r.players, appearances: r.appearances, goals: r.goals, cards: r.cards, matches: r.matches, brackets: r.sanctionBrackets)
+    }
+}

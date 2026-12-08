@@ -28,7 +28,7 @@ extension APIHandler {
             return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
         }
         let notices = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListSanctionNotices(repositories: Self.sanctionNoticeRepositories(r)).execute(actor: actor, scope)
+            try await ListSanctionNotices(repositories: SanctionNoticeRepositories(r)).execute(actor: actor, scope)
         }
         return .ok(.init(body: .json(notices.map { notice in
             let trigger = notice.trigger
@@ -40,11 +40,6 @@ extension APIHandler {
         })))
     }
 
-    static func sanctionNoticeRepositories(_ r: any Repositories) -> SanctionNoticeRepositories {
-        SanctionNoticeRepositories(
-            clubs: r.clubs, teams: r.teams, opponentClubs: r.opponentClubs, players: r.players, cards: r.cards,
-            matches: r.matches, absences: r.absences, brackets: r.sanctionBrackets)
-    }
 }
 
 extension Domain.SanctionReason {

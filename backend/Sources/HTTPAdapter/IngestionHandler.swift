@@ -65,9 +65,7 @@ extension APIHandler {
         // La regla del ámbito —el 404 es de la competición, no de la lista— vive en el caso de uso (A-20·H-102), y
         // su error lo traduce el middleware (`A-14`·H-63).
         let runs = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListIngestionRuns(
-                competitions: repositories.competitions, ingestionRuns: repositories.ingestionRuns
-            ).execute(competitionID: CompetitionID(raw: competitionID), limit: limit)
+            try await ListIngestionRuns(repositories).execute(competitionID: CompetitionID(raw: competitionID), limit: limit)
         }
         return .ok(.init(body: .json(runs.map { $0.toResponse() })))
     }

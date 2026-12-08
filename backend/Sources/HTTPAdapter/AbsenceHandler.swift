@@ -34,9 +34,7 @@ extension APIHandler {
         }
         let (type, active, now) = (query._type?.toDomain(), query.active, clock.now())
         let (absences, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
-            let absences = try await ListAbsences(
-                teams: r.teams, seasons: r.seasons, players: r.players, absences: r.absences
-            ).execute(scope, active: active, type: type, on: now)
+            let absences = try await ListAbsences(r).execute(scope, active: active, type: type, on: now)
             return (absences, try await Self.cardChecks(absences, in: r))
         }
         return .ok(.init(body: .json(absences.map { $0.toResponse(on: now, check: checks[$0.id]) })))
@@ -48,7 +46,7 @@ extension APIHandler {
             return .notFound(.init(body: .application_problem_plus_json(Self.absenceNotFound(input.path.absenceId))))
         }
         let (absence, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
-            let absence = try await GetAbsence(absences: r.absences).execute(id)
+            let absence = try await GetAbsence(r).execute(id)
             return (absence, try await Self.cardChecks([absence], in: r))
         }
         return .ok(.init(body: .json(absence.toResponse(on: clock.now(), check: checks[absence.id]))))
@@ -75,7 +73,7 @@ extension APIHandler {
             comment: body.comment, card: card)
         let (clock, ids) = (self.clock, self.ids)
         let (absence, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
-            let absence = try await CreateAbsence(repositories: Self.absenceRepositories(r), clock: clock, ids: ids)
+            let absence = try await CreateAbsence(repositories: AbsenceRepositories(r), clock: clock, ids: ids)
                 .execute(command)
             return (absence, try await Self.cardChecks([absence], in: r))
         }
@@ -107,7 +105,7 @@ extension APIHandler {
             comment: body.comment, card: card)
         let clock = self.clock
         let (absence, checks) = try await unitOfWork.withRepositories(actor: actor) { r in
-            let absence = try await UpdateAbsence(repositories: Self.absenceRepositories(r), clock: clock)
+            let absence = try await UpdateAbsence(repositories: AbsenceRepositories(r), clock: clock)
                 .execute(id, command)
             return (absence, try await Self.cardChecks([absence], in: r))
         }
@@ -122,7 +120,7 @@ extension APIHandler {
             return .notFound(.init(body: .application_problem_plus_json(Self.absenceNotFound(input.path.absenceId))))
         }
         try await unitOfWork.withRepositories(actor: actor) { r in
-            try await DeleteAbsence(repositories: Self.absenceRepositories(r)).execute(id)
+            try await DeleteAbsence(repositories: AbsenceRepositories(r)).execute(id)
         }
         return .noContent(.init())
     }
@@ -133,12 +131,9 @@ extension APIHandler {
     static func cardChecks(_ absences: [Absence], in r: any Repositories) async throws
         -> [AbsenceID: SanctionCardCheck]
     {
-        try await CheckSanctionCards(repositories: Self.sanctionNoticeRepositories(r)).execute(absences)
+        try await CheckSanctionCards(repositories: SanctionNoticeRepositories(r)).execute(absences)
     }
 
-    static func absenceRepositories(_ r: any Repositories) -> AbsenceRepositories {
-        AbsenceRepositories(seasons: r.seasons, players: r.players, absences: r.absences, cards: r.cards)
-    }
 
     /// Un id que no es UUID no es de ninguna ausencia: el 404 de la ruta.
     static func absenceID(_ raw: String) -> AbsenceID? {

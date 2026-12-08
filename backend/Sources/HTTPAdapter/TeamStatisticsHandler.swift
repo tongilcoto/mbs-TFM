@@ -18,7 +18,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let performance = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetTeamPerformance(repositories: Self.teamStatisticsRepositories(r), clock: clock)
+            try await GetTeamPerformance(repositories: TeamStatisticsRepositories(r), clock: clock)
                 .execute(teamID: teamID, seasonID: seasonID)
         }
         return .ok(.init(body: .json(.init(
@@ -38,7 +38,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let result = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetTeamGoalBreakdown(repositories: Self.teamStatisticsRepositories(r))
+            try await GetTeamGoalBreakdown(repositories: TeamStatisticsRepositories(r))
                 .execute(teamID: teamID, seasonID: seasonID)
         }
         return .ok(.init(body: .json(.init(
@@ -46,10 +46,6 @@ extension APIHandler {
             conceded: .init(value1: result.conceded.toContract())))))
     }
 
-    static func teamStatisticsRepositories(_ r: any Repositories) -> TeamStatisticsRepositories {
-        TeamStatisticsRepositories(teams: r.teams, seasons: r.seasons, registrations: r.teamRegistrations,
-                                   matches: r.matches, rounds: r.rounds, goals: r.goals)
-    }
 }
 
 extension PerformanceLine {

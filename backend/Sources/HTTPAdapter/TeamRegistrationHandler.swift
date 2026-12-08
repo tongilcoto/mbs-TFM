@@ -19,11 +19,7 @@ extension APIHandler {
         // La temporada que no existe la lanza el caso de uso y la traduce el
         // middleware (404 `SEASON_NOT_FOUND`), como manda H-63.
         let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListSeasonRegistrations(
-                clubs: repositories.clubs, seasons: repositories.seasons,
-                teams: repositories.teams, registrations: repositories.teamRegistrations,
-                summaries: Self.summaries(repositories)
-            ).execute(actor: actor, seasonID: seasonID)
+            try await ListSeasonRegistrations(repositories, summaries: Self.summaries(repositories)).execute(actor: actor, seasonID: seasonID)
         }
         return .ok(.init(body: .json(result.entries.map { $0.toResponse(club: result.club) })))
     }
@@ -47,11 +43,7 @@ extension APIHandler {
         // Los tres 404 los lanza el caso de uso y los traduce el middleware: el
         // equipo, la temporada y que no esté inscrito (`TEAM_NOT_REGISTERED`).
         let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetTeamRegistration(
-                clubs: repositories.clubs, seasons: repositories.seasons,
-                teams: repositories.teams, registrations: repositories.teamRegistrations,
-                summaries: Self.summaries(repositories)
-            ).execute(actor: actor, teamID: teamID, seasonID: seasonID)
+            try await GetTeamRegistration(repositories, summaries: Self.summaries(repositories)).execute(actor: actor, teamID: teamID, seasonID: seasonID)
         }
         return .ok(.init(body: .json(result.registration.toResponse(club: result.club))))
     }
@@ -125,9 +117,7 @@ extension CastilianNames.Problem {
 extension APIHandler {
     /// El resumen de cada competición (`D-113`), con los repositorios del ámbito.
     static func summaries(_ repositories: any Repositories) -> CompetitionSummaries {
-        CompetitionSummaries(
-            rounds: repositories.rounds, matches: repositories.matches, standingRows: repositories.standingRows,
-            teams: repositories.teams, opponentClubs: repositories.opponentClubs)
+        CompetitionSummaries(repositories)
     }
 }
 

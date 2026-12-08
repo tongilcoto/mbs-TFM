@@ -24,3 +24,11 @@ public struct ListIngestionRuns: Sendable {
         return try await ingestionRuns.list(competitionID: competitionID, limit: limit)
     }
 }
+
+extension ListIngestionRuns {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(competitions: r.competitions, ingestionRuns: r.ingestionRuns)
+    }
+}

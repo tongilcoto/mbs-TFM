@@ -44,3 +44,11 @@ public struct RecordClockMark: Sendable {
         return try await matches.clock(of: matchID)
     }
 }
+
+extension RecordClockMark {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, minutes: LiveMinutes? = nil, clock: (any Clock)? = nil) {
+        self.init(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams, minutes: minutes, clock: clock)
+    }
+}

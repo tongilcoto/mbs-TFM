@@ -184,3 +184,11 @@ public struct ListMatches: Sendable {
         return lhs.id.raw.uuidString < rhs.id.raw.uuidString
     }
 }
+
+extension ListMatches {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(clubs: r.clubs, seasons: r.seasons, competitions: r.competitions, rounds: r.rounds, matches: r.matches, standingRows: r.standingRows, teams: r.teams, opponentClubs: r.opponentClubs)
+    }
+}

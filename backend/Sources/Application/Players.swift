@@ -405,3 +405,51 @@ public struct SearchPlayerProfiles: Sendable {
         }
     }
 }
+
+extension ListPlayers {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(teams: r.teams, seasons: r.seasons, players: r.players, profiles: r.playerProfiles)
+    }
+}
+
+extension GetPlayer {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(players: r.players, profiles: r.playerProfiles)
+    }
+}
+
+extension CreatePlayer {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, clock: any Clock, ids: any UUIDProvider) {
+        self.init(teams: r.teams, seasons: r.seasons, players: r.players, profiles: r.playerProfiles, registrations: r.teamRegistrations, clock: clock, ids: ids)
+    }
+}
+
+extension UpdatePlayer {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, clock: any Clock) {
+        self.init(seasons: r.seasons, players: r.players, profiles: r.playerProfiles, clock: clock)
+    }
+}
+
+extension DeletePlayer {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, clock: any Clock) {
+        self.init(seasons: r.seasons, players: r.players, clock: clock)
+    }
+}
+
+extension SearchPlayerProfiles {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(clubs: r.clubs, teams: r.teams, opponentClubs: r.opponentClubs, seasons: r.seasons, players: r.players, profiles: r.playerProfiles)
+    }
+}

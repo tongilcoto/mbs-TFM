@@ -60,3 +60,11 @@ public struct CreateSeason: Sendable {
         return try await seasons.find(season.id) ?? season
     }
 }
+
+extension CreateSeason {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, clock: any Clock, ids: any UUIDProvider) {
+        self.init(seasons: r.seasons, clock: clock, ids: ids)
+    }
+}

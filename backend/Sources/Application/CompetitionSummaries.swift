@@ -133,3 +133,11 @@ public struct CompetitionSummary: Equatable, Sendable {
     public static let empty = CompetitionSummary(
         position: nil, form: [], lastMatch: nil, nextMatch: nil, nextOpponentPosition: nil)
 }
+
+extension CompetitionSummaries {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(rounds: r.rounds, matches: r.matches, standingRows: r.standingRows, teams: r.teams, opponentClubs: r.opponentClubs)
+    }
+}

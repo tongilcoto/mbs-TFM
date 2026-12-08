@@ -19,11 +19,7 @@ extension APIHandler {
                              detail: error.value))))
         }
         let detail = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetMatch(
-                clubs: r.clubs, seasons: r.seasons, competitions: r.competitions, rounds: r.rounds,
-                matches: r.matches, standingRows: r.standingRows, teams: r.teams, opponentClubs: r.opponentClubs,
-                appearances: r.appearances, durations: durations
-            ).execute(actor: actor, id: id)
+            try await GetMatch(r, durations: durations).execute(actor: actor, id: id)
         }
         var match = detail.line.toResponse()
         match.reportLoadedAt = detail.reportLoadedAt
@@ -56,8 +52,7 @@ extension APIHandler {
         let mark = input.path.mark.toDomain()
         let (now, durations) = (self.clock, self.durations)
         let clock = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await RecordClockMark(matches: r.matches, competitions: r.competitions, seasons: r.seasons,
-                                      teams: r.teams, minutes: Self.liveMinutes(r, durations), clock: now)
+            try await RecordClockMark(r, minutes: Self.liveMinutes(r, durations), clock: now)
                 .execute(matchID: id, mark: mark, at: at)
         }
         return .ok(.init(body: .json(clock.toResponse())))
@@ -86,8 +81,7 @@ extension APIHandler {
         }
         let status = query.status?.toDomain()
         let rows = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListAppearances(matches: r.matches, teams: r.teams, players: r.players,
-                                      appearances: r.appearances).execute(scope, status: status)
+            try await ListAppearances(r).execute(scope, status: status)
         }
         return .ok(.init(body: .json(rows.map { $0.toResponse() })))
     }
@@ -100,7 +94,7 @@ extension APIHandler {
             return .notFound(Self.appearanceNotFound(input.path.appearanceId))
         }
         let line = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetAppearance(matches: r.matches, appearances: r.appearances).execute(id)
+            try await GetAppearance(r).execute(id)
         }
         return .ok(.init(body: .json(line.toResponse())))
     }
@@ -127,7 +121,7 @@ extension APIHandler {
         }
         let (clock, ids) = (self.clock, self.ids)
         let recorded = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await CreateAppearance(repositories: Self.appearanceRepositories(r), clock: clock, ids: ids)
+            try await CreateAppearance(repositories: AppearanceRepositories(r), clock: clock, ids: ids)
                 .record(command)
         }
         // El reenvío del móvil, con un id ya apuntado: 200 con la que había (D-165).
@@ -162,7 +156,7 @@ extension APIHandler {
         }
         let clock = self.clock
         let line = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await UpdateAppearance(repositories: Self.appearanceRepositories(r), clock: clock)
+            try await UpdateAppearance(repositories: AppearanceRepositories(r), clock: clock)
                 .execute(id, command)
         }
         return .ok(.init(body: .json(line.toResponse())))
@@ -176,17 +170,13 @@ extension APIHandler {
             return .notFound(Self.appearanceNotFound(input.path.appearanceId))
         }
         try await unitOfWork.withRepositories(actor: actor) { r in
-            try await DeleteAppearance(repositories: Self.appearanceRepositories(r)).execute(id)
+            try await DeleteAppearance(repositories: AppearanceRepositories(r)).execute(id)
         }
         return .noContent(.init())
     }
 
     // ── Ayudantes ───────────────────────────────────────────────────────────
 
-    static func appearanceRepositories(_ r: any Repositories) -> AppearanceRepositories {
-        AppearanceRepositories(matches: r.matches, competitions: r.competitions, seasons: r.seasons,
-                               teams: r.teams, players: r.players, appearances: r.appearances)
-    }
 
     /// Un id que no es UUID no es de ninguna convocatoria: el 404 de la ruta, como
     /// en `getPlayer`, donde el contrato no declara 400.

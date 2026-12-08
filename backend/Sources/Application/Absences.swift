@@ -257,3 +257,26 @@ public struct DeleteAbsence: Sendable {
     }
 }
 
+extension ListAbsences {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(teams: r.teams, seasons: r.seasons, players: r.players, absences: r.absences)
+    }
+}
+
+extension GetAbsence {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(absences: r.absences)
+    }
+}
+
+extension AbsenceRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(seasons: r.seasons, players: r.players, absences: r.absences, cards: r.cards)
+    }
+}

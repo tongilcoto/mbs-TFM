@@ -251,3 +251,27 @@ public struct DeleteCard: Sendable {
         try await r.cards.delete(id)
     }
 }
+
+extension ListCards {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, teams: r.teams, players: r.players, cards: r.cards)
+    }
+}
+
+extension GetCard {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(cards: r.cards)
+    }
+}
+
+extension CardRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams, players: r.players, cards: r.cards)
+    }
+}

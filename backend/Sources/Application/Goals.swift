@@ -267,3 +267,27 @@ public struct DeleteGoal: Sendable {
         try await r.goals.delete(id)
     }
 }
+
+extension ListGoals {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, teams: r.teams, players: r.players, seasons: r.seasons, goals: r.goals)
+    }
+}
+
+extension GetGoal {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(goals: r.goals)
+    }
+}
+
+extension GoalRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams, players: r.players, goals: r.goals)
+    }
+}

@@ -438,3 +438,35 @@ public struct DeleteAppearance: Sendable {
         try await r.appearances.delete(id)
     }
 }
+
+extension GetMatch {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, durations: any MatchDurationSource = FixedMatchDurations(nil)) {
+        self.init(clubs: r.clubs, seasons: r.seasons, competitions: r.competitions, rounds: r.rounds, matches: r.matches, standingRows: r.standingRows, teams: r.teams, opponentClubs: r.opponentClubs, appearances: r.appearances, durations: durations)
+    }
+}
+
+extension ListAppearances {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, teams: r.teams, players: r.players, appearances: r.appearances)
+    }
+}
+
+extension GetAppearance {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, appearances: r.appearances)
+    }
+}
+
+extension AppearanceRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams, players: r.players, appearances: r.appearances)
+    }
+}

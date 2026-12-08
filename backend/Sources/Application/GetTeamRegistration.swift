@@ -56,3 +56,11 @@ public struct TeamInSeason: Equatable, Sendable {
     public let club: Club
     public let registration: SeasonRegistration
 }
+
+extension GetTeamRegistration {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, summaries: CompetitionSummaries) {
+        self.init(clubs: r.clubs, seasons: r.seasons, teams: r.teams, registrations: r.teamRegistrations, summaries: summaries)
+    }
+}

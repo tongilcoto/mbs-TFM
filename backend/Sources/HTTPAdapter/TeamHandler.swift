@@ -19,10 +19,7 @@ extension APIHandler {
         }
         // El 404 lo traduce el middleware (`A-14`·H-63).
         let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetTeam(
-                clubs: repositories.clubs, teams: repositories.teams,
-                opponentClubs: repositories.opponentClubs
-            ).execute(teamID, actor: actor)
+            try await GetTeam(repositories).execute(teamID, actor: actor)
         }
         let body = switch result {
         case .own(let team, let club): team.toResponse(club: club)
@@ -54,11 +51,7 @@ extension APIHandler {
         // **Sin `do/catch`** (`A-14`·H-63): el 404 de la temporada, el 409 de «ya
         // inscrito» y el 422 de la letra en blanco los traduce el middleware.
         let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await CreateTeam(
-                clubs: repositories.clubs, seasons: repositories.seasons,
-                teams: repositories.teams, registrations: repositories.teamRegistrations,
-                clock: clock, ids: ids
-            ).execute(command, actor: actor)
+            try await CreateTeam(repositories, clock: clock, ids: ids).execute(command, actor: actor)
         }
         let body = result.team.toResponse(club: result.club)
         // **201 si se creó, 200 si ya existía y solo se ha inscrito** (`D-107`).

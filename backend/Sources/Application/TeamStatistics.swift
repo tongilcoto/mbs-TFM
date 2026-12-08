@@ -86,3 +86,11 @@ public struct GetTeamGoalBreakdown: Sendable {
         return Result(scored: GoalBreakdown.of(scored), conceded: GoalBreakdown.of(conceded))
     }
 }
+
+extension TeamStatisticsRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(teams: r.teams, seasons: r.seasons, registrations: r.teamRegistrations, matches: r.matches, rounds: r.rounds, goals: r.goals)
+    }
+}
