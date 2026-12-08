@@ -152,6 +152,19 @@ extension PlayerEndpointTests {
             }
         }
 
+        /// El tope de 256 KB del cuerpo (`RequestBodyLimit`, `D-171`) es del JSON: la foto conserva el suyo, y 300 KB
+        /// llegan al *handler*, que los rechaza por lo que son y no por lo que pesan.
+        @Test("la foto no pasa por el tope del cuerpo JSON: 300 KB llegan al handler (D-171)")
+        func photoKeepsItsOwnLimit() async throws {
+            try await E.withSeededClub { app, s in
+                let id = try await Self.newPlayer(app, s)
+                try await Self.put(app, id, [UInt8](repeating: 0, count: 300 * 1024)) { (r: TestingHTTPResponse) async throws in
+                    #expect(r.status == .badRequest)
+                    #expect(Self.code(r) == "NOT_AN_IMAGE")
+                }
+            }
+        }
+
         @Test("un tipo que no es JPEG ni PNG, 415 UNSUPPORTED_IMAGE_TYPE (D-35)")
         func unsupportedType() async throws {
             try await E.withSeededClub { app, s in

@@ -2151,7 +2151,11 @@ struct SeasonResponse: Content {
   casos por `code` ([D-99]).
 - **Dos códigos exclusivos de la subida de foto** (§5.1, la única operación no-JSON): `413` *Payload Too
   Large* si la imagen supera el tope, y `415` *Unsupported Media Type* si el `Content-Type` no es
-  `image/jpeg` ni `image/png`. Un fichero **del tipo declarado pero corrupto o falseado** (una extensión
+  `image/jpeg` ni `image/png`.
+- **El `413` de cualquier otra operación es el del cuerpo**: un JSON de más de **256 KB** se corta **antes de
+  leerlo y antes de resolver el tenant**, con `BODY_TOO_LARGE` en el `default` ([D-171]; auditoría 003, H-127).
+  El transporte generado recibe el cuerpo en flujo y el *runtime* lo recogía entero, así que el
+  `defaultMaxBodySize` de Vapor no protegía nada. La foto conserva su tope y su código propios. Un fichero **del tipo declarado pero corrupto o falseado** (una extensión
   renombrada) es `400`: el tipo se admite, los bytes no cuadran ([D-35]).
 - **Operación protegida (`?cascade=true`) — purge en dos pasos:** por su irreversibilidad, el borrado físico
   se ejecuta en dos llamadas:
@@ -3085,3 +3089,4 @@ Los dos niveles inferiores son **muchos, rápidos y deterministas** (los puertos
 [Anexo RFFM §F.19]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md
 [Anexo RFFM §F.16]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md
 [Anexo RFFM §F.17]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md
+[D-171]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

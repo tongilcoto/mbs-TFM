@@ -4996,7 +4996,8 @@ components:
         ruta sino de todas**: los decide el middleware por el tipo de error, no la operación, así que
         cualquiera puede emitirlos. Son 400 `TENANT_NOT_RESOLVED` (la petición no dice de qué club es),
         404 `UNKNOWN_TENANT` (el club no existe), 403 `TENANT_MISMATCH` (el club del token no es el del
-        dominio), 500 `TENANT_NOT_PROVISIONED` o `INTERNAL`, y 503 `DATABASE_UNAVAILABLE`.
+        dominio), 413 `BODY_TOO_LARGE` (el cuerpo JSON pasa de 256 KB, D-171; la subida de la foto tiene el
+        suyo, `IMAGE_TOO_LARGE`), 500 `TENANT_NOT_PROVISIONED` o `INTERNAL`, y 503 `DATABASE_UNAVAILABLE`.
 
         **Se ramifica por `code`, no por el tipo de la respuesta**: un cliente generado recibe aquí un
         `Problem` tipado con su `status`, y lo que distingue un caso de otro es su `code`. Un código que
@@ -5059,6 +5060,7 @@ components:
         - ALREADY_LINKED_TO_FEDERATION
         - APPEARANCE_NOT_FOUND
         - BAD_REQUEST
+        - BODY_TOO_LARGE
         - CARD_ALREADY_RECORDED
         - CARD_NOT_FOUND
         - SUBSTITUTION_NOT_FOUND

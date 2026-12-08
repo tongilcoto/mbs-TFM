@@ -681,6 +681,14 @@ public struct ProblemMiddleware: AsyncMiddleware {
                                base: typeBaseURI, slug: "federation-coordinate-not-found")
             }
 
+        // ── El tope del cuerpo (D-171, H-127) ────────────────────────────────
+        case let tooLarge as RequestBodyTooLarge:
+            // De todas las operaciones y no de una: va en el `default` del *spec* (D-99).
+            return Problem(status: .payloadTooLarge, code: "BODY_TOO_LARGE",
+                           title: "El cuerpo de la petición es demasiado grande",
+                           detail: "como mucho \(tooLarge.limit / 1024) KB",
+                           base: typeBaseURI, slug: "body-too-large")
+
         // ── Tenancy (§6.1) ───────────────────────────────────────────────────
         case let tenancy as TenancyError:
             switch tenancy {
