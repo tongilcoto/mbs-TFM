@@ -9760,6 +9760,9 @@ components:
 
     TriggerIngestionRequest:
       type: object
+      # Como todas las escrituras (auditoría 003, H-124): sin esto, `competitionID` con la errata se leía como `{}`,
+      # que es *la temporada vigente entera*.
+      additionalProperties: false
       description: |
         Qué parte del club sincronizar. **Los dos campos son las dos filas de la coordenada de la
         federación** (§3.7): `temporada` es `Season`, y `competicion` + `grupo` juntos son **una**

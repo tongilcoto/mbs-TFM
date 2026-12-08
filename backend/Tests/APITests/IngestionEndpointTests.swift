@@ -326,6 +326,24 @@ struct IngestionEndpointTests {
         }
     }
 
+    /// H-124: era la única escritura que aceptaba claves desconocidas, y `competitionID` —con la errata— se leía como
+    /// `{}`, que es *"la temporada vigente entera"*: se pedía un equipo y se lanzaban todos.
+    @Test("una clave que el contrato no conoce es 400, no la temporada entera (auditoría 003, H-124)")
+    func anUnknownKeyIsRejected() async throws {
+        try await Self.withSeededClub { app, _, competitionID, _ in
+            try await app.testing().test(
+                .POST, "/v1/ingestion-runs",
+                beforeRequest: { request async throws in
+                    Self.header(&request)
+                    request.headers.contentType = .json
+                    request.body = ByteBuffer(string: #"{"competitionID": ["\#(competitionID.raw.uuidString.lowercased())"]}"#)
+                }
+            ) { response async in
+                #expect(response.status == .badRequest)
+            }
+        }
+    }
+
     @Test("una lista vacía no significa «todas»: 400 (D-88)")
     func anEmptySelectionIsRejected() async throws {
         try await Self.withSeededClub { app, _, _, _ in
