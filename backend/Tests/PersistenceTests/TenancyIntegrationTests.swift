@@ -194,4 +194,57 @@ struct TenantScopeTests {
             try await TenancyIntegrationTests.cleanUp(["scope-b", "scope-c"], on: app)
         }
     }
+
+    // ── La provisión pasa por el Dominio (A-17·H-103) ──────────────────────────────────────────────────────────
+
+    /// Si el *schema* o la fila de `public.tenants` existen después de un fallo, la provisión dejó a medias lo
+    /// que debía no empezar.
+    static func leftovers(schema: String, slug: String, on app: Application) async throws -> (schema: Bool, tenant: Bool) {
+        let sql = try #require(app.db(.control) as? any SQLDatabase)
+        let schemas = try await sql.raw(
+            "SELECT count(*)::int AS n FROM information_schema.schemata WHERE schema_name = \(bind: schema)"
+        ).first(decoding: [String: Int].self)?["n"] ?? 0
+        let tenant = try await TenantRecord.query(on: app.db(.control)).filter(\.$slug == slug).first()
+        return (schemas > 0, tenant != nil)
+    }
+
+    /// Antes y después de cada prueba: con el código de antes de H-103, la provisión **sí** dejaba el *schema* y la
+    /// fila, y un rojo no puede dejar basura en la base de trabajo.
+    static func removeLeftovers(schema: String, slug: String, on app: Application) async throws {
+        let sql = try #require(app.db(.control) as? any SQLDatabase)
+        try await sql.raw("DROP SCHEMA IF EXISTS \(ident: schema) CASCADE").run()
+        try await TenantRecord.query(on: app.db(.control)).filter(\.$slug == slug).delete()
+    }
+
+    @Test("un slug que el Dominio no admite no provisiona nada: ni schema, ni tenant, ni club (H-103)")
+    func invalidSlugCreatesNothing() async throws {
+        try await TenancyIntegrationTests.withApp { app in
+            let (slug, schema) = ("Mal Slug", "\(TenancyIntegrationTests.prefix)mal_slug")
+            try await Self.removeLeftovers(schema: schema, slug: slug, on: app)
+            await #expect(throws: DomainError.self) {
+                try await ProvisionTenantCommand.provision(
+                    slug: slug, schemaName: schema, name: "Club", shortName: "Club", federation: .rffm, on: app)
+            }
+            let left = try await Self.leftovers(schema: schema, slug: slug, on: app)
+            try await Self.removeLeftovers(schema: schema, slug: slug, on: app)
+            #expect(left.schema == false)
+            #expect(left.tenant == false)
+        }
+    }
+
+    @Test("un nombre en blanco tampoco: el club que se crearía no se podría leer (H-103)")
+    func blankNameCreatesNothing() async throws {
+        try await TenancyIntegrationTests.withApp { app in
+            let (slug, schema) = ("nombre-en-blanco", "\(TenancyIntegrationTests.prefix)nombre_en_blanco")
+            try await Self.removeLeftovers(schema: schema, slug: slug, on: app)
+            await #expect(throws: DomainError.self) {
+                try await ProvisionTenantCommand.provision(
+                    slug: slug, schemaName: schema, name: "   ", shortName: "Club", federation: .rffm, on: app)
+            }
+            let left = try await Self.leftovers(schema: schema, slug: slug, on: app)
+            try await Self.removeLeftovers(schema: schema, slug: slug, on: app)
+            #expect(left.schema == false)
+            #expect(left.tenant == false)
+        }
+    }
 }

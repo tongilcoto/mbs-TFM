@@ -75,7 +75,7 @@ struct SanctionBracketSchemaTests {
 
     @Test("una competición no tiene dos tramos en la misma posición (§3.5)")
     func oneBracketPerPosition() async throws {
-        try await Self.withFixture("seq_unique") { f in
+        try await Self.withFixture("seq-unique") { f in
             try await f.bracket(seq: 1, from: 0, to: 5)
             await #expect {
                 try await f.bracket(seq: 1, from: 6, to: 10)
@@ -85,7 +85,7 @@ struct SanctionBracketSchemaTests {
 
     @Test("un tramo de una sola amarilla entra: yellow_from igual a yellow_to")
     func aOneYellowBracketIsValid() async throws {
-        try await Self.withFixture("one_yellow") { f in
+        try await Self.withFixture("one-yellow") { f in
             try await f.bracket(seq: 1, from: 6, to: 6)
             #expect(try await f.count() == 1)
         }
@@ -93,7 +93,7 @@ struct SanctionBracketSchemaTests {
 
     @Test("un tramo que acaba antes de empezar no entra (§3.5)")
     func fromNotAfterTo() async throws {
-        try await Self.withFixture("chk_range") { f in
+        try await Self.withFixture("chk-range") { f in
             await #expect {
                 try await f.bracket(seq: 1, from: 6, to: 5)
             } throws: { Self.violates($0, "23514", "chk_competition_sanction_brackets_range") }
@@ -105,7 +105,7 @@ struct SanctionBracketSchemaTests {
         (1, -1, "chk_competition_sanction_brackets_range"),
     ])
     func positionFromOneAndNoNegativeYellows(_ seq: Int, _ from: Int, _ check: String) async throws {
-        try await Self.withFixture("chk_lower") { f in
+        try await Self.withFixture("chk-lower") { f in
             await #expect {
                 try await f.bracket(seq: seq, from: from, to: 5)
             } throws: { Self.violates($0, "23514", check) }

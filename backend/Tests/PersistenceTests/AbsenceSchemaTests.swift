@@ -117,7 +117,7 @@ struct AbsenceSchemaTests {
 
     @Test("un jugador no tiene dos ausencias del mismo tipo sin vuelta real (D-39)")
     func oneOpenAbsencePerType() async throws {
-        try await Self.withFixture("open_same") { f in
+        try await Self.withFixture("open-same") { f in
             try await f.absence()
             await #expect {
                 try await f.absence(start: "2025-12-01")
@@ -127,7 +127,7 @@ struct AbsenceSchemaTests {
 
     @Test("de tipos distintos, sí: lesionado y sancionado a la vez (D-39)")
     func openAbsencesOfDifferentTypes() async throws {
-        try await Self.withFixture("open_types") { f in
+        try await Self.withFixture("open-types") { f in
             try await f.absence(type: "lesion")
             try await f.absence(type: "sancion")
         }
@@ -135,7 +135,7 @@ struct AbsenceSchemaTests {
 
     @Test("con la vuelta real apuntada, aunque sea futura, no cuenta (D-142, punto 3)")
     func aReturnedAbsenceDoesNotCount() async throws {
-        try await Self.withFixture("open_returned") { f in
+        try await Self.withFixture("open-returned") { f in
             try await f.absence(actual: "2099-01-01")
             try await f.absence(start: "2025-12-01")
         }
@@ -143,7 +143,7 @@ struct AbsenceSchemaTests {
 
     @Test("la borrada no cuenta (D-39, precisado en R8.2)")
     func aDeletedAbsenceDoesNotCount() async throws {
-        try await Self.withFixture("open_deleted") { f in
+        try await Self.withFixture("open-deleted") { f in
             try await f.absence(deleted: true)
             try await f.absence(start: "2025-12-01")
         }
@@ -153,7 +153,7 @@ struct AbsenceSchemaTests {
 
     @Test("el tipo, de los cuatro del catálogo")
     func typeIsOneOfTheCatalogue() async throws {
-        try await Self.withFixture("chk_type") { f in
+        try await Self.withFixture("chk-type") { f in
             await #expect {
                 try await f.absence(type: "vacaciones")
             } throws: { Self.isCheckViolation($0, check: "chk_absences_type") }
@@ -165,7 +165,7 @@ struct AbsenceSchemaTests {
         (nil, "2025-11-09", "chk_absences_actual_return"),
     ] as [(String?, String?, String)])
     func returnsNotBeforeTheStart(_ expected: String?, _ actual: String?, _ check: String) async throws {
-        try await Self.withFixture("chk_dates") { f in
+        try await Self.withFixture("chk-dates") { f in
             await #expect {
                 try await f.absence(expected: expected, actual: actual)
             } throws: { Self.isCheckViolation($0, check: check) }
@@ -174,7 +174,7 @@ struct AbsenceSchemaTests {
 
     @Test("las vueltas el mismo día del inicio sí entran")
     func returnsOnTheStartDay() async throws {
-        try await Self.withFixture("chk_same_day") { f in
+        try await Self.withFixture("chk-same-day") { f in
             try await f.absence(expected: "2025-11-10", actual: "2025-11-10")
         }
     }
@@ -183,7 +183,7 @@ struct AbsenceSchemaTests {
         ("", false), (String(repeating: "a", count: 500), true), (String(repeating: "a", count: 501), false),
     ])
     func commentLength(_ comment: String, _ fits: Bool) async throws {
-        try await Self.withFixture("chk_comment") { f in
+        try await Self.withFixture("chk-comment") { f in
             if fits {
                 try await f.absence(comment: comment)
             } else {

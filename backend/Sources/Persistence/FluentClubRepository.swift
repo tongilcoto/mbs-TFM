@@ -47,6 +47,22 @@ public struct FluentClubRepository: ClubRepository {
             .set(\.$updatedAt, to: Date())
             .update()
     }
+
+    /// **El alta de la raíz del tenant**, que solo hace la provisión (A-17·H-103). No está en el puerto
+    /// `ClubRepository` porque ningún caso de uso da de alta un club: es plano de control, y quien lo llama es
+    /// `provision-tenant`, desde la raíz de composición. Lo que sí garantiza es que **la fila sale de un `Club`
+    /// del Dominio**, con su `Slug` y sus nombres ya validados, y no de cadenas sueltas que luego no se podrían
+    /// leer.
+    public func insert(_ club: Club) async throws {
+        let record = ClubRecord()
+        record.id = club.id.raw
+        record.name = club.name
+        record.shortName = club.shortName
+        record.slug = club.slug.value
+        record.crestKey = club.crestKey
+        record.federation = club.federation.rawValue
+        try await record.create(on: database)
+    }
 }
 
 extension ClubRecord {

@@ -146,7 +146,7 @@ struct MatchReportSchemaTests {
 
     @Test("un jugador tiene una sola convocatoria en un partido (§3.5)")
     func oneAppearancePerPlayerAndMatch() async throws {
-        try await Self.withFixture("app_unique") { f in
+        try await Self.withFixture("app-unique") { f in
             try await f.appearance()
             await #expect {
                 try await f.appearance(status: "baja_medica")
@@ -156,7 +156,7 @@ struct MatchReportSchemaTests {
 
     @Test("borrada la convocatoria, se puede volver a apuntar (D-134: anular es borrar)")
     func deletedAppearanceFreesThePlayer() async throws {
-        try await Self.withFixture("app_again") { f in
+        try await Self.withFixture("app-again") { f in
             try await f.appearance(deleted: true)
             try await f.appearance(status: "sancionado")
         }
@@ -164,7 +164,7 @@ struct MatchReportSchemaTests {
 
     @Test("«No convocado» no es un estado (D-134)")
     func noConvocadoIsNotAStatus() async throws {
-        try await Self.withFixture("app_status") { f in
+        try await Self.withFixture("app-status") { f in
             await #expect {
                 try await f.appearance(status: "no_convocado")
             } throws: { Self.isCheckViolation($0, check: "chk_appearances_status") }
@@ -173,7 +173,7 @@ struct MatchReportSchemaTests {
 
     @Test("los minutos, solo con «Jugado» (D-42)")
     func minutesOnlyWhenPlayed() async throws {
-        try await Self.withFixture("app_minutes") { f in
+        try await Self.withFixture("app-minutes") { f in
             try await f.appearance(status: "jugado", minutes: 70)
             await #expect {
                 try await f.appearance(player: f.otherPlayer, status: "convocado_sin_minutos", minutes: 10)
@@ -183,7 +183,7 @@ struct MatchReportSchemaTests {
 
     @Test("los minutos van de 1 a 120 (D-134)")
     func minutesFromOne() async throws {
-        try await Self.withFixture("app_zero") { f in
+        try await Self.withFixture("app-zero") { f in
             await #expect {
                 try await f.appearance(status: "jugado", minutes: 0)
             } throws: { Self.isCheckViolation($0, check: "chk_appearances_minutes") }
@@ -194,7 +194,7 @@ struct MatchReportSchemaTests {
 
     @Test("una tarjeta de cada tipo por jugador y partido; amarilla y roja conviven (D-45)")
     func oneCardOfEachType() async throws {
-        try await Self.withFixture("card_unique") { f in
+        try await Self.withFixture("card-unique") { f in
             try await f.card(type: "amarilla")
             try await f.card(type: "roja")
             await #expect {
@@ -205,7 +205,7 @@ struct MatchReportSchemaTests {
 
     @Test("la segunda amarilla es una roja (D-45)")
     func secondYellowIsRed() async throws {
-        try await Self.withFixture("card_second") { f in
+        try await Self.withFixture("card-second") { f in
             await #expect {
                 try await f.card(type: "amarilla", secondYellow: true)
             } throws: { Self.isCheckViolation($0, check: "chk_cards_second_yellow") }
@@ -214,7 +214,7 @@ struct MatchReportSchemaTests {
 
     @Test("una tarjeta nueva no es del acta, sin decirlo (D-137)")
     func cardsAreNotFromTheReportByDefault() async throws {
-        try await Self.withFixture("card_report") { f in
+        try await Self.withFixture("card-report") { f in
             try await f.card()
             let row = try await f.sql.raw(
                 "SELECT from_report FROM \(ident: f.schema).cards").first(decoding: [String: Bool].self)
@@ -226,14 +226,14 @@ struct MatchReportSchemaTests {
 
     @Test("un gol con solo el equipo que marca vale (D-135)")
     func bareGoal() async throws {
-        try await Self.withFixture("goal_bare") { f in
+        try await Self.withFixture("goal-bare") { f in
             try await f.goal()
         }
     }
 
     @Test("un penalti no se tira fuera del área ni tiene lado del remate (D-135)")
     func penaltyShape() async throws {
-        try await Self.withFixture("goal_penalty") { f in
+        try await Self.withFixture("goal-penalty") { f in
             try await f.goal("play_type, zone", "'penalti', 'area_penalti'")
             await #expect {
                 try await f.goal("play_type, zone", "'penalti', 'fuera_area'")
@@ -246,7 +246,7 @@ struct MatchReportSchemaTests {
 
     @Test("un gol en propia puerta no tiene asistencia, y sí la jugada del rival (D-52, D-152)")
     func ownGoalWithoutAssist() async throws {
-        try await Self.withFixture("goal_own") { f in
+        try await Self.withFixture("goal-own") { f in
             try await f.goal("own_goal, play_type", "true, 'tras_corner'")
             await #expect {
                 try await f.goal("own_goal, assisted", "true, true")
@@ -256,7 +256,7 @@ struct MatchReportSchemaTests {
 
     @Test("«en propia puerta» ya no es un tipo de jugada (D-152)")
     func ownGoalIsNotAPlayType() async throws {
-        try await Self.withFixture("goal_own_type") { f in
+        try await Self.withFixture("goal-own-type") { f in
             await #expect {
                 try await f.goal("play_type", "'en_propia_puerta'")
             } throws: { Self.isCheckViolation($0, check: "chk_goals_play_type") }
@@ -265,7 +265,7 @@ struct MatchReportSchemaTests {
 
     @Test("con asistente, hubo asistencia (D-52)")
     func assistNeedsAssisted() async throws {
-        try await Self.withFixture("goal_assist") { f in
+        try await Self.withFixture("goal-assist") { f in
             await #expect {
                 try await f.goal("assist_player_id, assisted", "'\(f.otherPlayer.uuidString)', false")
             } throws: { Self.isCheckViolation($0, check: "chk_goals_assist_when_assisted") }
@@ -274,7 +274,7 @@ struct MatchReportSchemaTests {
 
     @Test("el pie, izquierdo o derecho; y el tipo «falta» ya no existe (D-135)")
     func newGoalEnumerations() async throws {
-        try await Self.withFixture("goal_enums") { f in
+        try await Self.withFixture("goal-enums") { f in
             try await f.goal("body_part, play_type, attack_side, shot_side",
                              "'pie_izquierdo', 'tras_corner', 'izquierda', 'centro'")
             await #expect {
@@ -285,7 +285,7 @@ struct MatchReportSchemaTests {
 
     @Test("un comentario vacío no se guarda: es nulo (D-135)")
     func emptyCommentIsNull() async throws {
-        try await Self.withFixture("goal_comment") { f in
+        try await Self.withFixture("goal-comment") { f in
             await #expect {
                 try await f.goal("comment", "''")
             } throws: { Self.isCheckViolation($0, check: "chk_goals_comment") }
@@ -296,7 +296,7 @@ struct MatchReportSchemaTests {
 
     @Test("la copia del acta va con la fecha de la carga (D-133, D-134)")
     func lineupNeedsLoadedAt() async throws {
-        try await Self.withFixture("match_lineup") { f in
+        try await Self.withFixture("match-lineup") { f in
             await #expect {
                 try await f.sql.raw("""
                     UPDATE \(ident: f.schema).matches SET report_lineup = '{"players":[]}'::jsonb
@@ -311,7 +311,7 @@ struct MatchReportSchemaTests {
 
     @Test("un código de la federación es de un solo perfil del club; sin código, no chocan (D-126)")
     func federationCodeIsUniqueInTheClub() async throws {
-        try await Self.withFixture("profile_code") { f in
+        try await Self.withFixture("profile-code") { f in
             func profile(_ name: String, code: String?) async throws {
                 try await f.sql.raw("""
                     INSERT INTO \(ident: f.schema).player_profiles (id, full_name, federation_player_id)
