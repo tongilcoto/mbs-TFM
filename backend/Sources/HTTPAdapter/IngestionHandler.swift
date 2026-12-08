@@ -110,9 +110,7 @@ extension APIHandler {
         let scope = IngestionScope(
             seasonID: seasonID, competitionIDs: competitionIDs, minInterval: nil)
 
-        let useCase = IngestClubCalendars(
-            unitOfWork: unitOfWork, federationClients: federationClients,
-            clock: clock, ids: ids, names: names, durations: LoggedMatchDurations(durations, logger: logger))
+        let useCase = ingestion
 
         // **Sin `do/catch`** (`A-14`·H-63): los 404 de la competición y de la
         // temporada y el 501 del club sin adaptador los traduce el middleware.
