@@ -26,8 +26,12 @@ El caso base es **un único club**. Como ampliación de alcance de negocio, el p
 - [backend/Plan de auditoría-003.md](./backend/Plan%20de%20auditor%C3%ADa-003.md) — **la arquitectura, con el BFF
   ya de verdad** (64 operaciones): tres perspectivas, de las que la **1** —arquitectura limpia, agnosticismo de
   federación y la división BFF/ingesta— está **cerrada el 2026-12-07** (bloques A-16 a A-23, hallazgos H-101 a
-  H-122, cero S1, cuatro S2). La 2 (seguridad de los datos de entrada) se abre tras la puerta de su nota de
-  cierre de A-23; la 3 (accesos) espera a la auth.
+  H-122, cero S1, cuatro S2). La 3 (accesos) espera a la auth.
+- [backend/Plan de auditoría-003-P2.md](./backend/Plan%20de%20auditor%C3%ADa-003-P2.md) — **la perspectiva 2 de
+  la 003, los datos que entran**: qué dato inválido aceptan las 64 operaciones que rompa una operación, la de
+  ahora o una futura. Sin auth, no se audita contra un atacante; lo que es seguridad pura queda en su §10, el
+  punto de partida de la perspectiva 3. **Cerrada el 2026-12-08** (bloques A-24 a A-30, hallazgos H-123 a
+  H-139, **dos S1**, cuatro S2), con su ronda de arreglos (R-10 … R-17) propuesta en §8 y **sin empezar**.
 - [backend/Plan launchd-001.md](./backend/Plan%20launchd-001.md) — **la ingesta corriendo sola en el Mac**,
   con `launchd` y contra la base local de desarrollo. **Cerrado el 2026-10-11**: el agente dispara
   sábado, domingo y lunes y avisa si falla. La medida del `null` y el reintento (bloques M y R), **aplazados
@@ -408,6 +412,16 @@ arreglos (R-1 … R-9) que cierran once hallazgos —toda la puerta de la perspe
 (`DeclaredImportsPlugin`); **la ingesta se monta en `App/IngestionWiring`**; y **el ámbito de una lista es un
 tipo** que no se construye sin él (LLD §5.5). Quedan, cada uno con su dueño: H-106 (antes de la auth), H-105,
 H-115 y H-121 (antes del segundo conector) y H-114 (con el despliegue).
+**Y su perspectiva 2, cerrada el 2026-12-08** ([su plan](./backend/Plan%20de%20auditor%C3%ADa-003-P2.md)): 17
+hallazgos y **dos S1, que bloquean el despliegue** porque cada uno deja sin servicio a todos los clubes con una
+petición: **los cuerpos JSON no tienen tope** (H-127: el transporte generado los recoge enteros, ×4–5 en
+memoria) y **una lista de tramos de sanción sin `maxItems` congela la API** (H-128: un `INSERT` por tramo en la
+fila única de `D-100`; 109 KB, 17 s, y 500 en las demás peticiones). La lectura de fondo: **lo que tiene un VO de
+verdad aguanta** (`PlayerName`, los rangos, la foto, SQL y tenant, cerrados por construcción); los hallazgos
+están donde no lo hay —la cantidad, los textos que no son nombres (sin tope ni alfabeto: H-123, H-134), la
+coordenada que sale **sin codificar** hacia la RFFM (H-130, H-131) y las costuras del directo (H-136, H-137)—.
+**Al escribir un texto libre nuevo, que no sea con `trimmed.isEmpty`**: es el hueco de tres de esos hallazgos.
+La ronda de arreglos (R-10 … R-17, §8 del plan) **no ha empezado**: espera cuatro decisiones del desarrollador.
 Y **`launchd` está montado** ([su plan](./backend/Plan%20launchd-001.md), 2026-10-11): la ingesta corre sola
 en el Mac contra la base de desarrollo, con un binario instalado desde un commit (H-85) y un aviso cuando
 falla (H-59). La medida del `null` y su reintento (H-92) quedan **aplazados al despliegue**. Y una lección
