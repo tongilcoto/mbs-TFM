@@ -4140,7 +4140,8 @@ paths:
         '422':
           description: |
             Los umbrales no son **enteros mayores que 0 y estrictamente ascendentes** — la única regla que
-            queda una vez el cuerpo son umbrales (D-51): `INVALID_VALUE`, con `thresholds: …` en el `detail`.
+            queda una vez el cuerpo son umbrales (D-51), más el tope de 20 (D-171): `INVALID_VALUE`, con
+            `thresholds: …` en el `detail`.
             Es 422 y no 400, como toda regla de un valor (§5.4; plan R9, `R9.4`): el cuerpo se pudo leer, lo
             que falla es la regla, y así el cliente enseña el motivo junto a su campo.
           content:
@@ -5121,6 +5122,7 @@ components:
         - TENANT_MISMATCH
         - TENANT_NOT_PROVISIONED
         - TENANT_NOT_RESOLVED
+        - TOO_MANY_ITEMS
         - UNKNOWN_TENANT
         - UNSUPPORTED_IMAGE_TYPE
         - UNREADABLE_FEDERATION_URL
@@ -8963,8 +8965,10 @@ components:
       properties:
         thresholds:
           type: array
+          maxItems: 20
           description: |
-            Umbrales de amarillas, **mayores que 0 y estrictamente ascendentes** (si no, **422**). Cada valor es el número de amarillas al
+            Umbrales de amarillas, **mayores que 0 y estrictamente ascendentes**, y **como mucho 20** (`D-171`) —si
+            no, **422**—. Cada valor es el número de amarillas al
             que llega una sanción — el `yellowTo` del tramo correspondiente.
 
             **Lista vacía = sin sanción por acumulación** en esta competición, que es un estado legítimo
@@ -9757,6 +9761,7 @@ components:
         competitionIds:
           type: array
           minItems: 1
+          maxItems: 100
           items:
             type: string
             format: uuid
@@ -9771,6 +9776,9 @@ components:
 
             **Con exactamente un elemento la respuesta es 200**; con dos o más, 202. Una lista **vacía**
             es 400: no significa "todas", significa que el cliente no ha decidido.
+
+            **Como mucho 100 distintas** (`D-171`): más es 400 `TOO_MANY_ITEMS`. Una repetida cuenta una vez, así
+            que `[A, A]` es una sola competición y la respuesta es 200.
 
     IngestionAcceptedResponse:
       type: object

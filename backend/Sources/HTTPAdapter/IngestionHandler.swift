@@ -102,6 +102,20 @@ extension APIHandler {
                              detail: "minItems: 1. Para la temporada vigente entera, omítelo."))))
         }
 
+        // **Y `maxItems`, también aquí** (`D-171`, auditoría 003 · H-128): cada id es un `find` en la fila única de
+        // conexiones de `D-100`. Deduplicada primero —la misma competición dos veces es **una**, y con una sola la
+        // respuesta es 200, no 202— y con tope después.
+        competitionIDs = competitionIDs.map { ids in
+            var seen = Set<CompetitionID>()
+            return ids.filter { seen.insert($0).inserted }
+        }
+        if let competitionIDs, competitionIDs.count > Self.maxCompetitions {
+            return .badRequest(.init(body: .application_problem_plus_json(
+                Self.problem(status: 400, code: .TOO_MANY_ITEMS,
+                             title: "Demasiadas competiciones en `competitionIds`",
+                             detail: "maxItems: \(Self.maxCompetitions); llegaron \(competitionIDs.count) distintas"))))
+        }
+
         // **Sin antirrebote** (§5.6): quien pulsa el botón lo pulsa porque quiere
         // ahora, y una guarda silenciosa le diría que ya está sincronizado sin
         // haber ido a mirar.
@@ -248,6 +262,8 @@ extension APIHandler {
     /// pregunta *«¿desde cuándo falta este partido?»*.
     static let defaultRunLimit = 20
     static let maxRunLimit = 100
+    /// `D-171`: el tope de `competitionIds`. Un club tiene unas pocas por temporada (5 medidas).
+    static let maxCompetitions = 100
 
     struct InvalidUUID: Error { let field: String; let value: String }
 

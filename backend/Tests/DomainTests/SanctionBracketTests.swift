@@ -39,6 +39,15 @@ struct SanctionBracketTests {
             == SanctionBracket(seq: 2, yellowFrom: 6, yellowTo: 6))
     }
 
+    /// El tope (`D-171`, H-128): sin él, una lista de cien mil umbrales congelaba la API de todos los clubes.
+    @Test("veinte umbrales dan veinte tramos; veintiuno, no")
+    func atMostTwentyThresholds() throws {
+        #expect(try SanctionBracket.derive(thresholds: Array(1...20)).count == 20)
+        #expect(throws: DomainError.invalidValue(field: "thresholds", reason: SanctionBracket.tooManyReason)) {
+            try SanctionBracket.derive(thresholds: Array(1...21))
+        }
+    }
+
     /// La única regla que queda una vez el cuerpo son umbrales (`D-51`), con su
     /// campo para que la web enseñe el motivo junto al suyo (enmienda de `R9.4`).
     @Test("unos umbrales que no van de menor a mayor, o con un 0, no dan tramos",

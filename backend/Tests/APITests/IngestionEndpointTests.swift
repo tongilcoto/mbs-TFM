@@ -293,6 +293,39 @@ struct IngestionEndpointTests {
         }
     }
 
+    /// H-128: cada id es un `find`, en la fila única de `D-100`. Con el tope y deduplicados, como mucho cien.
+    @Test("más de 100 competiciones, 400 TOO_MANY_ITEMS (D-171)")
+    func tooManyCompetitionsAreRejected() async throws {
+        try await Self.withSeededClub { app, _, _, _ in
+            try await app.testing().test(
+                .POST, "/v1/ingestion-runs",
+                beforeRequest: { request async throws in
+                    Self.header(&request)
+                    try Self.body(&request, competitionIds: (0...100).map { _ in UUID().uuidString.lowercased() })
+                }
+            ) { response async throws in
+                #expect(response.status == .badRequest)
+                #expect(try Self.decodeProblem(response).code == .TOO_MANY_ITEMS)
+            }
+        }
+    }
+
+    @Test("la misma competición dos veces es una: la pasada se hace y se devuelve (200, D-171)")
+    func aRepeatedCompetitionCountsOnce() async throws {
+        try await Self.withSeededClub { app, _, competitionID, _ in
+            let id = competitionID.raw.uuidString.lowercased()
+            try await app.testing().test(
+                .POST, "/v1/ingestion-runs",
+                beforeRequest: { request async throws in
+                    Self.header(&request)
+                    try Self.body(&request, competitionIds: [id, id])
+                }
+            ) { response async throws in
+                #expect(response.status == .ok)
+            }
+        }
+    }
+
     @Test("una lista vacía no significa «todas»: 400 (D-88)")
     func anEmptySelectionIsRejected() async throws {
         try await Self.withSeededClub { app, _, _, _ in
