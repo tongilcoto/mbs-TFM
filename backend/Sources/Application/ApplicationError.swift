@@ -110,6 +110,10 @@ public enum ApplicationError: Error, Equatable, Sendable {
     /// solo con su código: darle de alta es corregirla.
     case absenceAlreadyOpen(player: String, type: String)
 
+    /// **El id que pone el móvil ya es de otro evento** (`D-173`, enmienda a `D-165`): mismo id, pero otro partido u
+    /// otro equipo —u otro jugador, en tarjetas y convocatorias—. No es un reenvío, es un choque. 409.
+    case idAlreadyUsed(id: String)
+
     /// Ese jugador ya tiene una tarjeta **de ese tipo** en ese partido (§3.5, `D-45`).
     /// 409, solo con su código.
     case cardAlreadyRecorded(player: String, type: String)

@@ -6924,6 +6924,10 @@ como siempre. Corregir (`PUT`, `PATCH`) ya deja lo mismo si se repite; un `DELET
 como hecho; y el reloj ya lo cumple ([D-166], vale la primera). Los cambios llevarán el mismo campo (`AD.4`).
 Descartada una cabecera de «petición ya vista» con su tabla: una pieza más para lo mismo, y más difícil de seguir.
 
+**Enmendada por [D-173]** (2026-12-08, auditoría 003, H-137): *"si ya hay uno con él"* pasa a exigir **el mismo
+partido y equipo** (y jugador en tarjetas y convocatorias). Si no coinciden, es un choque de ids: **409
+`ID_ALREADY_USED`**, en vez de devolver otro evento con 200 y perder el nuevo.
+
 ### D-166 · El reloj del directo guarda la hora real de cada parte (concreta [D-161])
 
 **Lo que lo obligó a decidirse** (2026-12-06, fase «Acta en directo», decisión 4 del plan). El reloj tiene que

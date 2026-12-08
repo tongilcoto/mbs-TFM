@@ -178,6 +178,22 @@ struct AppearanceEndpointTests {
 
     // ── La cabecera del acta ────────────────────────────────────────────────
 
+    /// `D-173` (auditoría 003, H-137): en una convocatoria, el jugador también cuenta.
+    @Test("el id de una convocatoria con otro jugador es 409 ID_ALREADY_USED (D-173)")
+    func aReusedIdIsAClash() async throws {
+        try await Self.withSeededClub(slug: Self.slug) { app, s in
+            let id = UUID().uuidString.lowercased()
+            let first = Self.appearanceJSON(player: s.juan, match: s.played, team: s.cadeteA, status: "convocado_sin_minutos")
+            try await Self.send(app, .POST, "/v1/appearances", json: "{\"id\": \"\(id)\", " + first.dropFirst()) { _ in }
+            let other = Self.appearanceJSON(player: s.pedro, match: s.played, team: s.cadeteA, status: "convocado_sin_minutos")
+            try await Self.send(app, .POST, "/v1/appearances", json: "{\"id\": \"\(id)\", " + other.dropFirst()) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .conflict)
+                #expect(try JSONDecoder().decode(Components.Schemas.Problem.self, from: Data(response.body.readableBytesView)).code == .ID_ALREADY_USED)
+            }
+        }
+    }
+
     @Test("getMatch devuelve el partido, sin fecha de carga ni quitados si no hay acta")
     func getMatchWithoutReport() async throws {
         try await Self.withSeededClub { app, s in

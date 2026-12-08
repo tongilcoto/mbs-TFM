@@ -199,11 +199,17 @@ public struct CreateGoal: Sendable {
     }
 
     /// Con **el id que pone el móvil** (`D-165`): si ya hay un gol con él, también borrado, no se crea otro y se
-    /// devuelve el que hay, sin mirar nada más. Sin id, lo pone el servidor, como siempre.
+    /// devuelve el que hay —si es del mismo partido y equipo (`D-173`); si no, 409—. Sin id, lo pone el servidor, como siempre.
     public func record(id: GoalID?, matchID: MatchID, scoringTeamID: TeamID, _ fields: GoalFields) async throws
         -> Recorded<Goal>
     {
-        if let id, let existing = try await r.goals.findIncludingDeleted(id) { return Recorded(existing, created: false) }
+        if let id, let existing = try await r.goals.findIncludingDeleted(id) {
+            // `D-173`: es el mismo gol si es del mismo partido y del mismo equipo; si no, el id choca.
+            guard existing.matchID == matchID, existing.scoringTeamID == scoringTeamID else {
+                throw ApplicationError.idAlreadyUsed(id: "\(id)")
+            }
+            return Recorded(existing, created: false)
+        }
         // **422 y no 404**: el partido y el equipo llegan en el cuerpo. Un partido
         // entre dos rivales no tiene acta (`D-130`).
         let context = try await r.context(of: matchID) { .referenceNotFound(field: "matchId", id: "\($0)") }

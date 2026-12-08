@@ -95,9 +95,13 @@ public struct CreateSubstitution: Sendable {
     }
 
     /// Con **el id que pone el móvil** (`D-165`): si ya hay un cambio con él, también deshecho, no se crea otro y se
-    /// devuelve el que hay, sin mirar nada más.
+    /// devuelve el que hay —si es del mismo partido y equipo (`D-173`); si no, 409—.
     public func record(_ command: Command) async throws -> Recorded<Substitution> {
         if let id = command.id, let existing = try await r.substitutions.findIncludingDeleted(id) {
+            // `D-173`: el mismo partido y el mismo equipo; si no, el id choca.
+            guard existing.matchID == command.matchID, existing.teamID == command.teamID else {
+                throw ApplicationError.idAlreadyUsed(id: "\(id)")
+            }
             return Recorded(existing, created: false)
         }
         // **422 y no 404**: el partido y el equipo llegan en el cuerpo.

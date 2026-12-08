@@ -46,6 +46,20 @@ struct CardEndpointTests {
         return box.id
     }
 
+    /// `D-173` (auditoría 003, H-137): en una tarjeta, el jugador también cuenta.
+    @Test("el id de una tarjeta con otro jugador es 409 ID_ALREADY_USED (D-173)")
+    func aReusedIdIsAClash() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let id = UUID().uuidString.lowercased()
+            try await Self.send(app, .POST, "/v1/cards", json: Self.cardJSON(s, extra: #""id": "\#(id)""#)) { _ in }
+            try await Self.send(app, .POST, "/v1/cards", json: Self.cardJSON(s, player: s.pedro, extra: #""id": "\#(id)""#)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .conflict)
+                #expect(try JSONDecoder().decode(Components.Schemas.Problem.self, from: Data(response.body.readableBytesView)).code == .ID_ALREADY_USED)
+            }
+        }
+    }
+
     @Test("createCard responde 201 con cada campo de la tarjeta")
     func createReturnsEveryField() async throws {
         try await A.withSeededClub(slug: Self.slug) { app, s in

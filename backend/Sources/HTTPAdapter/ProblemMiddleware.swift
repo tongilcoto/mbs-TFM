@@ -467,6 +467,13 @@ public struct ProblemMiddleware: AsyncMiddleware {
                                detail: "el jugador \(player) ya tiene una ausencia \(type) sin vuelta",
                                base: typeBaseURI, slug: "absence-already-open")
 
+            case .idAlreadyUsed(let id):
+                // 409 (`D-173`): el móvil reutilizó un id. Con 200 se perdía el evento nuevo sin aviso (H-137).
+                return Problem(status: .conflict, code: "ID_ALREADY_USED",
+                               title: "Ese id ya es de otro apunte",
+                               detail: "\(id) es de otro partido, equipo o jugador: no es un reenvío",
+                               base: typeBaseURI, slug: "id-already-used")
+
             case .cardAlreadyRecorded(let player, let type):
                 // 409, solo con su código (§3.5): amarilla y roja sí conviven.
                 return Problem(status: .conflict, code: "CARD_ALREADY_RECORDED",

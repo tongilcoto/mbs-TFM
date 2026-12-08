@@ -62,6 +62,24 @@ struct GoalEndpointTests {
 
     /// Auditoría 003, H-136: el VO contaba caracteres que se ven y el `CHECK` puntos de código; 300 balones eran
     /// 600 puntos y salían en un 500. Y H-133: el `\0` llegaba a Postgres (`D-172`).
+    /// `D-173` (auditoría 003, H-137): con el id de otro gol se devolvía ese otro con 200, y el nuevo se perdía.
+    @Test("el id de un gol con otro equipo es 409 ID_ALREADY_USED; con el mismo partido y equipo, un reenvío (D-173)")
+    func aReusedIdIsAClash() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            let id = try await Self.create(app, Self.goalJSON(s, extra: #""minute": 10"#))
+            try await Self.send(app, .POST, "/v1/goals", json: Self.goalJSON(s, team: s.rival, extra: #""id": "\#(id)", "minute": 77"#)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .conflict)
+                #expect(try JSONDecoder().decode(Components.Schemas.Problem.self, from: Data(response.body.readableBytesView)).code == .ID_ALREADY_USED)
+            }
+            // Un reenvío retocado sigue siendo un reenvío: 200 con lo que había.
+            try await Self.send(app, .POST, "/v1/goals", json: Self.goalJSON(s, extra: #""id": "\#(id)", "minute": 11"#)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .ok)
+            }
+        }
+    }
+
     @Test("un comentario con 300 balones se guarda, y uno con un nulo es 422 (D-172)")
     func commentsCountWhatTheWriterSees() async throws {
         try await A.withSeededClub(slug: Self.slug) { app, s in

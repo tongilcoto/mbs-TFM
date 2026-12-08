@@ -3110,7 +3110,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
           description: |
-            Ese jugador **ya tiene convocatoria en ese partido** (§3.5, `PLAYER_ALREADY_CONVOKED`). Un
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otra convocatoria. Ese jugador **ya tiene convocatoria en ese partido** (§3.5, `PLAYER_ALREADY_CONVOKED`). Un
             jugador hace una sola cosa en un partido; corregir lo apuntado es el `PATCH`, no un segundo
             `POST`.
           content:
@@ -3348,7 +3348,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
           description: |
-            Ese jugador ya tiene una tarjeta **de ese tipo** en ese partido (§3.5, `CARD_ALREADY_RECORDED`).
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otra tarjeta. Ese jugador ya tiene una tarjeta **de ese tipo** en ese partido (§3.5, `CARD_ALREADY_RECORDED`).
             Amarilla y roja sí conviven; una segunda amarilla no es otra fila amarilla, es la expulsión
             (D-45).
           content:
@@ -3550,6 +3550,13 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: |
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otro cambio, de otro partido o equipo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           description: |
             El partido o el equipo no existen (`REFERENCE_NOT_FOUND`), o el equipo no es propio o no juega el
@@ -3907,6 +3914,13 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: |
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otro gol, de otro partido o equipo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           description: |
             Regla de negocio (§5.4):
@@ -5080,6 +5094,7 @@ components:
         - FEDERATION_UNEXPECTED_STATUS
         - FEDERATION_UNREACHABLE
         - GOAL_NOT_FOUND
+        - ID_ALREADY_USED
         - IMAGE_TOO_LARGE
         - INGESTION_FAILED
         - INTERNAL
@@ -7869,7 +7884,8 @@ components:
           description: |
             **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una convocatoria con él,
             también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
-            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
+            cobertura no la duplica. **Si es de otro partido, equipo o jugador, no es un reenvío: 409
+            `ID_ALREADY_USED`** (D-173). Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -8055,7 +8071,8 @@ components:
           description: |
             **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una tarjeta con él,
             también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
-            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
+            cobertura no la duplica. **Si es de otro partido, equipo o jugador, no es un reenvío: 409
+            `ID_ALREADY_USED`** (D-173). Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -8167,7 +8184,8 @@ components:
           format: uuid
           description: |
             **El identificador que pone el móvil** (D-165), opcional. Si ya hay un cambio con él, también
-            deshecho, no se crea otro y se responde **200** con el que hay.
+            deshecho, no se crea otro y se responde **200** con el que hay. **Si es de otro partido o equipo, no
+            es un reenvío: 409 `ID_ALREADY_USED`** (D-173).
         matchId:
           type: string
           format: uuid
@@ -8390,7 +8408,8 @@ components:
           description: |
             **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay un gol con él,
             también borrado, no se crea otro y se responde **200** con el que hay: un reenvío sin
-            cobertura no lo duplica. Sin él, lo pone el servidor, como siempre.
+            cobertura no lo duplica. **Si es de otro partido o equipo, no es un reenvío: 409
+            `ID_ALREADY_USED`** (D-173). Sin él, lo pone el servidor, como siempre.
         matchId:
           type: string
           format: uuid

@@ -231,6 +231,11 @@ public struct CreateAppearance: Sendable {
     /// devuelve la que hay, sin el 409 del jugador ya convocado.
     public func record(_ command: Command) async throws -> Recorded<AppearanceLine> {
         if let id = command.id, let existing = try await r.appearances.findIncludingDeleted(id) {
+            // `D-173`: el mismo partido, equipo y jugador; si no, el id choca.
+            guard existing.matchID == command.matchID, existing.teamID == command.teamID,
+                  existing.playerID == command.playerID else {
+                throw ApplicationError.idAlreadyUsed(id: "\(id)")
+            }
             return Recorded(try await r.line(existing), created: false)
         }
         // **422 y no 404**: el partido, el equipo y el jugador llegan en el cuerpo.
