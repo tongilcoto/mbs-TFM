@@ -38,30 +38,48 @@ public struct ListMatches: Sendable {
         self.opponentClubs = opponentClubs
     }
 
+    /// La consulta, **con su ámbito** (§5.1): la jornada, la competición o el equipo, uno o varios; la temporada
+    /// sola no basta. **Sin ámbito no existe**: el `init` devuelve `nil`, y el adaptador responde 400
+    /// `MISSING_SCOPE` (A-20·H-109).
     public struct Query: Equatable, Sendable {
-        public var roundID: RoundID?
-        public var competitionID: CompetitionID?
-        public var teamID: TeamID?
-        public var seasonID: SeasonID?
-        public var status: MatchStatus?
+        public let roundID: RoundID?
+        public let competitionID: CompetitionID?
+        public let teamID: TeamID?
+        public let seasonID: SeasonID?
+        public let status: MatchStatus?
         /// `order=desc`: del más reciente al más antiguo.
-        public var newestFirst: Bool
-        public var page: Int
-        public var perPage: Int
+        public let newestFirst: Bool
+        public let page: Int
+        public let perPage: Int
 
-        public init(
+        /// **La regla del ámbito, en un solo sitio.**
+        public init?(
             roundID: RoundID? = nil, competitionID: CompetitionID? = nil, teamID: TeamID? = nil,
             seasonID: SeasonID? = nil, status: MatchStatus? = nil, newestFirst: Bool = false,
             page: Int = 1, perPage: Int = 25
         ) {
-            self.roundID = roundID
-            self.competitionID = competitionID
-            self.teamID = teamID
+            guard roundID != nil || competitionID != nil || teamID != nil else { return nil }
+            self.init(
+                unchecked: (roundID, competitionID, teamID), seasonID: seasonID, status: status,
+                newestFirst: newestFirst, page: page, perPage: perPage)
+        }
+
+        /// Sin comprobar: solo para quien ya sabe que trae ámbito.
+        private init(
+            unchecked scope: (RoundID?, CompetitionID?, TeamID?), seasonID: SeasonID?, status: MatchStatus?,
+            newestFirst: Bool, page: Int, perPage: Int
+        ) {
+            (roundID, competitionID, teamID) = scope
             self.seasonID = seasonID
             self.status = status
             self.newestFirst = newestFirst
             self.page = page
             self.perPage = perPage
+        }
+
+        /// Los partidos de una jornada: el ámbito va en el nombre, así que no puede faltar.
+        public static func round(_ id: RoundID, perPage: Int = 25) -> Query {
+            Query(unchecked: (id, nil, nil), seasonID: nil, status: nil, newestFirst: false, page: 1, perPage: perPage)
         }
     }
 
@@ -116,6 +134,7 @@ public struct ListMatches: Sendable {
         } else if let id = query.teamID {
             scoped = try await matches.list(teamID: id)
         } else {
+            // Inalcanzable: una `Query` sin ámbito no se puede construir (A-20·H-109).
             scoped = []
         }
         let filtered = scoped.filter { match in
@@ -163,5 +182,13 @@ public struct ListMatches: Sendable {
         if lhs.kickoff.date != rhs.kickoff.date { return lhs.kickoff.date < rhs.kickoff.date }
         if minutes(lhs) != minutes(rhs) { return minutes(lhs) < minutes(rhs) }
         return lhs.id.raw.uuidString < rhs.id.raw.uuidString
+    }
+}
+
+extension ListMatches {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(clubs: r.clubs, seasons: r.seasons, competitions: r.competitions, rounds: r.rounds, matches: r.matches, standingRows: r.standingRows, teams: r.teams, opponentClubs: r.opponentClubs)
     }
 }

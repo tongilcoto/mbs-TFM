@@ -20,8 +20,7 @@ extension APIHandler {
         }
         let position = input.query.position?.toDomain()
         let roster = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListPlayers(teams: r.teams, seasons: r.seasons, players: r.players,
-                                  profiles: r.playerProfiles)
+            try await ListPlayers(r)
                 .execute(teamID: teamID, seasonID: seasonID, position: position)
         }
         return .ok(.init(body: .json(roster.map { $0.toResponse(photoURL) })))
@@ -42,7 +41,7 @@ extension APIHandler {
                              title: "Jugador desconocido", detail: error.value))))
         }
         let entry = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetPlayer(players: r.players, profiles: r.playerProfiles).execute(id)
+            try await GetPlayer(r).execute(id)
         }
         return .ok(.init(body: .json(entry.toResponse(photoURL))))
     }
@@ -76,9 +75,7 @@ extension APIHandler {
         }
         let (clock, ids) = (self.clock, self.ids)
         let entry = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await CreatePlayer(teams: r.teams, seasons: r.seasons, players: r.players,
-                                   profiles: r.playerProfiles, registrations: r.teamRegistrations,
-                                   clock: clock, ids: ids)
+            try await CreatePlayer(r, clock: clock, ids: ids)
                 .execute(command)
         }
         return .created(.init(body: .json(entry.toResponse(photoURL))))
@@ -104,8 +101,7 @@ extension APIHandler {
             position: body.position?.value1?.toDomain())
         let clock = self.clock
         let entry = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await UpdatePlayer(seasons: r.seasons, players: r.players, profiles: r.playerProfiles,
-                                   clock: clock).execute(id, command)
+            try await UpdatePlayer(r, clock: clock).execute(id, command)
         }
         return .ok(.init(body: .json(entry.toResponse(photoURL))))
     }
@@ -124,7 +120,7 @@ extension APIHandler {
         }
         let clock = self.clock
         try await unitOfWork.withRepositories(actor: actor) { r in
-            try await DeletePlayer(seasons: r.seasons, players: r.players, clock: clock).execute(id)
+            try await DeletePlayer(r, clock: clock).execute(id)
         }
         return .noContent(.init())
     }
@@ -202,10 +198,7 @@ extension APIHandler {
                              detail: "q: desde \(PlayerSearch.minimumLetters) letras"))))
         }
         let matches = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await SearchPlayerProfiles(
-                clubs: r.clubs, teams: r.teams, opponentClubs: r.opponentClubs, seasons: r.seasons,
-                players: r.players, profiles: r.playerProfiles
-            ).execute(search, teamID: teamID, seasonID: seasonID, actor: actor)
+            try await SearchPlayerProfiles(r).execute(search, teamID: teamID, seasonID: seasonID, actor: actor)
         }
         return .ok(.init(body: .json(matches.map { $0.toResponse(photoURL) })))
     }

@@ -24,6 +24,11 @@ public struct APIHandler: APIProtocol {
     /// de siempre: un `Date()` o un `UUID()` escondidos en el adaptador son un
     /// valor que ningún test puede afirmar (§4.3).
     let federationClients: any FederationClientProvider
+
+    /// **La ingesta, ya montada por la raíz de composición** (A-18·H-112): los dos *handlers* que la lanzan
+    /// —el disparador y el enganche— no la construyen. Sin valor por omisión a propósito: un montaje que la
+    /// olvidara perdería en silencio la política del aviso de las duraciones, que es justo lo que H-112 cerró.
+    let ingestion: IngestClubCalendars
     let clock: any Clock
     let ids: any UUIDProvider
     let background: any BackgroundWork
@@ -67,6 +72,7 @@ public struct APIHandler: APIProtocol {
     public init(
         unitOfWork: any TenantUnitOfWork,
         federationClients: any FederationClientProvider,
+        ingestion: IngestClubCalendars,
         clock: any Clock = SystemClock(),
         ids: any UUIDProvider = SystemUUIDProvider(),
         background: any BackgroundWork = DetachedBackgroundWork(),
@@ -82,6 +88,7 @@ public struct APIHandler: APIProtocol {
     ) {
         self.unitOfWork = unitOfWork
         self.federationClients = federationClients
+        self.ingestion = ingestion
         self.clock = clock
         self.ids = ids
         self.background = background
@@ -98,7 +105,7 @@ public struct APIHandler: APIProtocol {
     {
         let actor = try actors.currentActor()
         let club = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetClub(clubs: repositories.clubs).execute(actor: actor)
+            try await GetClub(repositories).execute(actor: actor)
         }
         return .ok(.init(body: .json(club.toResponse())))
     }
@@ -230,7 +237,7 @@ extension APIHandler {
         // El 422 de la invariante rota **lo traduce el middleware** (§5.4): aquí
         // había un `catch` que lo reconstruía igual, campo a campo (`A-14`·H-63).
         let updated = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await UpdateClub(clubs: repositories.clubs)
+            try await UpdateClub(repositories)
                 .execute(actor: actor, command: command)
         }
         return .ok(.init(body: .json(updated.toResponse())))

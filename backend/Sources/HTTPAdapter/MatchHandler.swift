@@ -9,21 +9,9 @@ extension APIHandler {
     public func listMatches(_ input: Operations.listMatches.Input) async throws -> Operations.listMatches.Output {
         let actor = try actors.currentActor()
         let query = input.query
-        // **El ámbito, obligatorio** (§5.1): la temporada sola no basta.
-        guard query.roundId != nil || query.competitionId != nil || query.teamId != nil else {
-            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
-                status: 400, code: .MISSING_SCOPE, title: "Falta el ámbito de los partidos",
-                detail: "Hace falta roundId, competitionId o teamId; seasonId solo acota."))))
-        }
-        // **`page` y `perPage` los comprueba aquí el adaptador**, porque el
-        // generador ignora `minimum` y `maximum` (`D-65`).
         let (page, perPage) = (query.page ?? 1, query.perPage ?? 25)
-        guard page >= 1, (1...100).contains(perPage) else {
-            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
-                status: 400, code: .BAD_REQUEST, title: "Página fuera de rango",
-                detail: "page empieza en 1, y perPage va de 1 a 100."))))
-        }
-        let matchQuery: ListMatches.Query
+        // **El ámbito** lo decide `ListMatches.Query` (§5.1, A-20·H-109); aquí, solo el formato y su 400.
+        let matchQuery: ListMatches.Query?
         do {
             matchQuery = ListMatches.Query(
                 roundID: try query.roundId.map { RoundID(raw: try Self.uuid($0, field: "roundId")) },
@@ -34,13 +22,21 @@ extension APIHandler {
         } catch let error as InvalidUUID {
             return .badRequest(Self.invalidUUID(error))
         }
+        guard let matchQuery else {
+            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
+                status: 400, code: .MISSING_SCOPE, title: "Falta el ámbito de los partidos",
+                detail: "Hace falta roundId, competitionId o teamId; seasonId solo acota."))))
+        }
+        // **`page` y `perPage` los comprueba aquí el adaptador**, porque el
+        // generador ignora `minimum` y `maximum` (`D-65`).
+        guard page >= 1, (1...100).contains(perPage) else {
+            return .badRequest(.init(body: .application_problem_plus_json(Self.problem(
+                status: 400, code: .BAD_REQUEST, title: "Página fuera de rango",
+                detail: "page empieza en 1, y perPage va de 1 a 100."))))
+        }
         // Los 404 de cada ámbito los lanza el caso de uso.
         let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListMatches(
-                clubs: repositories.clubs, seasons: repositories.seasons, competitions: repositories.competitions,
-                rounds: repositories.rounds, matches: repositories.matches, standingRows: repositories.standingRows,
-                teams: repositories.teams, opponentClubs: repositories.opponentClubs
-            ).execute(actor: actor, query: matchQuery)
+            try await ListMatches(repositories).execute(actor: actor, query: matchQuery)
         }
         return .ok(.init(body: .json(.init(
             value1: .init(page: result.page, perPage: result.perPage, total: result.total),

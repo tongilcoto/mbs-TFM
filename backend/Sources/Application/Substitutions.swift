@@ -212,3 +212,11 @@ public struct DeleteSubstitution: Sendable {
         try await minutes?.recalculate(matchID: change.matchID, at: now)
     }
 }
+
+extension SubstitutionRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams, appearances: r.appearances, cards: r.cards, substitutions: r.substitutions)
+    }
+}

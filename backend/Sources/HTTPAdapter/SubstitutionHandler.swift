@@ -17,7 +17,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let changes = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListSubstitutions(repositories: Self.substitutionRepositories(r)).execute(matchID: matchID)
+            try await ListSubstitutions(repositories: SubstitutionRepositories(r)).execute(matchID: matchID)
         }
         return .ok(.init(body: .json(changes.map { $0.toResponse() })))
     }
@@ -44,7 +44,7 @@ extension APIHandler {
         }
         let (clock, ids, durations) = (self.clock, self.ids, self.durations)
         let recorded = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await CreateSubstitution(repositories: Self.substitutionRepositories(r), clock: clock, ids: ids,
+            try await CreateSubstitution(repositories: SubstitutionRepositories(r), clock: clock, ids: ids,
                                          minutes: Self.liveMinutes(r, durations)).record(command)
         }
         // El reenvío del móvil, con un id ya apuntado: 200 con el que había (D-165).
@@ -65,7 +65,7 @@ extension APIHandler {
         }
         let (clock, durations) = (self.clock, self.durations)
         let change = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await UpdateSubstitution(repositories: Self.substitutionRepositories(r), clock: clock,
+            try await UpdateSubstitution(repositories: SubstitutionRepositories(r), clock: clock,
                                          minutes: Self.liveMinutes(r, durations)).execute(id, minute: minute)
         }
         return .ok(.init(body: .json(change.toResponse())))
@@ -80,7 +80,7 @@ extension APIHandler {
         }
         let (clock, durations) = (self.clock, self.durations)
         try await unitOfWork.withRepositories(actor: actor) { r in
-            try await DeleteSubstitution(repositories: Self.substitutionRepositories(r), clock: clock,
+            try await DeleteSubstitution(repositories: SubstitutionRepositories(r), clock: clock,
                                          minutes: Self.liveMinutes(r, durations)).execute(id)
         }
         return .noContent(.init())
@@ -88,15 +88,10 @@ extension APIHandler {
 
     // ── Ayudantes ───────────────────────────────────────────────────────────
 
-    static func substitutionRepositories(_ r: any Repositories) -> SubstitutionRepositories {
-        SubstitutionRepositories(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams,
-                                 appearances: r.appearances, cards: r.cards, substitutions: r.substitutions)
-    }
 
     /// Los minutos del directo al terminar (`AD.4b`), con las duraciones del servidor.
     static func liveMinutes(_ r: any Repositories, _ durations: any MatchDurationSource) -> LiveMinutes {
-        LiveMinutes(clubs: r.clubs, competitions: r.competitions, matches: r.matches, teams: r.teams,
-                    appearances: r.appearances, cards: r.cards, substitutions: r.substitutions, durations: durations)
+        LiveMinutes(r, durations: durations)
     }
 
     /// Un id que no es UUID no es de ningún cambio: el 404 de la ruta.

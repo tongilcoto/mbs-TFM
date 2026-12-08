@@ -21,9 +21,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let stored = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetSanctionBrackets(
-                competitions: repositories.competitions, brackets: repositories.sanctionBrackets
-            ).execute(competitionID: competitionID)
+            try await GetSanctionBrackets(repositories).execute(competitionID: competitionID)
         }
         return .ok(.init(body: .json(stored.map { $0.toResponse() })))
     }
@@ -44,9 +42,7 @@ extension APIHandler {
                              title: "El cuerpo debe ser application/json"))))
         }
         let stored = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ReplaceSanctionBrackets(
-                competitions: repositories.competitions, brackets: repositories.sanctionBrackets
-            ).execute(competitionID: competitionID, thresholds: body.thresholds)
+            try await ReplaceSanctionBrackets(repositories).execute(competitionID: competitionID, thresholds: body.thresholds)
         }
         return .ok(.init(body: .json(stored.map { $0.toResponse() })))
     }

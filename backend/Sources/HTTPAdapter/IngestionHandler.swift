@@ -62,22 +62,10 @@ extension APIHandler {
                              detail: "1..\(Self.maxRunLimit), recibido \(limit)"))))
         }
 
+        // La regla del ámbito —el 404 es de la competición, no de la lista— vive en el caso de uso (A-20·H-102), y
+        // su error lo traduce el middleware (`A-14`·H-63).
         let runs = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            // **El 404 es del ámbito**, no de la lista: una competición sin
-            // pasadas devuelve 200 con array vacío, que es distinto de una
-            // competición que no existe. Sin esta comprobación, pedir la de
-            // otro club daría un 200 mintiendo.
-            //
-            // **Se lanza y lo traduce el middleware** (`A-14`·H-63): aquí había
-            // un `catch` que reconstruía el mismo 404, byte a byte — un segundo
-            // sitio decidiendo el mismo código.
-            guard try await repositories.competitions.find(CompetitionID(raw: competitionID))
-                != nil
-            else {
-                throw ApplicationError.competitionNotFound(id: "\(CompetitionID(raw: competitionID))")
-            }
-            return try await repositories.ingestionRuns.list(
-                competitionID: CompetitionID(raw: competitionID), limit: limit)
+            try await ListIngestionRuns(repositories).execute(competitionID: CompetitionID(raw: competitionID), limit: limit)
         }
         return .ok(.init(body: .json(runs.map { $0.toResponse() })))
     }
@@ -120,9 +108,7 @@ extension APIHandler {
         let scope = IngestionScope(
             seasonID: seasonID, competitionIDs: competitionIDs, minInterval: nil)
 
-        let useCase = IngestClubCalendars(
-            unitOfWork: unitOfWork, federationClients: federationClients,
-            clock: clock, ids: ids, names: names, durations: LoggedMatchDurations(durations, logger: logger))
+        let useCase = ingestion
 
         // **Sin `do/catch`** (`A-14`·H-63): los 404 de la competición y de la
         // temporada y el 501 del club sin adaptador los traduce el middleware.

@@ -34,3 +34,11 @@ public struct ListRounds: Sendable {
         return Listing(rounds: list, currentID: list.current(on: clock.now())?.id)
     }
 }
+
+extension ListRounds {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, clock: any Clock) {
+        self.init(competitions: r.competitions, rounds: r.rounds, clock: clock)
+    }
+}

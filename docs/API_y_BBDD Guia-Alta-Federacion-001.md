@@ -2,7 +2,12 @@
 
 > **Qué es esto.** Lo que hay que escribir para que el backend sincronice con una federación que hoy no
 > soporta: qué funciones implementa el adaptador, con qué datos, qué promete y qué hay que tocar fuera de
-> él. Cubre **las tres ingestas** (calendario, clasificación y goleadores) y **el enganche** de un equipo.
+> él. Cubre **las cuatro pasadas de la ingesta** (calendario, clasificación, goleadores y actas), **el
+> enganche** de un equipo, **la sincronización de su plantilla** y **el casado de jugadores**.
+>
+> **Revisada en la R-1 de la [auditoría 003](../backend/Plan%20de%20auditor%C3%ADa-003.md)** (2026-12-07):
+> se había quedado en los cinco métodos de la R6.14 (H-104) y afirmaba cuatro cosas que el código ya no cumplía
+> (H-122). Los huecos que el núcleo tiene **todavía** ante un conector nuevo están en el §10.
 >
 > **De dónde sale.** De la sospecha 5 del bloque A-9 de la
 > [auditoría 002](../backend/Plan%20de%20auditor%C3%ADa-002.md) (2026-10-04), que recorrió campo a campo la
@@ -44,8 +49,9 @@ El núcleo no habla nunca con la federación: pide un adaptador al **proveedor**
 |---|---|---|
 | `PreviewFederationLink` | `POST /teams/{id}/federation-link/preview`: el administrador pega la URL del calendario | `coordinate(fromCalendarURL:)` → `fetchCalendar` |
 | `LinkTeamToFederation` | `POST /teams/{id}/federation-link`: confirma el enganche y crea temporada, competición e inscripción | `coordinate(fromCalendarURL:)` → `fetchCalendar` |
-| `IngestClubCalendars` | `POST /v1/ingestion-runs`, el comando `ingest` (lo que dispara `launchd`) y el `202` del enganche | Por competición, **en este orden**: `fetchCalendar` → `fetchStandings` (una vez por jornada que toque pedir) → `fetchScorers` |
-| `SyncTeamRoster` (R6.14) | `POST /teams/{id}/registrations/{seasonId}/roster-sync`: «Sincronizar con la Federación» en la plantilla | `fetchTeamRoster`, con el código de la inscripción |
+| `IngestClubCalendars` | `POST /v1/ingestion-runs`, el comando `ingest` (lo que dispara `launchd`) y el `202` del enganche | Por competición, **en este orden**: `fetchCalendar` → `fetchStandings` (una vez por jornada que toque pedir) → `fetchScorers` → **actas** (`IngestMatchReports`, R7.12): `fetchMatchReport` por cada partido debido, `fetchTeamRoster` de los equipos del club sin sincronizar y `matchPlayers` |
+| `SyncTeamRoster` (R6.14) | `POST /teams/{id}/registrations/{seasonId}/roster-sync`: «Sincronizar con la Federación» en la plantilla | `fetchTeamRoster`, con el código de la inscripción, y `matchPlayers` |
+| `ListLeagueScorers` ([D-157]) | `GET /league-scorers`: **una lectura del BFF**, sin red | `matchLeagueScorers` |
 
 El orden de la ingesta importa: la clasificación empareja contra los `Team` que crea el calendario, y por
 eso va detrás.
@@ -57,12 +63,13 @@ eso va detrás.
 | # | Dónde | Qué | ¿Lo avisa el compilador? |
 |---|---|---|---|
 | 1 | `Sources/Domain/FederationCode.swift` | Añadir el caso al `enum` | — |
-| 2 | El mismo fichero, `capabilities` | Declarar sus dos capacidades (§6), **citando el anexo** | **Sí**: `switch` exhaustivo |
+| 2 | El mismo fichero, `capabilities` | Declarar sus **tres** capacidades (§6), **citando el anexo** | **Sí**: `switch` exhaustivo |
 | 3 | `Sources/APIContract/openapi.yaml`, `FederationCode` | Añadir el valor al `enum` del contrato. El *spec* es la fuente de verdad y no se deriva de Swift ([D-25], [D-65]) | **Sí**: `toContract()` en `ClubHandler.swift` no compila sin él |
 | 4 | `Sources/Federation/` | **El adaptador**: un tipo que implemente `FederationClient` (§3), con sus rutas, sus *parsers* y sus conversiones | — |
 | 5 | `Sources/App/FederationCatalog.swift` | Devolver el adaptador nuevo en su caso del `switch` | **Sí**: `switch` exhaustivo |
-| 6 | `Tests/FederationTests/` | Tests de *parser* contra los volcados, del cliente con un transporte falso y un **canario** contra la fuente viva (§8) | — |
-| 7 | `docs/` y `AGENTS.md` | El anexo (paso 0) y su enlace en la tabla de documentación | — |
+| 6 | `backend/duraciones-partido.txt` | **Una línea por modalidad y categoría de la federación** ([D-145], [D-158]): minutos y si su acta apunta todos los cambios. Es dato, no código: se lee en cada pasada | **No.** Sin líneas, el directo y la carga del acta no calculan minutos, **y nada lo avisa** (H-122) |
+| 7 | `Tests/FederationTests/` | Tests de *parser* contra los volcados, del cliente con un transporte falso y un **canario** contra la fuente viva (§8) | — |
+| 8 | `docs/` y `AGENTS.md` | El anexo (paso 0) y su enlace en la tabla de documentación | — |
 
 Lo que **no** hay que tocar, porque ya se deriva solo:
 
@@ -71,11 +78,13 @@ Lo que **no** hay que tocar, porque ya se deriva solo:
   la federación de un club no cambia después de aprovisionarlo.
 - **`provision-tenant`** acepta la federación nueva en cuanto el catálogo del paso 5 devuelve su adaptador.
   Hasta entonces la rechaza (H-93).
-- **Los casos de uso, el Dominio y la persistencia**: si el adaptador cumple el puerto, no cambian.
+- **Los casos de uso, el Dominio y la persistencia**: si el adaptador cumple el puerto, no cambian —**salvo
+  los cuatro huecos del §10**, que hoy obligan a tocar el núcleo si la federación nueva no publica actas o
+  plantillas, vive en otra zona horaria o publica nombres que no son castellanos—.
 
 ---
 
-## 3. Los cinco métodos
+## 3. Los ocho métodos
 
 El adaptador es **sin estado** (Plan §7.2): todo lo que una llamada necesita le llega por parámetro, y
 dos llamadas seguidas no comparten nada. Lo habitual es separar **transporte** (traer el texto) de
@@ -205,16 +214,57 @@ inscripción ([D-101]). En la RFFM, su ficha de equipo ([Anexo RFFM §F.21]).
 
 **Es la de hoy**: si la fuente no dice de qué temporada es —la RFFM no lo dice—, el núcleo solo la pide para
 la temporada en curso. **Sin implementación por defecto**: si la federación no publica plantillas, se declara
-`providesTeamRoster: false` (§6) y el núcleo no llama.
+`providesTeamRoster: false` (§6) y **la sincronización** no llama. **La pasada de actas sí llama** —para los
+equipos del club que nadie ha sincronizado— sin mirar la capacidad, y se traga el error (H-115, §10): el
+adaptador tiene que lanzar algo razonable, no colgarse.
 
 | Campo de cada `FederationRosterPlayer` | Tipo | Qué hace el núcleo con él | Si es `nil` |
 |---|---|---|---|
 | `publishedName` | `String`, **como lo escribe la federación** | Lo enseña el resumen si el nombre no vale | Obligatorio |
 | `fullName` | `String?`, ya como «NOMBRE APELLIDOS», **sin validar** | Lo valida el dominio (`PlayerName`) y casa por él con los perfiles del club | El jugador no se añade, y el resumen lo nombra |
+| `federationPlayerID` | `String?`, su código en la federación | Lo pasa a `matchPlayers` (§3.7), que casa **primero por el código** si la regla del conector lo usa ([D-126]) | Se casa solo por el nombre |
 
-**Sin el código del jugador en la federación**: nunca sirve para casar (decisión 8 del plan R6). Un código que
-no designa ningún equipo es `coordinateNotFound`. **Una lista vacía es una respuesta**, no un error: hay fichas
+Un código que no designa ningún equipo es `coordinateNotFound`. **Una lista vacía es una respuesta**, no un error: hay fichas
 sin jugadores ([Anexo RFFM §F.21]).
+
+### 3.6 `fetchMatchReport(federationMatchID:) async throws -> FederationMatchReport`
+
+**El acta de un partido** ([D-125], R7.11), con el código del partido en la federación
+(`Match.federationMatchID`, que trae el calendario). En la RFFM, la página del acta (el `codacta`).
+
+**Llega en nuestros tipos** ([D-131]): el adaptador traduce los códigos de gol y de tarjeta de su federación,
+y lo que no entiende **no lo adivina**: va a `skipped`. **No casa a nadie ni escribe nada**: eso es de la carga
+(R7.12). **Sin implementación por defecto**, y **sin capacidad que la condicione** (H-115, §10).
+
+| Campo | Qué promete el adaptador | Qué hace el núcleo con él |
+|---|---|---|
+| `isClosed` | `true` solo con el acta firmada. **Un acta sin cerrar es una respuesta**, no un error | Solo carga las cerradas ([D-133]); las demás se cuentan y se piden en la pasada siguiente |
+| `homeTeamFederationID`, `awayTeamFederationID` | Los **mismos** códigos que el calendario (promesa 3) | Comprueba que el acta es de **ese** partido ([D-138]): si no casan, no se carga |
+| `homeScore`, `awayScore` | Nulos mientras no hay marcador | — |
+| `players[]` | Los dos equipos, primero el local; cada uno con `side`, `federationPlayerID`, `publishedName`, `fullName?` (vuelto a «NOMBRE APELLIDOS»), `shirtNumber?`, `isStarter`, `cameOn` / `wentOff` y sus minutos | Casa con `matchPlayers` y escribe la convocatoria ([D-132], [D-133]); con los minutos de los cambios calcula los jugados si la competición lo permite ([D-147], [D-158]) |
+| `goals[]` | `side` = **el equipo al que le suma**: el gol en propia puerta **ya volteado**. `playType` nulo en el gol normal, `penalti` en el de penalti; `ownGoal` aparte | Los casa con los que el club apuntó en directo ([D-167]) |
+| `cards[]` | **Una fila es una sanción** ([D-45]): la doble amarilla como **una** roja con `isSecondYellow`, sin la primera amarilla aparte | — |
+| `skipped[]` | Lo que traía un código no medido | Se cuenta en la pasada; no se escribe |
+
+`coordinateNotFound` si el código no designa ningún acta.
+
+### 3.7 `matchPlayers(_:against:) -> [FederationPlayerMatch]`
+
+**Quién es quién** ([D-126]): con quién de los perfiles del club es cada jugador publicado, en la plantilla o
+en el acta. **Casar es del conector**, porque es quien sabe qué publica su federación (¿trae código de jugador?,
+¿es estable?), y **es puro**: no lee la base ni la red. Devuelve una respuesta por cada publicado, en el mismo
+orden: `byCode`, `byName`, `ambiguousName` o `none`.
+
+Lo normal es **no escribir una regla nueva**, sino elegir una de `FederationPlayerMatching`. La RFFM usa
+*"primero el código; si no casa, el mismo nombre"*, con la salvedad de que un perfil que ya tiene **otro** código
+no entra en el casado por nombre: son dos chavales que se llaman igual.
+
+### 3.8 `matchLeagueScorers(_:against:) -> [FederationPlayerMatch]`
+
+**Quién es de los nuestros en el ranking de goleadores de la liga** ([D-157]). Igual que §3.7, y aparte
+porque la regla **puede ser más estricta**: el ranking está lleno de rivales, y casar por el nombre podría
+darle a un rival el de uno de los nuestros. Lo llama una lectura del BFF (`GET /league-scorers`), así que
+**tiene que ser barato y sin red**.
 
 ---
 
@@ -242,7 +292,7 @@ equivoque de número.
 
 ## 5. Lo que cada adaptador promete
 
-Son las obligaciones que el tipo no puede imponer y que el núcleo da por cumplidas. Las ocho están
+Son las obligaciones que el tipo no puede imponer y que el núcleo da por cumplidas. Las doce están
 también en la cabecera de `FederationClient.swift`.
 
 | # | Promesa | Si no se cumple |
@@ -255,6 +305,10 @@ también en la cabecera de `FederationClient.swift`.
 | 6 | **El ranking de goleadores es completo**: todo el que ha marcado, sin *top-N*. Si la fuente pagina, el adaptador junta las páginas | La guarda de H-53 da por hecho que el total no baja nunca. Con un *top-N*, quien sale del corte **se retira** de la tabla o la pasada falla cada semana. **La FCF incumple esta premisa** (su lista es un *top*-50), y la propia guarda lo avisa: hay que revisarla antes de reutilizarla |
 | 7 | **Dentro de una competición, un equipo lleva el mismo `federationTeamID` toda la temporada.** Entre temporadas **no** se exige nada: el número es la plaza del club en la división, y la letra del club puede pasar a otro número ([D-101], [Anexo FCF §C.13]) | El enganche apunta un código que deja de salir: la pasada no reconoce al equipo propio y lo da de alta como rival |
 | 8 | **La jornada de descanso se marca con `isRestDay`** ([D-114]). Si la fuente empareja al que descansa con un equipo ficticio (la RFFM: «Equipo Casa/Fuera (No asignado)», con un código negativo, `-1` o el que toque en cada grupo), el adaptador lo reconoce y marca ese partido; si la fuente no publica el descanso, no hay nada que marcar. **Es condición para integrar un conector nuevo** | La racha cuenta jornadas y el descanso es una de ellas: sin la marca, el descanso no sale en la racha ni en el próximo partido, y nada lo avisa |
+| 9 | **La plantilla es la de hoy, y vacía es una respuesta** (§3.5) | Una ficha sin jugadores como error deja sin sincronizar un equipo que la tiene vacía de verdad |
+| 10 | **El acta llega en nuestros tipos** (§3.6): códigos traducidos, propia puerta volteada, doble amarilla como una roja, lo no entendido a `skipped` | Goles que suman al equipo equivocado, dos sanciones donde hubo una, o un tipo inventado |
+| 11 | **Un acta sin cerrar es una respuesta**, no un error (§3.6) | Cada pasada anterior a la firma apunta un fallo, y el acta se ve rota cuando solo es pronto |
+| 12 | **Casar es puro** (§3.7, §3.8): sin base ni red, y con una regla de `FederationPlayerMatching` | `GET /league-scorers` se vuelve lento o depende de la federación; dos conectores casan distinto sin que se vea |
 
 ---
 
@@ -266,7 +320,10 @@ Se declaran en `FederationCode.capabilities`, **con la sección del anexo que la
 |---|---|---|
 | `providesRoundStandings` | La fuente sirve la clasificación **de cualquier jornada pasada** | …pide solo la jornada que toca y calcula las anteriores a partir de `Match` ([D-15], [D-55]). Sigue habiendo dato oficial en régimen estacionario |
 | `providesScorers` | La fuente publica el ranking de goleadores | …no llama a `fetchScorers`, no hay *fallback* posible ([D-09]), y la app oculta la pantalla de goleadores |
-| `providesTeamRoster` | La fuente publica la plantilla de cada equipo ([D-120]) | …no llama a `fetchTeamRoster`, responde 422 a la sincronización, y la web no enseña el botón: la plantilla se hace a mano |
+| `providesTeamRoster` | La fuente publica la plantilla de cada equipo ([D-120]) | …responde 422 a la sincronización, y la web no enseña el botón: la plantilla se hace a mano. **Pero la pasada de actas llama a `fetchTeamRoster` igual** (H-115, §10) |
+
+**No hay capacidad para el acta** (H-115): una federación que no publique actas no puede decirlo, y la pasada
+las pediría todas en cada vuelta. Ver §10.
 
 La segunda llega a las apps por `ClubResponse.federationProvidesScorers`, y **deciden con ella qué
 pantalla enseñar**. Por eso `provision-tenant` no da de alta un club de una federación sin adaptador (H-93).
@@ -311,10 +368,31 @@ no el adaptador.
 
 ## 9. Lo que el adaptador NO hace
 
-- **Persistir o emparejar.** Eso es del núcleo (§3.7, `MatchingChain`).
+- **Persistir.** Ni siquiera lo que casa: devuelve con quién es cada uno, y escribe el núcleo.
+- **Emparejar partidos y equipos.** Eso es del núcleo (`MatchingChain`). Casar **jugadores** sí es del
+  conector (§3.7, §3.8), y por eso es puro.
 - **Decidir si una llamada sirve.** Eso lo decide el núcleo con las capacidades del Dominio.
 - **Reordenar, numerar o recalcular.** Ni el ranking, ni los puntos, ni el orden de la clasificación.
 - **Inventar** un valor que la fuente no dio: ni un nombre, ni un `0`, ni una temporada, ni un rótulo.
 - **Guardar estado** entre llamadas.
 - **Transportar un campo que nadie lee.** La regla de F6-bis tiene dos excepciones declaradas,
   `currentRound` y `venueCode`, que tienen lector previsto (H-95).
+
+---
+
+## 10. Lo que el núcleo todavía no sabe preguntar a un conector
+
+La [auditoría 003](../backend/Plan%20de%20auditor%C3%ADa-003.md) hizo el alta **en papel** de una federación
+inventada (A-23) y encontró cuatro cosas que **no se pueden declarar** desde el conector. Están abiertas, con
+dueño **antes del segundo conector**; si la federación nueva cae en alguna, el alta toca el núcleo:
+
+| Si la federación nueva… | Qué pasa hoy | Hallazgo |
+|---|---|---|
+| **No publica actas** | No hay capacidad: la pasada pide cada partido debido, en cada vuelta, y lo apunta como ilegible | H-115 |
+| **No publica plantillas** | La sincronización lo respeta; la pasada de actas no, y se traga el error | H-115 |
+| **Vive en otra zona horaria** (las dos canarias) | El núcleo lee las horas en `Europe/Madrid`: apertura del acta, directo y cambio de temporada, una hora movidos | H-105 |
+| **Publica nombres que no son castellanos** (catalán, gallego, euskera) | El diccionario de nombres castellanos se aplica igual: «RAMON» se guardaría «RAMÓN» | H-121 |
+
+La promesa 8 (`isRestDay`), en cambio, **la exige el compilador** desde la R-6 de la auditoría 003: el `init` de
+`FederationMatch` ya no tiene valor por omisión, así que un adaptador que no decida sobre el descanso no compila
+(H-116).

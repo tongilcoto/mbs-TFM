@@ -297,6 +297,15 @@ public struct ProvisionTenantCommand: AsyncCommand {
         guard let sql = app.db(.control) as? any SQLDatabase else {
             throw TenancyError.notASQLDatabase
         }
+        // 0 · **el club del Dominio, antes de crear nada** (A-17·H-103). Antes la fila se escribía con las cadenas
+        //     tal cual al final, y un slug o un nombre que el Dominio no admite daban un club que **existía y no se
+        //     podía leer** (`FluentClubRepository` sí valida al leer). Construirlo aquí hace que falle sin dejar ni
+        //     schema ni registro.
+        let now = Date()
+        let club = try Club(
+            id: ClubID(raw: UUID()), name: name, shortName: shortName, slug: try Slug(slug),
+            federation: federation, createdAt: now, updatedAt: now)
+
         // 1 · el schema
         try await sql.raw("CREATE SCHEMA IF NOT EXISTS \(ident: schemaName)").run()
 
@@ -315,14 +324,9 @@ public struct ProvisionTenantCommand: AsyncCommand {
         //     no se toca — su contenido se edita por `PATCH /club`, no repitiendo
         //     la provisión.
         try await TenantRouting.withSearchPath(schemaName, on: app.db(.control)) { database in
-            let alreadySeeded = try await ClubRecord.query(on: database).first() != nil
-            guard !alreadySeeded else { return }
-            let record = ClubRecord()
-            record.name = name
-            record.shortName = shortName
-            record.slug = slug
-            record.federation = federation.rawValue
-            try await record.save(on: database)
+            let clubs = FluentClubRepository(database: database)
+            guard try await clubs.current() == nil else { return }
+            try await clubs.insert(club)
         }
     }
 

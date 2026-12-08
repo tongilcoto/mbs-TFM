@@ -38,14 +38,13 @@ extension APIHandler {
         } catch let error as InvalidUUID {
             return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
         }
-        // **El ámbito, obligatorio** (§5.1): una de las cuatro puertas.
-        guard filter.hasScope else {
+        // **El ámbito** lo decide `ListGoals.Scope` (§5.1, A-20·H-109); aquí, solo su 400.
+        guard let scope = ListGoals.Scope(filter) else {
             return badRequest(.MISSING_SCOPE, "Falta el ámbito de los goles",
                               "Hace falta matchId, scoringTeamId, concedingTeamId o scorerPlayerId.")
         }
         let result = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListGoals(matches: r.matches, teams: r.teams, players: r.players, seasons: r.seasons,
-                                goals: r.goals).execute(filter, page: page, perPage: perPage)
+            try await ListGoals(r).execute(scope, page: page, perPage: perPage)
         }
         return .ok(.init(body: .json(.init(
             value1: .init(page: result.page, perPage: result.perPage, total: result.total),
@@ -56,7 +55,7 @@ extension APIHandler {
         let actor = try actors.currentActor()
         guard let id = Self.goalID(input.path.goalId) else { return .notFound(Self.goalNotFound(input.path.goalId)) }
         let goal = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetGoal(goals: r.goals).execute(id)
+            try await GetGoal(r).execute(id)
         }
         return .ok(.init(body: .json(goal.toResponse())))
     }
@@ -82,7 +81,7 @@ extension APIHandler {
         }
         let (clock, ids) = (self.clock, self.ids)
         let recorded = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await CreateGoal(repositories: Self.goalRepositories(r), clock: clock, ids: ids)
+            try await CreateGoal(repositories: GoalRepositories(r), clock: clock, ids: ids)
                 .record(id: goalID, matchID: matchID, scoringTeamID: teamID, fields)
         }
         // El reenvío del móvil, con un id ya apuntado: 200 con el que había (D-165).
@@ -110,7 +109,7 @@ extension APIHandler {
         // **El gol entero**: lo que no llega queda vacío (R7.17).
         let clock = self.clock
         let goal = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await UpdateGoal(repositories: Self.goalRepositories(r), clock: clock).execute(id, fields)
+            try await UpdateGoal(repositories: GoalRepositories(r), clock: clock).execute(id, fields)
         }
         return .ok(.init(body: .json(goal.toResponse())))
     }
@@ -119,17 +118,13 @@ extension APIHandler {
         let actor = try actors.currentActor()
         guard let id = Self.goalID(input.path.goalId) else { return .notFound(Self.goalNotFound(input.path.goalId)) }
         try await unitOfWork.withRepositories(actor: actor) { r in
-            try await DeleteGoal(repositories: Self.goalRepositories(r)).execute(id)
+            try await DeleteGoal(repositories: GoalRepositories(r)).execute(id)
         }
         return .noContent(.init())
     }
 
     // ── Ayudantes ───────────────────────────────────────────────────────────
 
-    static func goalRepositories(_ r: any Repositories) -> GoalRepositories {
-        GoalRepositories(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams,
-                         players: r.players, goals: r.goals)
-    }
 
     static func goalFields(
         scorer: String?, assist: String?, assisted: Bool?, minute: Int?, zone: Components.Schemas.GoalZone?,

@@ -109,3 +109,11 @@ public struct ListTeamReinforcements: Sendable {
 func spanishOrderKey(_ name: String) -> String {
     name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
 }
+
+extension ListTeamReinforcements {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(clubs: r.clubs, seasons: r.seasons, teams: r.teams, opponentClubs: r.opponentClubs, registrations: r.teamRegistrations, players: r.players, profiles: r.playerProfiles, appearances: r.appearances, matches: r.matches, rounds: r.rounds)
+    }
+}

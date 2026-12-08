@@ -795,12 +795,11 @@ struct IngestionEndpointTests {
             // este test mediría otra cosa: un `POST` que falla **antes** de
             // responder, que es un caso mejor y no el que `H-27` describe.
             let spy = LogSpy()
-            let handler = APIHandler(
+            let handler = Self.handler(
                 unitOfWork: CollapsingUnitOfWork(
                     inner: FluentTenantUnitOfWork(controlDatabase: app.db(.control)),
                     collapse: Collapse(failsFromScope: 3)),
                 federationClients: StubProvider(failing: false),
-                clock: FixedClock(instant: Self.syncInstant),
                 background: InlineBackgroundWork(),
                 logger: Logger(label: "test") { _ in CapturingLogHandler(spy: spy) })
 
@@ -841,13 +840,12 @@ struct IngestionEndpointTests {
             // antes de esto la bandera se tiraba sin leerla.
             let collapse = Collapse()
             let spy = LogSpy()
-            let handler = APIHandler(
+            let handler = Self.handler(
                 unitOfWork: CollapsingUnitOfWork(
                     inner: FluentTenantUnitOfWork(controlDatabase: app.db(.control)),
                     collapse: collapse),
                 federationClients: CollapsingProvider(
                     collapse: collapse, fetches: Collapse(failsFromScope: 2)),
-                clock: FixedClock(instant: Self.syncInstant),
                 background: InlineBackgroundWork(),
                 logger: Logger(label: "test") { _ in CapturingLogHandler(spy: spy) })
 
@@ -1078,11 +1076,25 @@ extension IngestionEndpointTests {
     }
 
     static func handler(background: any BackgroundWork, app: Application) -> APIHandler {
-        APIHandler(
+        handler(
             unitOfWork: FluentTenantUnitOfWork(controlDatabase: app.db(.control)),
-            federationClients: StubProvider(failing: false),
-            clock: FixedClock(instant: Self.syncInstant),
-            background: background)
+            federationClients: StubProvider(failing: false), background: background)
+    }
+
+    /// El `APIHandler` **y su ingesta con las mismas piezas** —la misma unidad de trabajo, el mismo proveedor, el
+    /// mismo reloj y el mismo `Logger`—, montada por `IngestionWiring` como en producción (A-18·H-112).
+    static func handler(
+        unitOfWork: any TenantUnitOfWork, federationClients: any FederationClientProvider,
+        background: any BackgroundWork, logger: Logger = Logger(label: "ingestion")
+    ) -> APIHandler {
+        let clock = FixedClock(instant: Self.syncInstant)
+        return APIHandler(
+            unitOfWork: unitOfWork, federationClients: federationClients,
+            ingestion: IngestionWiring.ingestClubCalendars(
+                unitOfWork: unitOfWork, federationClients: federationClients, clock: clock,
+                ids: SystemUUIDProvider(), names: FixedNameDictionary(nil), durations: FixedMatchDurations(nil),
+                logger: logger),
+            clock: clock, background: background, logger: logger)
     }
 
     static func trigger(

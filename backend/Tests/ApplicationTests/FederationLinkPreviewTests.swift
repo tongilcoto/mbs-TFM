@@ -111,7 +111,7 @@ struct FederationLinkPreviewTests {
                         away: teamRef("3349087", "C.D. GALAPAGAR 'B'"),
                         homeScore: nil, awayScore: nil,
                         date: instant("2025-09-13"), kickoff: nil,
-                        venue: nil, venueCode: nil)
+                        venue: nil, venueCode: nil, isRestDay: false)
                 ])
             ])
     }
@@ -472,7 +472,7 @@ struct FederationLinkPreviewTests {
                     away: Self.teamRef(nil, "C.D. EL ESCORIAL"),
                     homeScore: nil, awayScore: nil,
                     date: Self.instant("2025-09-13"), kickoff: nil,
-                    venue: nil, venueCode: nil)
+                    venue: nil, venueCode: nil, isRestDay: false)
             ]),
             FederationRound(number: 2, matches: [
                 FederationMatch(
@@ -481,7 +481,7 @@ struct FederationLinkPreviewTests {
                     away: Self.teamRef("3349086", "C.D. EJEMPLO 'A'"),
                     homeScore: nil, awayScore: nil,
                     date: Self.instant("2025-09-20"), kickoff: nil,
-                    venue: nil, venueCode: nil)
+                    venue: nil, venueCode: nil, isRestDay: false)
             ])
         ])
 
@@ -531,7 +531,7 @@ struct FederationLinkPreviewTests {
                     home: ref("819", "A"), away: ref("820", "B"),
                     homeScore: nil, awayScore: nil,
                     date: Self.instant("2026-09-13"), kickoff: nil,
-                    venue: nil, venueCode: nil)
+                    venue: nil, venueCode: nil, isRestDay: false)
             ])
         ])
 

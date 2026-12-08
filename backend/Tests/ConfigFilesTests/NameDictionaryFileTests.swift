@@ -3,11 +3,11 @@ import Domain
 import Foundation
 import Testing
 
-@testable import Storage
+@testable import ConfigFiles
 
 /// El diccionario de nombres en su fichero (`D-123`; enmienda de R6.19), **sin Docker**: el del repositorio, que es el
 /// que usa el servidor, y ficheros temporales para lo que pasa cuando se cambia o falta.
-@Suite("Storage · R6.19 · el diccionario de nombres en un fichero")
+@Suite("ConfigFiles · R6.19 · el diccionario de nombres en un fichero")
 struct NameDictionaryFileTests {
 
     /// `backend/diccionario-nombres.txt`, buscado desde este fichero: no depende de dónde se lancen las pruebas.

@@ -16,24 +16,24 @@ extension APIHandler {
             .badRequest(.init(body: .application_problem_plus_json(
                 Self.problem(status: 400, code: code, title: title, detail: detail))))
         }
-        // **El ámbito, obligatorio**: el partido, el jugador o los dos (`D-47`); `teamId`,
-        // solo con el partido.
-        guard query.matchId != nil || query.playerId != nil, query.teamId == nil || query.matchId != nil else {
-            return badRequest(.MISSING_SCOPE, "Falta el ámbito de las tarjetas",
-                              "Hace falta matchId, playerId o los dos; teamId va con matchId.")
-        }
-        let (matchID, playerID, teamID): (MatchID?, PlayerID?, TeamID?)
+        // **El ámbito** lo decide `ListCards.Scope` (`D-47`, A-20·H-109); aquí, solo el formato y su 400.
+        let scope: ListCards.Scope?
         do {
-            matchID = try query.matchId.map { MatchID(raw: try Self.uuid($0, field: "matchId")) }
-            playerID = try query.playerId.map { PlayerID(raw: try Self.uuid($0, field: "playerId")) }
-            teamID = try query.teamId.map { TeamID(raw: try Self.uuid($0, field: "teamId")) }
+            scope = ListCards.Scope(
+                matchID: try query.matchId.map { MatchID(raw: try Self.uuid($0, field: "matchId")) },
+                playerID: try query.playerId.map { PlayerID(raw: try Self.uuid($0, field: "playerId")) },
+                teamID: try query.teamId.map { TeamID(raw: try Self.uuid($0, field: "teamId")) })
         } catch let error as InvalidUUID {
             return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
         }
+        guard let scope else {
+            return badRequest(.MISSING_SCOPE, "Falta el ámbito de las tarjetas",
+                              "Hace falta matchId, playerId o los dos; teamId va con matchId.")
+        }
         let type = query._type?.toDomain()
         let cards = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListCards(matches: r.matches, teams: r.teams, players: r.players, cards: r.cards)
-                .execute(matchID: matchID, playerID: playerID, teamID: teamID, type: type)
+            try await ListCards(r)
+                .execute(scope, type: type)
         }
         return .ok(.init(body: .json(cards.map { $0.toResponse() })))
     }
@@ -42,7 +42,7 @@ extension APIHandler {
         let actor = try actors.currentActor()
         guard let id = Self.cardID(input.path.cardId) else { return .notFound(Self.cardNotFound(input.path.cardId)) }
         let card = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await GetCard(cards: r.cards).execute(id)
+            try await GetCard(r).execute(id)
         }
         return .ok(.init(body: .json(card.toResponse())))
     }
@@ -67,7 +67,7 @@ extension APIHandler {
         }
         let (clock, ids) = (self.clock, self.ids)
         let recorded = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await CreateCard(repositories: Self.cardRepositories(r), clock: clock, ids: ids).record(command)
+            try await CreateCard(repositories: CardRepositories(r), clock: clock, ids: ids).record(command)
         }
         // El reenvío del móvil, con un id ya apuntado: 200 con la que había (D-165).
         guard recorded.created else { return .ok(.init(body: .json(recorded.value.toResponse()))) }
@@ -91,7 +91,7 @@ extension APIHandler {
                                          minute: body.minute, comment: body.comment)
         let clock = self.clock
         let card = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await UpdateCard(repositories: Self.cardRepositories(r), clock: clock).execute(id, command)
+            try await UpdateCard(repositories: CardRepositories(r), clock: clock).execute(id, command)
         }
         return .ok(.init(body: .json(card.toResponse())))
     }
@@ -100,17 +100,13 @@ extension APIHandler {
         let actor = try actors.currentActor()
         guard let id = Self.cardID(input.path.cardId) else { return .notFound(Self.cardNotFound(input.path.cardId)) }
         try await unitOfWork.withRepositories(actor: actor) { r in
-            try await DeleteCard(repositories: Self.cardRepositories(r)).execute(id)
+            try await DeleteCard(repositories: CardRepositories(r)).execute(id)
         }
         return .noContent(.init())
     }
 
     // ── Ayudantes ───────────────────────────────────────────────────────────
 
-    static func cardRepositories(_ r: any Repositories) -> CardRepositories {
-        CardRepositories(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams,
-                         players: r.players, cards: r.cards)
-    }
 
     /// Un id que no es UUID no es de ninguna tarjeta: el 404 de la ruta.
     static func cardID(_ raw: String) -> CardID? {

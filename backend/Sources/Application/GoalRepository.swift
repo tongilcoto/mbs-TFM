@@ -45,9 +45,4 @@ public struct GoalFilter: Equatable, Sendable {
         self.playType = playType
         self.goalkeeper = goalkeeper
     }
-
-    /// Si trae alguna de las cuatro puertas: sin ninguna, 400.
-    public var hasScope: Bool {
-        matchID != nil || scoringTeamID != nil || concedingTeamID != nil || scorer != nil
-    }
 }

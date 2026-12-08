@@ -876,6 +876,6 @@ struct FederationLinkTests {
             home: Fixture.teamRef("3349086", "C.D. EJEMPLO 'A'"),
             away: Fixture.teamRef("3349087", "C.D. GALAPAGAR 'B'"),
             homeScore: nil, awayScore: nil, date: date, kickoff: nil,
-            venue: nil, venueCode: nil)
+            venue: nil, venueCode: nil, isRestDay: false)
     }
 }

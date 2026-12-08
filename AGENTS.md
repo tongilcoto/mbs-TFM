@@ -301,7 +301,7 @@ LLD (`D-25`).
 Cada cierre escribe su detalle en su plan y su lección al final de este fichero, y **eso no basta**: la auditoría
 002 (`A-8`·H-51) encontró *"F10 en curso"* cuatro secciones por encima de *"F10 entregada"*, y el README parado
 en F8 con seis cifras viejas. La deriva cae siempre en lo que el cierre no tiene delante, así que el cierre no se
-da por hecho sin estos cinco pasos:
+da por hecho sin estos seis pasos:
 
 1. **El recuento, medido y no copiado**: `REQUIRE_DB=1 swift test --xunit-output /tmp/x.xml`, y el total
    **leído del XML** (`grep -c '<testcase ' /tmp/x-swift-testing.xml`), no de la línea de resumen (H-07).
@@ -314,6 +314,13 @@ da por hecho sin estos cinco pasos:
    que se tocaron: `grep -rn "<cifra vieja>" AGENTS.md backend/*.md docs/ backend/Sources backend/Tests`. Sirve para
    tests, migraciones, operaciones del `filter`, motivos de `IngestionSkip.Reason`, códigos `Problem` afirmados…
    Una cifra que va acompañada de *"los N que faltan"* se mueve **con** ella.
+6. **Si la fase tocó el puerto de federación, o lee algo que publica la federación** (un fichero de datos por
+   federación, una regla sobre nombres u horas…): la **cabecera de `FederationClient.swift`** (quién llama y las
+   promesas), la **[guía de alta](./docs/API_y_BBDD%20Guia-Alta-Federacion-001.md)** (sus métodos, sus pasos y su
+   §10), el **catálogo de capacidades** de `FederationCode`, y la pregunta *¿vale para cualquier federación, o
+   solo para la RFFM?*. La auditoría 003 (A-19, A-23) encontró cinco hallazgos con esta misma causa: tres métodos
+   que escribieron sus promesas solo en su comentario, una capacidad que nadie declaró y dos datos de la RFFM
+   convertidos en regla del núcleo (H-104, H-105, H-115, H-121, H-122).
 
 Las cifras de un registro fechado (*"Hecho el …: 537 → 539 tests"*) **no se tocan**: son historia y son
 correctas. Lo que se actualiza es lo que dice *"hoy"*.
@@ -389,12 +396,18 @@ al montar `launchd`. Su último bloque, A-9, dejó la
 [guía de alta de una federación nueva](./docs/API_y_BBDD%20Guia-Alta-Federacion-001.md), con las siete
 promesas que el puerto no puede imponer (la séptima, de `D-101`).
 Y la [auditoría 003](./backend/Plan%20de%20auditor%C3%ADa-003.md), **perspectiva 1 cerrada el 2026-12-07** con
-**1.551 tests**: la frontera HTTP es delgada y uniforme, el Dominio es rico, `Persistence` es un adaptador y la
+**1.554 tests**: la frontera HTTP es delgada y uniforme, el Dominio es rico, `Persistence` es un adaptador y la
 ingesta es un caso de uso con tres conductores. **Cero S1.** Los cuatro S2 son tres de agnosticismo —la hora de
 Madrid en el Dominio (H-105), las actas y plantillas sin capacidad declarada (H-115) y el diccionario castellano
 aplicado a cualquier federación (H-121), con dueño *antes del segundo conector*— y `Tenancy` mezclando el
 middleware con el enrutado (H-106), *antes de la auth*. Lo que bloquea la perspectiva 2 está en su nota de
 cierre de A-23.
+**Y su ronda de arreglos, cerrada el 2026-12-08** (rama `feature/auditoria-3-fixes`, §9 del plan): nueve
+arreglos (R-1 … R-9) que cierran once hallazgos —toda la puerta de la perspectiva 2 y los baratos—, con
+**1.570 tests**. Lo que más se nota al trabajar: **un `import` sin declarar es ahora un error de compilación**
+(`DeclaredImportsPlugin`); **la ingesta se monta en `App/IngestionWiring`**; y **el ámbito de una lista es un
+tipo** que no se construye sin él (LLD §5.5). Quedan, cada uno con su dueño: H-106 (antes de la auth), H-105,
+H-115 y H-121 (antes del segundo conector) y H-114 (con el despliegue).
 Y **`launchd` está montado** ([su plan](./backend/Plan%20launchd-001.md), 2026-10-11): la ingesta corre sola
 en el Mac contra la base de desarrollo, con un binario instalado desde un commit (H-85) y un aviso cuando
 falla (H-59). La medida del `null` y su reintento (H-92) quedan **aplazados al despliegue**. Y una lección
@@ -493,11 +506,13 @@ Run ─► App ─┬─► HTTPAdapter ─┬─► APIContract   (tipos genera
             ├─► Persistence ────► Application
             ├─► Federation ─────► Application   (adaptadores RFFM / FCF)
             ├─► Storage ────────► Application   (el almacén de fotos, D-115)
+            ├─► ConfigFiles ────► Application   (los ficheros en caliente, D-145 y D-123)
             ├─► Imaging ────────► Application   (el saneado de la foto, D-116)
             ├─► Tenancy
             └─► Application ────► Domain        (Domain no depende de nada)
 
 APIContract ◄── EnumNamesPlugin ─► EnumNamesTool ─► EnumNamesCore   (al compilar: los nombres, D-109)
+todos       ◄── DeclaredImportsPlugin                                (al compilar: cada import, declarado; H-101)
 ```
 
 **`Federation` cuelga de `App` desde F6**, y hasta entonces no colgaba: de F2 a F5 lo mantuvo en el grafo de
@@ -507,12 +522,16 @@ APIContract ◄── EnumNamesPlugin ─► EnumNamesTool ─► EnumNamesCore 
 | Target | Capa (§2.2) | Qué contiene |
 |---|---|---|
 | `Domain` | Dominio | Entidades, *Value Objects*, catálogo de federaciones y **las dos mitades de §3.7**: la política de *upsert* (F3) y la **cadena de emparejamiento** (F4). F5 añade las cuatro entidades de la **salida** de la ingesta —`Round`, `OpponentClub`, `Team`, `Match`— y `IngestionRun`. F7, `StandingRow` y `StandingTable`, el *fallback* calculado de `D-15`. F8, `LeagueScorer` — con eso la salida de la ingesta está **completa**. **Sin** `import Vapor/Fluent` |
-| `Application` | Aplicación | Casos de uso y **puertos** (`ClubRepository`, `TenantUnitOfWork`, `FederationClientProvider`). F6 añade `IngestClubCalendars`: **el recorrido de un club**, con sus reglas de alcance y de fallo. F7 añade `StandingsSyncPlan` —qué jornadas entran y de dónde sale cada una— y `IngestStandings`, cuya **unidad es la jornada** y no la competición. F8 añade `IngestScorers`, cuya unidad **vuelve a ser la competición** (§3.2) y que es la única pasada con una operación de **retirada** (`D-94`). F10 añade al puerto de federación **la inversa de la coordenada** —leer la URL que el administrador pega—, que es su **única operación que no habla con la fuente** (`D-97`)— y los **dos casos de uso del enganche** (`PreviewFederationLink`, `LinkTeamToFederation`), con `TeamRegistrationRepository` y `TeamRepository.find(_:)` como puertos nuevos |
+| `Application` | Aplicación | Casos de uso y **puertos** (`ClubRepository`, `TenantUnitOfWork`, `FederationClientProvider`). F6 añade `IngestClubCalendars`: **el recorrido de un club**, con sus reglas de alcance y de fallo. F7 añade `StandingsSyncPlan` —qué jornadas entran y de dónde sale cada una— y `IngestStandings`, cuya **unidad es la jornada** y no la competición. F8 añade `IngestScorers`, cuya unidad **vuelve a ser la competición** (§3.2) y que es la única pasada con una operación de **retirada** (`D-94`). F10 añade al puerto de federación **la inversa de la coordenada** —leer la URL que el administrador pega—, que es su **única operación que no habla con la fuente** (`D-97`)— y los **dos casos de uso del enganche** (`PreviewFederationLink`, `LinkTeamToFederation`), con `TeamRegistrationRepository` y `TeamRepository.find(_:)` como puertos nuevos. **Un fichero por recurso**, con sus casos de uso dentro (`Goals.swift`: listar, leer, crear, cambiar, borrar); **el de un solo caso de uso, con su nombre** (`GetRound.swift`, `GetMatch.swift`). Hasta la R5 era un fichero por caso de uso, y las dos formas conviven (auditoría 003, H-118) |
 | `APIContract` | — | Generado del *spec* por el plugin. **No se edita a mano**. Desde `D-109`, también los nombres en español de cada lista (`displayName`), que escribe `EnumNamesPlugin` desde `x-enum-names` |
 | `EnumNamesCore` · `EnumNamesTool` · `EnumNamesPlugin` | Herramienta de compilación | `D-109`: leen el *spec* y la configuración del generador (con Yams) y escriben los nombres de las listas en `APIContract`; paran la compilación si falta o sobra un nombre, o si una lista no está en `filter.schemas`. No viajan al binario |
 | `HTTPAdapter` | Adaptador primario | Conforma el `APIProtocol` generado; mapea DTO ↔ dominio |
 | `Persistence` | Adaptador secundario | `…Record` de Fluent, repositorios, migraciones |
 | `Federation` | Adaptador secundario | Adaptadores de las APIs de federación. **Sin Vapor ni Fluent**: lo que hace es parsear texto ajeno |
+| `Storage` | Adaptador secundario | **El almacén de fotos** (`PhotoStore`, `D-115`) y la firma de sus enlaces (`D-117`). Hoy una carpeta; en la R16, Supabase Storage. **Solo fotos** (A-16·H-107) |
+| `ConfigFiles` | Adaptador secundario | Los lectores de los dos ficheros que se cambian en caliente: `duraciones-partido.txt` (`D-145`) y `diccionario-nombres.txt` (`D-123`). Le pasan el texto al Dominio. Separados de `Storage` en la auditoría 003 (H-107) porque cambian por otro motivo |
+| `Imaging` | Adaptador secundario | El saneado de la foto (`PhotoSanitizer`, `D-116`): la única pieza que ve las librerías de imágenes |
+| `DeclaredImportsPlugin` | Herramienta de compilación | **Cada target declara lo que importa**, y el build lo hace cumplir: un `import` sin declarar es un error en `swift build` y en Xcode (A-16·H-101). Se cuelga de todos los targets con un bucle al final de `Package.swift` |
 | `Tenancy` | Infraestructura | Plano de control, `SET LOCAL search_path`, middleware |
 | `App` | — | **Raíz de composición**: el único sitio que cablea las capas. Y los `AsyncCommand`: `migrate-tenants`, `provision-tenant`, `ingest` (F6) y las dos herramientas de operación, `seed-competition` y `seed-team` (F10, `C-F.1`) |
 

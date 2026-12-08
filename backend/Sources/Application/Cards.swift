@@ -61,10 +61,28 @@ public struct ListCards: Sendable {
         self.cards = cards
     }
 
-    /// **Sin ámbito no se llama**: el adaptador responde antes con 400.
-    public func execute(matchID: MatchID?, playerID: PlayerID?, teamID: TeamID?, type: CardType?)
-        async throws -> [Card]
-    {
+    /// El ámbito (`D-47`): el partido —con el equipo o el jugador, si se piden— o el jugador solo. **Sin ninguno
+    /// no existe**: el `init` devuelve `nil`, y el adaptador responde 400 `MISSING_SCOPE` (A-20·H-109).
+    public enum Scope: Equatable, Sendable {
+        case match(MatchID, teamID: TeamID?, playerID: PlayerID?)
+        case player(PlayerID)
+
+        /// **La regla del ámbito, en un solo sitio**: el partido, el jugador o los dos; el equipo, solo con el
+        /// partido.
+        public init?(matchID: MatchID?, playerID: PlayerID?, teamID: TeamID?) {
+            switch (matchID, playerID) {
+            case (let match?, _): self = .match(match, teamID: teamID, playerID: playerID)
+            case (nil, let player?) where teamID == nil: self = .player(player)
+            default: return nil
+            }
+        }
+    }
+
+    public func execute(_ scope: Scope, type: CardType?) async throws -> [Card] {
+        let (matchID, playerID, teamID): (MatchID?, PlayerID?, TeamID?) = switch scope {
+        case .match(let match, let team, let player): (match, player, team)
+        case .player(let player): (nil, player, nil)
+        }
         // El 404 **de cada ámbito**.
         if let matchID, try await matches.find(matchID) == nil {
             throw ApplicationError.matchNotFound(id: "\(matchID)")
@@ -76,16 +94,15 @@ public struct ListCards: Sendable {
             throw ApplicationError.teamNotFound(id: "\(teamID)")
         }
         let rows: [Card]
-        if let matchID {
+        switch scope {
+        case .match(let matchID, let teamID, let playerID):
             rows = try await cards.list(matchID: matchID, teamID: teamID, playerID: playerID)
-        } else if let playerID {
+        case .player(let playerID):
             // **De lo más reciente a lo más antiguo** (§5.3).
             let own = try await cards.list(playerID: playerID)
             var dates: [MatchID: Date] = [:]
             for card in own { dates[card.matchID] = try await matches.find(card.matchID)?.kickoff.date }
             rows = own.sorted { (dates[$0.matchID] ?? .distantPast) > (dates[$1.matchID] ?? .distantPast) }
-        } else {
-            rows = []
         }
         return rows.filter { type == nil || $0.type == type }
     }
@@ -232,5 +249,29 @@ public struct DeleteCard: Sendable {
         try RosterRules.requireNotArchived(context.season)
         try MatchReportRules.requireCanDelete(fromReport: card.fromReport)
         try await r.cards.delete(id)
+    }
+}
+
+extension ListCards {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, teams: r.teams, players: r.players, cards: r.cards)
+    }
+}
+
+extension GetCard {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(cards: r.cards)
+    }
+}
+
+extension CardRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams, players: r.players, cards: r.cards)
     }
 }

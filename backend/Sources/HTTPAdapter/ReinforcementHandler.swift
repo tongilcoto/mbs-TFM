@@ -19,11 +19,7 @@ extension APIHandler {
             return .badRequest(Self.invalidUUID(error))
         }
         let rows = try await unitOfWork.withRepositories(actor: actor) { r in
-            try await ListTeamReinforcements(
-                clubs: r.clubs, seasons: r.seasons, teams: r.teams, opponentClubs: r.opponentClubs,
-                registrations: r.teamRegistrations, players: r.players, profiles: r.playerProfiles,
-                appearances: r.appearances, matches: r.matches, rounds: r.rounds
-            ).execute(actor: actor, teamID: teamID, seasonID: seasonID)
+            try await ListTeamReinforcements(r).execute(actor: actor, teamID: teamID, seasonID: seasonID)
         }
         return .ok(.init(body: .json(rows.map { $0.toResponse() })))
     }

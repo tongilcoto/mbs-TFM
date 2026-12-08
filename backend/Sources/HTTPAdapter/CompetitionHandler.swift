@@ -23,11 +23,7 @@ extension APIHandler {
         }
         let clock = self.clock
         let listings = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListCompetitions(
-                competitions: repositories.competitions,
-                ingestionRuns: repositories.ingestionRuns,
-                clock: clock
-            ).execute(filter)
+            try await ListCompetitions(repositories, clock: clock).execute(filter)
         }
         return .ok(.init(body: .json(listings.map { $0.toResponse() })))
     }
@@ -50,9 +46,7 @@ extension APIHandler {
         }
         let clock = self.clock
         let listing = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await GetCompetition(
-                competitions: repositories.competitions, ingestionRuns: repositories.ingestionRuns, clock: clock
-            ).execute(competitionID: competitionID)
+            try await GetCompetition(repositories, clock: clock).execute(competitionID: competitionID)
         }
         return .ok(.init(body: .json(listing.toResponse())))
     }
@@ -86,9 +80,7 @@ extension APIHandler {
         }
         let clock = self.clock
         let listing = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await UpdateCompetition(
-                competitions: repositories.competitions, ingestionRuns: repositories.ingestionRuns, clock: clock
-            ).execute(competitionID: competitionID, command: command)
+            try await UpdateCompetition(repositories, clock: clock).execute(competitionID: competitionID, command: command)
         }
         return .ok(.init(body: .json(listing.toResponse())))
     }

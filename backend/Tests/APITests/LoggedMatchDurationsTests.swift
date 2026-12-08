@@ -1,13 +1,13 @@
-import Application
+@testable import Application
 import Domain
 import Foundation
 import Logging
 import Testing
 
-@testable import HTTPAdapter
+@testable import App
 
 /// Las líneas mal escritas del fichero de duraciones, al log (decisión 8 de la mini-fase «Mejora del acta»).
-@Suite("HTTPAdapter · D-145 · las líneas malas de las duraciones, al log")
+@Suite("App · D-145 · las líneas malas de las duraciones, al log")
 struct LoggedMatchDurationsTests {
 
     final class Lines: @unchecked Sendable {
@@ -51,5 +51,32 @@ struct LoggedMatchDurationsTests {
     @Test("sin líneas malas, nada al log")
     func goodFileLogsNothing() {
         #expect(Self.read("RFFM futbol_11 senior 90 sí").1.isEmpty)
+    }
+
+    /// **La política la aplica el montaje, no cada conductor** (A-18·H-112): lo que entrega `IngestionWiring` —que
+    /// usan `ingest`, el disparador y el enganche— avisa. Si un día el montaje pasara las duraciones tal cual, este
+    /// test se pondría rojo; antes de H-112 no había nada que lo viera.
+    @Test("la ingesta que monta IngestionWiring avisa de las líneas malas")
+    func wiringWarns() {
+        let lines = Lines()
+        let ingestion = IngestionWiring.ingestClubCalendars(
+            unitOfWork: NoUnitOfWork(), federationClients: NoFederationClients(), clock: SystemClock(),
+            ids: SystemUUIDProvider(), names: FixedNameDictionary(nil),
+            durations: FixedMatchDurations(MatchDurations(text: "esto no es una línea")),
+            logger: Logger(label: "pruebas") { _ in Capture(lines: lines) })
+        _ = ingestion.durations.read()
+        #expect(lines.all.count == 1)
+    }
+
+    struct NoUnitOfWork: TenantUnitOfWork {
+        func withRepositories<T: Sendable>(
+            actor: ActorContext, _ work: @escaping @Sendable (any Repositories) async throws -> T
+        ) async throws -> T {
+            Issue.record("la prueba no abre ámbitos"); throw CancellationError()
+        }
+    }
+
+    struct NoFederationClients: FederationClientProvider {
+        func client(for federation: FederationCode) -> (any FederationClient)? { nil }
     }
 }

@@ -935,7 +935,7 @@ struct CalendarIngestionEndToEndTests {
                     away: ref("304468", "0011078749", "C.D. GALAPAGAR"),
                     homeScore: homeScore, awayScore: awayScore,
                     date: matchDay, kickoff: kickoff,
-                    venue: venue, venueCode: "103"),
+                    venue: venue, venueCode: "103", isRestDay: false),
             ])])
     }
 
@@ -953,7 +953,7 @@ struct CalendarIngestionEndToEndTests {
             FederationMatch(
                 federationMatchID: acta, home: home, away: away,
                 homeScore: nil, awayScore: nil, date: date, kickoff: nil,
-                venue: nil, venueCode: nil)
+                venue: nil, venueCode: nil, isRestDay: false)
         }
         return FederationCalendar(
             seasonLabel: try! SeasonLabel("2025/26"),
@@ -982,7 +982,7 @@ struct CalendarIngestionEndToEndTests {
             FederationMatch(
                 federationMatchID: acta, home: home, away: away,
                 homeScore: nil, awayScore: nil, date: date, kickoff: nil,
-                venue: nil, venueCode: nil)
+                venue: nil, venueCode: nil, isRestDay: false)
         }
         let celtic = ref("821", "CELTIC CASTILLA C.F.")
         let galapagar = ref("304468", "C.D. GALAPAGAR")

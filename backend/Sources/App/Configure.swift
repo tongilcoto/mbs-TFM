@@ -144,6 +144,11 @@ public func configure(
     let handler = APIHandler(
         unitOfWork: app.tenantUnitOfWork,
         federationClients: federationClients,
+        // La misma ingesta que monta `ingest` (A-18·H-112), con el mismo `Logger` que los *handlers* usan para lo
+        // que corre detrás de un `202`.
+        ingestion: IngestionWiring.ingestClubCalendars(
+            unitOfWork: app.tenantUnitOfWork, federationClients: federationClients, clock: clock,
+            ids: SystemUUIDProvider(), names: names, durations: durations, logger: Logger(label: "ingestion")),
         clock: clock,
         background: background,
         actors: actors,

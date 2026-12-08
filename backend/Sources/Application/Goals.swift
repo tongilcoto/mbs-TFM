@@ -135,8 +135,23 @@ public struct ListGoals: Sendable {
         public let perPage: Int
     }
 
-    /// **Sin ámbito no se llama**: el adaptador responde antes con 400.
-    public func execute(_ filter: GoalFilter, page: Int, perPage: Int) async throws -> Page {
+    /// **El filtro de la lista, con su ámbito** (§5.1). `GoalFilter` es el filtro del puerto, y el núcleo lo usa
+    /// sin ámbito —las estadísticas piden los goles de un portero—; la lista de la API, no: **sin ámbito no existe**,
+    /// el `init` devuelve `nil` y el adaptador responde 400 `MISSING_SCOPE` (A-20·H-109).
+    public struct Scope: Equatable, Sendable {
+        public let filter: GoalFilter
+
+        /// **La regla del ámbito, en un solo sitio**: una de las cuatro puertas, o varias. Lo demás solo acota.
+        public init?(_ filter: GoalFilter) {
+            guard filter.matchID != nil || filter.scoringTeamID != nil || filter.concedingTeamID != nil
+                || filter.scorer != nil
+            else { return nil }
+            self.filter = filter
+        }
+    }
+
+    public func execute(_ scope: Scope, page: Int, perPage: Int) async throws -> Page {
+        let filter = scope.filter
         // El 404 **de cada ámbito**: lo que existe y no tiene goles es página vacía.
         if let id = filter.matchID, try await matches.find(id) == nil {
             throw ApplicationError.matchNotFound(id: "\(id)")
@@ -250,5 +265,29 @@ public struct DeleteGoal: Sendable {
         try RosterRules.requireNotArchived(context.season)
         try MatchReportRules.requireCanDelete(fromReport: goal.fromReport)
         try await r.goals.delete(id)
+    }
+}
+
+extension ListGoals {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, teams: r.teams, players: r.players, seasons: r.seasons, goals: r.goals)
+    }
+}
+
+extension GetGoal {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(goals: r.goals)
+    }
+}
+
+extension GoalRepositories {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(matches: r.matches, competitions: r.competitions, seasons: r.seasons, teams: r.teams, players: r.players, goals: r.goals)
     }
 }

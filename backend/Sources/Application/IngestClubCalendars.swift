@@ -28,7 +28,9 @@ public struct IngestClubCalendars: Sendable {
     /// del fichero.
     private let names: any NameDictionarySource
     /// Las duraciones del partido (`D-145`), para los minutos de la pasada de actas (`D-147`). Por defecto, ninguna.
-    private let durations: any MatchDurationSource
+    /// `internal` y no `private`: el test de `IngestionWiring` comprueba que lo que monta la raíz avisa en el log
+    /// (A-18·H-112).
+    let durations: any MatchDurationSource
 
     public init(
         unitOfWork: any TenantUnitOfWork,

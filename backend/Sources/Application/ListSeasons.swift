@@ -26,3 +26,11 @@ public struct ListSeasons: Sendable {
         return Listing(seasons: list, currentID: list.current(on: clock.now())?.id)
     }
 }
+
+extension ListSeasons {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, clock: any Clock) {
+        self.init(seasons: r.seasons, clock: clock)
+    }
+}

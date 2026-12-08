@@ -52,3 +52,11 @@ public struct GetTeam: Sendable {
         let club: String
     }
 }
+
+extension GetTeam {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories) {
+        self.init(clubs: r.clubs, teams: r.teams, opponentClubs: r.opponentClubs)
+    }
+}

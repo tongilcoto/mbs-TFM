@@ -82,3 +82,11 @@ public struct ListLeagueScorers: Sendable {
         return matched.map { $0.flatMap { rowOf[$0] } }
     }
 }
+
+extension ListLeagueScorers {
+    /// Desde los repositorios del ámbito (A-20·H-110): qué necesita cada caso de uso lo sabe `Application`, no
+    /// el adaptador que lo llama.
+    public init(_ r: any Repositories, federations: any FederationClientProvider) {
+        self.init(clubs: r.clubs, competitions: r.competitions, scorers: r.leagueScorers, players: r.players, profiles: r.playerProfiles, federations: federations)
+    }
+}
