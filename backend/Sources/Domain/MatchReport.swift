@@ -90,8 +90,17 @@ public struct MatchMinute: Hashable, Sendable {
 
 /// El comentario libre de un gol o una tarjeta (`D-135`, `D-136`): recortado por
 /// los dos lados, **vacío no se guarda**, y hasta 500 caracteres.
+///
+/// **500 caracteres de los que se ven** (`D-172`): un balón o una bandera cuentan uno, aunque sean dos puntos de
+/// código. La base no sabe contar así, y su `CHECK` es un tope de seguridad más amplio, `storageLimit`; antes era una
+/// copia de este que medía distinto, y un comentario con emojis que aquí cabía salía en un 500 (auditoría 003, H-136).
+///
+/// **Sin caracteres de control** salvo los saltos de línea y el tabulador, que son de un comentario (H-133: el `\0`
+/// llegaba hasta Postgres). Los de formato sí entran: el de unión de ancho cero es parte de los emojis de familia.
 public struct EntryComment: Hashable, Sendable {
     public static let maximumLength = 500
+    /// El `CHECK` de las tres tablas, en puntos de código (`D-172`). Lo fija la migración `WidenEntryCommentChecks`.
+    public static let storageLimit = 2_000
     public let value: String
 
     private init(value: String) { self.value = value }
@@ -105,7 +114,14 @@ public struct EntryComment: Hashable, Sendable {
             throw DomainError.invalidValue(
                 field: "comment", reason: "no puede pasar de \(maximumLength) caracteres")
         }
+        guard !trimmed.unicodeScalars.contains(where: isForbidden) else {
+            throw DomainError.invalidValue(field: "comment", reason: "lleva un carácter de control")
+        }
         return EntryComment(value: trimmed)
+    }
+
+    private static func isForbidden(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.properties.generalCategory == .control && !["\n", "\r", "\t"].contains(scalar)
     }
 }
 

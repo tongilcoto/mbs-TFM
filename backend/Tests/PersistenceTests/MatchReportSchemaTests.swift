@@ -292,6 +292,17 @@ struct MatchReportSchemaTests {
         }
     }
 
+    /// `D-172` (auditoría 003, H-136): 500 banderas son 1.000 puntos de código, y el `CHECK` de 500 las rechazaba.
+    @Test("un comentario de 500 banderas cabe; uno de 2.001 puntos de código, no (D-172)")
+    func commentCheckIsTheSafetyLimit() async throws {
+        try await Self.withFixture("goal-comment-limit") { f in
+            try await f.goal("comment", "repeat('🇪🇸', 500)")
+            await #expect {
+                try await f.goal("comment", "repeat('a', 2001)")
+            } throws: { Self.isCheckViolation($0, check: "chk_goals_comment") }
+        }
+    }
+
     // ── El partido y el perfil ──────────────────────────────────────────────
 
     @Test("la copia del acta va con la fecha de la carga (D-133, D-134)")

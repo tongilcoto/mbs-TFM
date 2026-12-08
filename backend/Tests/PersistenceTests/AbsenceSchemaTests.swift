@@ -179,8 +179,11 @@ struct AbsenceSchemaTests {
         }
     }
 
-    @Test("el comentario, de 1 a 500 caracteres (D-141)", arguments: [
-        ("", false), (String(repeating: "a", count: 500), true), (String(repeating: "a", count: 501), false),
+    /// El tope de verdad lo pone el VO, en caracteres que se ven (500, `D-172`); la base, que cuenta puntos de código,
+    /// guarda uno de seguridad amplio: 500 banderas son 1.000 puntos y tienen que caber.
+    @Test("el comentario, de 1 a 2.000 puntos de código (D-141, D-172)", arguments: [
+        ("", false), (String(repeating: "🇪🇸", count: 500), true), (String(repeating: "a", count: 2_000), true),
+        (String(repeating: "a", count: 2_001), false),
     ])
     func commentLength(_ comment: String, _ fits: Bool) async throws {
         try await Self.withFixture("chk-comment") { f in

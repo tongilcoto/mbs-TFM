@@ -60,6 +60,19 @@ struct GoalEndpointTests {
 
     // ── Apuntar ─────────────────────────────────────────────────────────────
 
+    /// Auditoría 003, H-136: el VO contaba caracteres que se ven y el `CHECK` puntos de código; 300 balones eran
+    /// 600 puntos y salían en un 500. Y H-133: el `\0` llegaba a Postgres (`D-172`).
+    @Test("un comentario con 300 balones se guarda, y uno con un nulo es 422 (D-172)")
+    func commentsCountWhatTheWriterSees() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            _ = try await Self.create(app, Self.goalJSON(s, extra: #""comment": "\#(String(repeating: "⚽️", count: 300))""#))
+            try await Self.send(app, .POST, "/v1/goals", json: Self.goalJSON(s, extra: #""comment": "a\u0000b""#)) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .unprocessableEntity)
+            }
+        }
+    }
+
     @Test("createGoal responde 201 con cada campo del gol, y el que encaja lo pone el servidor")
     func createReturnsEveryField() async throws {
         try await A.withSeededClub(slug: Self.slug) { app, s in
