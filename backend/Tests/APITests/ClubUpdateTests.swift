@@ -55,6 +55,42 @@ struct ClubUpdateTests {
         return captured
     }
 
+    /// H-134, H-133 y H-123: invisibles, el nulo (antes, 500) y el tope (`D-171`).
+    @Test("un nombre invisible, con un nulo o largo es 422 INVALID_VALUE, y no se guarda (D-171)", arguments: [
+        #"{"name":"\u200B"}"#, #"{"name":"a\u0000b"}"#, #"{"name":"\u202Eabc"}"#,
+        #"{"name":"\#(String(repeating: "x", count: 121))"}"#,
+        #"{"shortName":"\#(String(repeating: "x", count: 41))"}"#,
+    ])
+    func invisibleOrLongNamesAreInvalid(json: String) async throws {
+        try await ClubEndpointTests.withApp { app in
+            try await ClubEndpointTests.cleanUp(["patch-texto"], on: app)
+            try await ClubEndpointTests.seed("patch-texto", federation: .rffm, on: app)
+
+            let before = try ClubEndpointTests.decode(try await Self.send(app, .GET, "/v1/club", club: "patch-texto"))
+            let response = try await Self.send(app, .PATCH, "/v1/club", club: "patch-texto", json: json)
+            #expect(response.status == .unprocessableEntity)
+            let after = try ClubEndpointTests.decode(try await Self.send(app, .GET, "/v1/club", club: "patch-texto"))
+            #expect((after.name, after.shortName) == (before.name, before.shortName))
+
+            try await ClubEndpointTests.cleanUp(["patch-texto"], on: app)
+        }
+    }
+
+    @Test("los espacios de un nombre se limpian al guardarlo (D-171)")
+    func namesAreCleaned() async throws {
+        try await ClubEndpointTests.withApp { app in
+            try await ClubEndpointTests.cleanUp(["patch-limpio"], on: app)
+            try await ClubEndpointTests.seed("patch-limpio", federation: .rffm, on: app)
+
+            let response = try await Self.send(
+                app, .PATCH, "/v1/club", club: "patch-limpio", json: #"{"name":"  Club\u00A0\u00A0Limpio  "}"#)
+            #expect(response.status == .ok)
+            #expect(try ClubEndpointTests.decode(response).name == "Club Limpio")
+
+            try await ClubEndpointTests.cleanUp(["patch-limpio"], on: app)
+        }
+    }
+
     @Test("un campo válido se modifica y el resto no se toca (§5.5)")
     func updatesOneField() async throws {
         try await ClubEndpointTests.withApp { app in

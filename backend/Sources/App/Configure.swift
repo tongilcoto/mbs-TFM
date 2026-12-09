@@ -185,6 +185,10 @@ public func configure(
         // Envuelve a todos los de dentro, así que traduce también lo que lance
         // el de tenancy (§5.4).
         ProblemMiddleware(exposesInternalDetail: app.environment != .production),
+        // **Antes de resolver el tenant** (`D-171`, H-127): un cuerpo que se pasa del
+        // tope se corta sin leerlo y sin consultar `public.tenants`. Dentro de
+        // `ProblemMiddleware`, para que el 413 salga en RFC 7807.
+        RequestBodyLimit(),
         TenantResolutionMiddleware(
             extractor: HostSlugExtractor(domainSuffix: config.domainSuffix),
             controlDatabaseID: .control,

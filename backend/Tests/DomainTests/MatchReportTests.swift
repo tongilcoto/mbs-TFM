@@ -127,6 +127,24 @@ struct MatchReportTests {
         }
     }
 
+    /// `D-172` (auditoría 003, H-136): se cuenta lo que se ve. Un balón son dos puntos de código y cuenta uno.
+    @Test("el tope se cuenta en caracteres que se ven: 500 banderas caben, 501 no (D-172)")
+    func countsWhatTheWriterSees() throws {
+        #expect(try EntryComment.make(String(repeating: "🇪🇸", count: 500))?.value.count == 500)
+        #expect(try EntryComment.make(String(repeating: "⚽️", count: 500)) != nil)
+        #expect(throws: DomainError.self) { try EntryComment.make(String(repeating: "🇪🇸", count: 501)) }
+    }
+
+    /// H-133: el `\0` llegaba a Postgres y salía en un 500. Los saltos de línea, en cambio, son de un comentario.
+    @Test("un carácter de control no entra en el comentario; un salto de línea, sí")
+    func controlCharactersAreRejected() throws {
+        #expect(throws: DomainError.self) { try EntryComment.make("a\u{0000}b") }
+        #expect(throws: DomainError.self) { try EntryComment.make("a\u{0007}b") }
+        #expect(try EntryComment.make("primera línea\nsegunda\r\ntercera\tfin")?.value
+            == "primera línea\nsegunda\r\ntercera\tfin")
+        #expect(try EntryComment.make("👨‍👩‍👧 en la grada")?.value == "👨‍👩‍👧 en la grada")
+    }
+
     // ── El equipo y el jugador del apunte (D-128) ───────────────────────────
 
     static let home = TeamID(raw: UUID())

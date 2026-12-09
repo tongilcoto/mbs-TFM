@@ -468,14 +468,17 @@ struct MigrationIntegrityTests {
     /// **29 con los tramos de sanción** (R9.7): su tabla, que el LLD describía
     /// desde F1 sin que ninguna migración la creara.
     ///
+    /// **35 con la auditoría 003** (R-16, [D-172]): el `CHECK` del comentario pasa de copia del VO a tope de
+    /// seguridad, en las tres tablas.
+    ///
     /// **La segunda mitad es la que de verdad puede morder**: Fluent indexa por
     /// **nombre** ([D-90]), así que dos migraciones homónimas serían una sola
     /// aplicada y la otra saltada **en silencio** — sin error y sin nada que lo
     /// diga, que es la misma forma de fallar de H-31.
-    @Test("las migraciones por tenant son 34, y ningún nombre se repite (C-D.7, D-90)")
+    @Test("las migraciones por tenant son 35, y ningún nombre se repite (C-D.7, D-90)")
     func theTenantMigrationListIsAnchored() throws {
         let nombres = TenantMigrations.all().map(\.name)
-        #expect(nombres.count == 34,
+        #expect(nombres.count == 35,
                 "cambió el número de migraciones: \(nombres.joined(separator: " · "))")
         #expect(Set(nombres).count == nombres.count,
                 "hay nombres repetidos: Fluent aplicaría una y saltaría la otra en silencio")

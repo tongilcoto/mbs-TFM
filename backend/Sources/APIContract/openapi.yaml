@@ -3110,7 +3110,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
           description: |
-            Ese jugador **ya tiene convocatoria en ese partido** (§3.5, `PLAYER_ALREADY_CONVOKED`). Un
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otra convocatoria. Ese jugador **ya tiene convocatoria en ese partido** (§3.5, `PLAYER_ALREADY_CONVOKED`). Un
             jugador hace una sola cosa en un partido; corregir lo apuntado es el `PATCH`, no un segundo
             `POST`.
           content:
@@ -3348,7 +3348,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
           description: |
-            Ese jugador ya tiene una tarjeta **de ese tipo** en ese partido (§3.5, `CARD_ALREADY_RECORDED`).
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otra tarjeta. Ese jugador ya tiene una tarjeta **de ese tipo** en ese partido (§3.5, `CARD_ALREADY_RECORDED`).
             Amarilla y roja sí conviven; una segunda amarilla no es otra fila amarilla, es la expulsión
             (D-45).
           content:
@@ -3550,6 +3550,13 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: |
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otro cambio, de otro partido o equipo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           description: |
             El partido o el equipo no existen (`REFERENCE_NOT_FOUND`), o el equipo no es propio o no juega el
@@ -3907,6 +3914,13 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: |
+            `ID_ALREADY_USED` (D-173): el `id` que puso el móvil ya es de otro gol, de otro partido o equipo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           description: |
             Regla de negocio (§5.4):
@@ -4140,7 +4154,8 @@ paths:
         '422':
           description: |
             Los umbrales no son **enteros mayores que 0 y estrictamente ascendentes** — la única regla que
-            queda una vez el cuerpo son umbrales (D-51): `INVALID_VALUE`, con `thresholds: …` en el `detail`.
+            queda una vez el cuerpo son umbrales (D-51), más el tope de 20 (D-171): `INVALID_VALUE`, con
+            `thresholds: …` en el `detail`.
             Es 422 y no 400, como toda regla de un valor (§5.4; plan R9, `R9.4`): el cuerpo se pudo leer, lo
             que falla es la regla, y así el cliente enseña el motivo junto a su campo.
           content:
@@ -4996,7 +5011,8 @@ components:
         ruta sino de todas**: los decide el middleware por el tipo de error, no la operación, así que
         cualquiera puede emitirlos. Son 400 `TENANT_NOT_RESOLVED` (la petición no dice de qué club es),
         404 `UNKNOWN_TENANT` (el club no existe), 403 `TENANT_MISMATCH` (el club del token no es el del
-        dominio), 500 `TENANT_NOT_PROVISIONED` o `INTERNAL`, y 503 `DATABASE_UNAVAILABLE`.
+        dominio), 413 `BODY_TOO_LARGE` (el cuerpo JSON pasa de 256 KB, D-171; la subida de la foto tiene el
+        suyo, `IMAGE_TOO_LARGE`), 500 `TENANT_NOT_PROVISIONED` o `INTERNAL`, y 503 `DATABASE_UNAVAILABLE`.
 
         **Se ramifica por `code`, no por el tipo de la respuesta**: un cliente generado recibe aquí un
         `Problem` tipado con su `status`, y lo que distingue un caso de otro es su `code`. Un código que
@@ -5059,6 +5075,7 @@ components:
         - ALREADY_LINKED_TO_FEDERATION
         - APPEARANCE_NOT_FOUND
         - BAD_REQUEST
+        - BODY_TOO_LARGE
         - CARD_ALREADY_RECORDED
         - CARD_NOT_FOUND
         - SUBSTITUTION_NOT_FOUND
@@ -5077,6 +5094,7 @@ components:
         - FEDERATION_UNEXPECTED_STATUS
         - FEDERATION_UNREACHABLE
         - GOAL_NOT_FOUND
+        - ID_ALREADY_USED
         - IMAGE_TOO_LARGE
         - INGESTION_FAILED
         - INTERNAL
@@ -5119,6 +5137,7 @@ components:
         - TENANT_MISMATCH
         - TENANT_NOT_PROVISIONED
         - TENANT_NOT_RESOLVED
+        - TOO_MANY_ITEMS
         - UNKNOWN_TENANT
         - UNSUPPORTED_IMAGE_TYPE
         - UNREADABLE_FEDERATION_URL
@@ -5249,9 +5268,11 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 120
         shortName:
           type: string
           minLength: 1
+          maxLength: 40
         settings:
           $ref: '#/components/schemas/ClubSettings'
 
@@ -5278,6 +5299,8 @@ components:
         federationSeasonId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
           description: |
             Identificador de la temporada en la **API de la federación/liga** (§3.7).
             Distinto del `id` UUID interno. **Opcional** (D-106): lo normal es que la temporada
@@ -5880,15 +5903,21 @@ components:
         divisionLabel:
           type: string
           minLength: 1
+          maxLength: 120
         groupLabel:
           type: string
           minLength: 1
+          maxLength: 120
         federationCompetitionId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
         federationGroupId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
 
     CompetitionResponse:
       type: object
@@ -6352,9 +6381,13 @@ components:
         letter:
           type: [string, 'null']
           minLength: 1
+          maxLength: 10
           description: |
             Letra que distingue equipos de la misma categoría ("A", "B"…). Opcional: un club con un solo
             equipo por categoría no la necesita.
+
+            **Solo letras y números, hasta 10** (`D-171`): un espacio duro o uno de ancho cero se pintaban igual que
+            ninguna letra (auditoría 003, H-134).
           examples: ['A']
         gender:
           $ref: '#/components/schemas/Gender'
@@ -6465,6 +6498,8 @@ components:
         ownTeamFederationId:
           type: string
           minLength: 1
+          pattern: '^[A-Za-z0-9-]{1,40}$'
+          maxLength: 40
           description: |
             `federationTeamId` del equipo propio dentro de este grupo, tomado de
             `competition.teams[]` del `preview`. **Obligatorio** (D-67): en D-22 era opcional porque
@@ -6486,9 +6521,11 @@ components:
             almacena en la `Competition`; el equipo ya lo tiene congelado desde su alta y **no** se pisa.
         seasonLabel:
           type: string
+          # El patrón de `SeasonLabel`, que el handler ya exigía y el contrato no decía (auditoría 003, H-125).
+          pattern: '^\d{4}/\d{2}$'
           description: |
             Etiqueta de la temporada, solo si el `preview` devolvió `season.exists = false` y hay que
-            crearla. Se envía la que propuso el `preview` salvo corrección.
+            crearla. Se envía la que propuso el `preview` salvo corrección. Con la forma de `SeasonLabel`.
           examples: ['2024/25']
 
     IngestJobResponse:
@@ -7847,7 +7884,8 @@ components:
           description: |
             **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una convocatoria con él,
             también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
-            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
+            cobertura no la duplica. **Si es de otro partido, equipo o jugador, no es un reenvío: 409
+            `ID_ALREADY_USED`** (D-173). Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -8033,7 +8071,8 @@ components:
           description: |
             **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay una tarjeta con él,
             también borrada, no se crea otra y se responde **200** con la que hay: un reenvío sin
-            cobertura no la duplica. Sin él, lo pone el servidor, como siempre.
+            cobertura no la duplica. **Si es de otro partido, equipo o jugador, no es un reenvío: 409
+            `ID_ALREADY_USED`** (D-173). Sin él, lo pone el servidor, como siempre.
         playerId:
           type: string
           format: uuid
@@ -8145,7 +8184,8 @@ components:
           format: uuid
           description: |
             **El identificador que pone el móvil** (D-165), opcional. Si ya hay un cambio con él, también
-            deshecho, no se crea otro y se responde **200** con el que hay.
+            deshecho, no se crea otro y se responde **200** con el que hay. **Si es de otro partido o equipo, no
+            es un reenvío: 409 `ID_ALREADY_USED`** (D-173).
         matchId:
           type: string
           format: uuid
@@ -8368,7 +8408,8 @@ components:
           description: |
             **El identificador que pone el móvil** del directo (D-165), opcional. Si ya hay un gol con él,
             también borrado, no se crea otro y se responde **200** con el que hay: un reenvío sin
-            cobertura no lo duplica. Sin él, lo pone el servidor, como siempre.
+            cobertura no lo duplica. **Si es de otro partido o equipo, no es un reenvío: 409
+            `ID_ALREADY_USED`** (D-173). Sin él, lo pone el servidor, como siempre.
         matchId:
           type: string
           format: uuid
@@ -8961,8 +9002,10 @@ components:
       properties:
         thresholds:
           type: array
+          maxItems: 20
           description: |
-            Umbrales de amarillas, **mayores que 0 y estrictamente ascendentes** (si no, **422**). Cada valor es el número de amarillas al
+            Umbrales de amarillas, **mayores que 0 y estrictamente ascendentes**, y **como mucho 20** (`D-171`) —si
+            no, **422**—. Cada valor es el número de amarillas al
             que llega una sanción — el `yellowTo` del tramo correspondiente.
 
             **Lista vacía = sin sanción por acumulación** en esta competición, que es un estado legítimo
@@ -9738,6 +9781,9 @@ components:
 
     TriggerIngestionRequest:
       type: object
+      # Como todas las escrituras (auditoría 003, H-124): sin esto, `competitionID` con la errata se leía como `{}`,
+      # que es *la temporada vigente entera*.
+      additionalProperties: false
       description: |
         Qué parte del club sincronizar. **Los dos campos son las dos filas de la coordenada de la
         federación** (§3.7): `temporada` es `Season`, y `competicion` + `grupo` juntos son **una**
@@ -9755,6 +9801,7 @@ components:
         competitionIds:
           type: array
           minItems: 1
+          maxItems: 100
           items:
             type: string
             format: uuid
@@ -9769,6 +9816,9 @@ components:
 
             **Con exactamente un elemento la respuesta es 200**; con dos o más, 202. Una lista **vacía**
             es 400: no significa "todas", significa que el cliente no ha decidido.
+
+            **Como mucho 100 distintas** (`D-171`): más es 400 `TOO_MANY_ITEMS`. Una repetida cuenta una vez, así
+            que `[A, A]` es una sola competición y la respuesta es 200.
 
     IngestionAcceptedResponse:
       type: object

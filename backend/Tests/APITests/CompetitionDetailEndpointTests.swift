@@ -192,6 +192,34 @@ struct CompetitionDetailEndpointTests {
         }
     }
 
+    /// H-130: el código va dentro de la URL de la federación; con `&` pedía dos `temporada` (`D-171`).
+    @Test("sin sincronizar, un código de la federación con otra cosa que letras, números y guion es 422 (D-171)",
+          arguments: ["1&temporada=999", "7#jornada-3", "1 2"])
+    func federationCodesHaveTheirAlphabet(code: String) async throws {
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
+            try await Self.request(
+                app, .PATCH, "/v1/competitions/\(seeded.futbol7)", json: #"{"federationGroupId":"\#(code)"}"#
+            ) { response async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try Self.problem(response).detail?.hasPrefix("federationGroupId: ") == true)
+            }
+        }
+    }
+
+    /// H-134: un rótulo de solo espacio de ancho cero contaba como texto.
+    @Test("un rótulo invisible o de más de 120 es 422 INVALID_VALUE (D-171)",
+          arguments: [#"\u200B"#, String(repeating: "x", count: 121)])
+    func invisibleOrLongLabelsAreInvalid(label: String) async throws {
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
+            try await Self.request(
+                app, .PATCH, "/v1/competitions/\(seeded.a)", json: #"{"divisionLabel":"\#(label)"}"#
+            ) { response async throws in
+                #expect(response.status == .unprocessableEntity)
+                #expect(try Self.problem(response).detail?.hasPrefix("divisionLabel: ") == true)
+            }
+        }
+    }
+
     @Test("corregir la que no existe en el club es 404 COMPETITION_NOT_FOUND")
     func patchUnknownIsNotFound() async throws {
         try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, _ in

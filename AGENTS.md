@@ -31,7 +31,7 @@ El caso base es **un único club**. Como ampliación de alcance de negocio, el p
   la 003, los datos que entran**: qué dato inválido aceptan las 64 operaciones que rompa una operación, la de
   ahora o una futura. Sin auth, no se audita contra un atacante; lo que es seguridad pura queda en su §10, el
   punto de partida de la perspectiva 3. **Cerrada el 2026-12-08** (bloques A-24 a A-30, hallazgos H-123 a
-  H-139, **dos S1**, cuatro S2), con su ronda de arreglos (R-10 … R-17) propuesta en §8 y **sin empezar**.
+  H-139, **dos S1**, cuatro S2), y su ronda de arreglos (R-10 … R-17) **hecha**: cierra los once que no eran S4.
 - [backend/Plan launchd-001.md](./backend/Plan%20launchd-001.md) — **la ingesta corriendo sola en el Mac**,
   con `launchd` y contra la base local de desarrollo. **Cerrado el 2026-10-11**: el agente dispara
   sábado, domingo y lunes y avisa si falla. La medida del `null` y el reintento (bloques M y R), **aplazados
@@ -421,7 +421,13 @@ verdad aguanta** (`PlayerName`, los rangos, la foto, SQL y tenant, cerrados por 
 están donde no lo hay —la cantidad, los textos que no son nombres (sin tope ni alfabeto: H-123, H-134), la
 coordenada que sale **sin codificar** hacia la RFFM (H-130, H-131) y las costuras del directo (H-136, H-137)—.
 **Al escribir un texto libre nuevo, que no sea con `trimmed.isEmpty`**: es el hueco de tres de esos hallazgos.
-La ronda de arreglos (R-10 … R-17, §8 del plan) **no ha empezado**: espera cuatro decisiones del desarrollador.
+**Y su ronda de arreglos, cerrada el 2026-12-08** (rama `feature/auditoria-3-p2-fixes`, §8 del plan, decisiones
+`D-171` a `D-173`): ocho arreglos (R-10 … R-17) que cierran **los once hallazgos que no eran S4**, con **1.611
+tests**. Lo que más se nota al trabajar: **un cuerpo JSON de más de 256 KB es un 413 `BODY_TOO_LARGE`** antes de
+leerlo (`RequestBodyLimit`); **los textos libres pasan por `Domain/FreeText`** —`label`, `identifier`, `letter`—, y
+uno nuevo tiene que hacerlo también; **lo que va a la URL de la RFFM se codifica** con los no reservados de RFC 3986;
+y **el `id` que pone el móvil y choca con otro evento es 409 `ID_ALREADY_USED`** (`D-173`, enmienda a `D-165`). **Tras
+fusionar: `migrate-tenants`** (la 35ª, el `CHECK` del comentario a tope de seguridad, `D-172`).
 Y **`launchd` está montado** ([su plan](./backend/Plan%20launchd-001.md), 2026-10-11): la ingesta corre sola
 en el Mac contra la base de desarrollo, con un binario instalado desde un commit (H-85) y un aviso cuando
 falla (H-59). La medida del `null` y su reintento (H-92) quedan **aplazados al despliegue**. Y una lección

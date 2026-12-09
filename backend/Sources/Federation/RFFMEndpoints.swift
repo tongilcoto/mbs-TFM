@@ -51,11 +51,12 @@ public struct RFFMEndpoints: Sendable, Equatable {
     /// identificador opaco. Tres salen de la coordenada del modelo (`D-74`) y el
     /// `tipojuego` se deriva de la modalidad, que no se almacena (§3.2, `D-07`).
     public func calendar(for coordinate: FederationCoordinate) -> String {
-        "\(baseURL)/competicion/calendario"
-            + "?temporada=\(coordinate.federationSeasonID)"
-            + "&tipojuego=\(RFFMGameType.code(for: coordinate.modality))"
-            + "&competicion=\(coordinate.federationCompetitionID)"
-            + "&grupo=\(coordinate.federationGroupID)"
+        "\(baseURL)/competicion/calendario?" + Self.query([
+            ("temporada", coordinate.federationSeasonID),
+            ("tipojuego", RFFMGameType.code(for: coordinate.modality)),
+            ("competicion", coordinate.federationCompetitionID),
+            ("grupo", coordinate.federationGroupID),
+        ])
     }
 
     /// **La ficha de un equipo** ([D-120], R6.14): su plantilla, entre otras cosas.
@@ -63,8 +64,7 @@ public struct RFFMEndpoints: Sendable, Equatable {
     /// (`D-101`); medido en R6.14 que es el mismo que usa esta ruta. Es una página,
     /// como el calendario, con los datos en el `__NEXT_DATA__`.
     public func teamSheet(federationTeamID: String) -> String {
-        let code = federationTeamID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? federationTeamID
-        return "\(baseURL)/fichaequipo/\(code)"
+        "\(baseURL)/fichaequipo/\(Self.encoded(federationTeamID))"
     }
 
     /// **El acta de un partido** (`D-125`, R7.11), con su código en la federación: el `codacta` del calendario, que
@@ -74,8 +74,7 @@ public struct RFFMEndpoints: Sendable, Equatable {
     /// la enlaza la RFFM. La ruta en JSON (`_next/data/<versión>/acta-partido/…`, [Anexo RFFM §F.10]) no se usa: la
     /// versión cambia con cada despliegue de su web.
     public func matchReport(federationMatchID: String) -> String {
-        let code = federationMatchID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? federationMatchID
-        return "\(baseURL)/acta-partido/\(code)"
+        "\(baseURL)/acta-partido/\(Self.encoded(federationMatchID))"
     }
 
     /// La clasificación **tras una jornada** ([Anexo RFFM §F.8], §F.18).
@@ -93,9 +92,7 @@ public struct RFFMEndpoints: Sendable, Equatable {
     /// el modelo tiene, y cada endpoint coge lo suyo. Añadirlos "por simetría"
     /// con el calendario es justo lo que el encabezado de este fichero avisa.
     public func standings(for coordinate: FederationCoordinate, round: Int) -> String {
-        "\(baseURL)/api/standings"
-            + "?idGroup=\(coordinate.federationGroupID)"
-            + "&round=\(round)"
+        "\(baseURL)/api/standings?" + Self.query([("idGroup", coordinate.federationGroupID), ("round", "\(round)")])
     }
 
     /// El **ranking de goleadores** de la competición ([Anexo RFFM §F.19]).
@@ -130,9 +127,8 @@ public struct RFFMEndpoints: Sendable, Equatable {
     /// el puerto pasa la coordenada entera porque es la unidad que el modelo
     /// tiene, y cada endpoint coge lo suyo.
     public func scorers(for coordinate: FederationCoordinate) -> String {
-        "\(baseURL)/api/scorers"
-            + "?idGroup=\(coordinate.federationGroupID)"
-            + "&idCompetition=\(coordinate.federationCompetitionID)"
+        "\(baseURL)/api/scorers?"
+            + Self.query([("idGroup", coordinate.federationGroupID), ("idCompetition", coordinate.federationCompetitionID)])
     }
 
     /// La **inversa**: la coordenada que hay dentro de una URL de calendario.
@@ -170,6 +166,27 @@ public struct RFFMEndpoints: Sendable, Equatable {
     /// pegado de una pestaña vieja sería negarse a entender algo que se entiende
     /// perfectamente. El *host* sí, en minúsculas: el DNS no distingue mayúsculas
     /// y quien pega desde el navegador no elige cómo se las devuelve.
+    // ── Lo que sale hacia la RFFM (auditoría 003 · H-130) ────────────────────
+
+    /// Los caracteres que van tal cual en un valor: los **no reservados** de RFC 3986. Todo lo demás —`&`, `=`, `#`,
+    /// `?`, `/`, `+`, el espacio— se codifica.
+    ///
+    /// **No se delega en `URLComponents.queryItems`**, que deja pasar `&` y `=` en algunas versiones de Foundation:
+    /// el servidor corre en Linux, y lo que importa es que un valor no pueda añadir un parámetro ni cambiar la ruta en
+    /// ninguna. Antes, `federationCompetitionId = "1&temporada=999"` pedía **dos** `temporada`.
+    static let unreserved = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+    static func encoded(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? ""
+    }
+
+    static func query(_ items: [(name: String, value: String)]) -> String {
+        items.map { "\($0.name)=\(encoded($0.value))" }.joined(separator: "&")
+    }
+
+    // ── Lo que entra: la URL pegada ─────────────────────────────────────────
+
     static func isOwnCalendarURL(_ url: String) -> Bool {
         guard let host = URLComponents(string: url)?.host?.lowercased() else { return false }
         return host == "rffm.es" || host == "www.rffm.es"
@@ -179,11 +196,15 @@ public struct RFFMEndpoints: Sendable, Equatable {
         guard Self.isOwnCalendarURL(url) else {
             throw RFFMURLError.notThisFederation(url: url)
         }
-        let query = url.split(separator: "?").last.map(String.init) ?? ""
+        // **Con `URLComponents`, no a mano** (auditoría 003 · H-131): separa el fragmento —antes, `grupo=7#jornada-3`
+        // guardaba `7#jornada-3`, y el `#` se comía la mitad de las URL de clasificación y goleadores— y decodifica
+        // cada valor. Un parámetro repetido no se resuelve quedándose con uno: se rechaza.
         var values: [String: String] = [:]
-        for pair in query.split(separator: "&") {
-            let parts = pair.split(separator: "=", maxSplits: 1)
-            if parts.count == 2 { values[String(parts[0])] = String(parts[1]) }
+        for item in URLComponents(string: url)?.queryItems ?? [] {
+            guard values[item.name] == nil else {
+                throw RFFMURLError.repeatedParameter(name: item.name, url: url)
+            }
+            values[item.name] = item.value ?? ""
         }
 
         func require(_ name: String) throws -> String {
@@ -241,6 +262,8 @@ public enum RFFMURLError: Error, CustomStringConvertible, Equatable {
     case unknownGameType(String)
     /// La URL no es de la RFFM (`C-B.2`): otra federación, u otra cosa.
     case notThisFederation(url: String)
+    /// Un parámetro que aparece dos veces (auditoría 003 · H-131): no se adivina cuál quería quien la pegó.
+    case repeatedParameter(name: String, url: String)
 
     public var description: String {
         switch self {
@@ -250,6 +273,8 @@ public enum RFFMURLError: Error, CustomStringConvertible, Equatable {
             "`tipojuego=\(code)` no está en el catálogo ([Anexo RFFM §F.9])."
         case .notThisFederation(let url):
             "Esa URL no es de la RFFM: \(url)"
+        case .repeatedParameter(let name, let url):
+            "El parámetro '\(name)' aparece más de una vez: \(url)"
         }
     }
 
@@ -267,6 +292,8 @@ public enum RFFMURLError: Error, CustomStringConvertible, Equatable {
             "`tipojuego=\(code)` no está en el catálogo ([Anexo RFFM §F.9])"
         case .notThisFederation:
             "esa URL no es de la RFFM"
+        case .repeatedParameter(let name, _):
+            "el parámetro '\(name)' aparece más de una vez"
         }
     }
 }

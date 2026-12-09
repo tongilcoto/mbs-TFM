@@ -293,6 +293,57 @@ struct IngestionEndpointTests {
         }
     }
 
+    /// H-128: cada id es un `find`, en la fila única de `D-100`. Con el tope y deduplicados, como mucho cien.
+    @Test("más de 100 competiciones, 400 TOO_MANY_ITEMS (D-171)")
+    func tooManyCompetitionsAreRejected() async throws {
+        try await Self.withSeededClub { app, _, _, _ in
+            try await app.testing().test(
+                .POST, "/v1/ingestion-runs",
+                beforeRequest: { request async throws in
+                    Self.header(&request)
+                    try Self.body(&request, competitionIds: (0...100).map { _ in UUID().uuidString.lowercased() })
+                }
+            ) { response async throws in
+                #expect(response.status == .badRequest)
+                #expect(try Self.decodeProblem(response).code == .TOO_MANY_ITEMS)
+            }
+        }
+    }
+
+    @Test("la misma competición dos veces es una: la pasada se hace y se devuelve (200, D-171)")
+    func aRepeatedCompetitionCountsOnce() async throws {
+        try await Self.withSeededClub { app, _, competitionID, _ in
+            let id = competitionID.raw.uuidString.lowercased()
+            try await app.testing().test(
+                .POST, "/v1/ingestion-runs",
+                beforeRequest: { request async throws in
+                    Self.header(&request)
+                    try Self.body(&request, competitionIds: [id, id])
+                }
+            ) { response async throws in
+                #expect(response.status == .ok)
+            }
+        }
+    }
+
+    /// H-124: era la única escritura que aceptaba claves desconocidas, y `competitionID` —con la errata— se leía como
+    /// `{}`, que es *"la temporada vigente entera"*: se pedía un equipo y se lanzaban todos.
+    @Test("una clave que el contrato no conoce es 400, no la temporada entera (auditoría 003, H-124)")
+    func anUnknownKeyIsRejected() async throws {
+        try await Self.withSeededClub { app, _, competitionID, _ in
+            try await app.testing().test(
+                .POST, "/v1/ingestion-runs",
+                beforeRequest: { request async throws in
+                    Self.header(&request)
+                    request.headers.contentType = .json
+                    request.body = ByteBuffer(string: #"{"competitionID": ["\#(competitionID.raw.uuidString.lowercased())"]}"#)
+                }
+            ) { response async in
+                #expect(response.status == .badRequest)
+            }
+        }
+    }
+
     @Test("una lista vacía no significa «todas»: 400 (D-88)")
     func anEmptySelectionIsRejected() async throws {
         try await Self.withSeededClub { app, _, _, _ in

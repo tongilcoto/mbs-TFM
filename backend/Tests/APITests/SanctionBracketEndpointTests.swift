@@ -117,6 +117,23 @@ struct SanctionBracketEndpointTests {
         }
     }
 
+    /// H-128: veinte mil umbrales (109 KB) ocupaban la conexión 17 s y las demás peticiones salían con 500. Ahora
+    /// el Dominio los rechaza antes de escribir nada.
+    @Test("más de 20 umbrales es 422 INVALID_VALUE, y los tramos que había no se tocan (D-171)")
+    func rejectsMoreThanTwentyThresholds() async throws {
+        try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in
+            try await Self.request(app, .PUT, Self.path(seeded.a), json: #"{"thresholds":[5,10,13,16]}"#) { _ in }
+            let many = (1...20_000).map(String.init).joined(separator: ",")
+            try await Self.request(app, .PUT, Self.path(seeded.a), json: #"{"thresholds":[\#(many)]}"#) {
+                response async throws in
+                #expect(response.status == .unprocessableEntity)
+            }
+            try await Self.request(app, .GET, Self.path(seeded.a)) { response async throws in
+                #expect(try Self.shape(response) == Self.catalogue)
+            }
+        }
+    }
+
     @Test("sustituir cambia el conjunto entero: no queda ningún tramo del anterior (D-50)")
     func replacingReplacesTheWholeSet() async throws {
         try await CompetitionEndpointTests.withSeededClub(slug: Self.slug) { app, seeded in

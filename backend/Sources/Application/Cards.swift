@@ -161,9 +161,14 @@ public struct CreateCard: Sendable {
     }
 
     /// Con **el id que pone el móvil** (`D-165`): si ya hay una tarjeta con él, también borrada, no se crea otra y se
-    /// devuelve la que hay, sin mirar nada más.
+    /// devuelve la que hay —si es del mismo partido, equipo y jugador (`D-173`); si no, 409—.
     public func record(_ command: Command) async throws -> Recorded<Card> {
         if let id = command.id, let existing = try await r.cards.findIncludingDeleted(id) {
+            // `D-173`: el mismo partido, equipo y jugador; si no, el id choca.
+            guard existing.matchID == command.matchID, existing.teamID == command.teamID,
+                  existing.playerID == command.playerID else {
+                throw ApplicationError.idAlreadyUsed(id: "\(id)")
+            }
             return Recorded(existing, created: false)
         }
         // **422 y no 404**: el partido, el equipo y el jugador llegan en el cuerpo.

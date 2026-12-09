@@ -34,15 +34,10 @@ public struct Club: Identifiable, Equatable, Sendable {
         createdAt: Date,
         updatedAt: Date
     ) throws {
-        guard !name.trimmed.isEmpty else {
-            throw DomainError.invalidValue(field: "name", reason: "no puede estar vacío")
-        }
-        guard !shortName.trimmed.isEmpty else {
-            throw DomainError.invalidValue(field: "shortName", reason: "no puede estar vacío")
-        }
+        // `D-171`: limpios, sin invisibles y con tope (H-123, H-134).
         self.id = id
-        self.name = name
-        self.shortName = shortName
+        self.name = try FreeText.label(name, field: "name", maxLength: FreeText.labelMaxLength)
+        self.shortName = try FreeText.label(shortName, field: "shortName", maxLength: FreeText.shortNameMaxLength)
         self.slug = slug
         self.crestKey = crestKey
         self.federation = federation

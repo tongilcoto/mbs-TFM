@@ -85,31 +85,24 @@ public struct Competition: Identifiable, Equatable, Sendable {
         createdAt: Date,
         updatedAt: Date
     ) throws {
-        try Self.requireNonEmpty(federationCompetitionID, field: "federationCompetitionId")
-        try Self.requireNonEmpty(federationGroupID, field: "federationGroupId")
-        try Self.requireNonEmpty(divisionLabel, field: "divisionLabel")
-        try Self.requireNonEmpty(groupLabel, field: "groupLabel")
+        // `D-171` (H-123, H-130, H-134): los códigos van dentro de las URL de la federación, así que con su alfabeto;
+        // los rótulos, limpios y con tope.
 
         self.id = id
         self.seasonID = seasonID
         self.modality = modality
         self.gender = gender
-        self.federationCompetitionID = federationCompetitionID
-        self.federationGroupID = federationGroupID
+        self.federationCompetitionID = try FreeText.identifier(federationCompetitionID, field: "federationCompetitionId")
+        self.federationGroupID = try FreeText.identifier(federationGroupID, field: "federationGroupId")
         self.ageCategory = ageCategory
-        self.divisionLabel = divisionLabel
-        self.groupLabel = groupLabel
+        self.divisionLabel = try FreeText.label(divisionLabel, field: "divisionLabel", maxLength: FreeText.labelMaxLength)
+        self.groupLabel = try FreeText.label(groupLabel, field: "groupLabel", maxLength: FreeText.labelMaxLength)
         self.federationName = federationName
         self.lastSyncedAt = lastSyncedAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
 
-    private static func requireNonEmpty(_ value: String, field: String) throws {
-        guard !value.trimmed.isEmpty else {
-            throw DomainError.invalidValue(field: field, reason: "no puede estar vacío")
-        }
-    }
 
     /// `true` en cuanto ha habido una sincronización con éxito. Es lo que cierra
     /// la puerta a editar coordenadas y género (`D-22`).

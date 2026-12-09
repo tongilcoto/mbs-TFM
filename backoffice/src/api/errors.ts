@@ -88,6 +88,11 @@ const messages: Record<ProblemCode, string> = {
   IMAGE_TOO_LARGE: 'La foto es demasiado grande. Como mucho, 5 MB.',
   UNSUPPORTED_IMAGE_TYPE: 'La foto tiene que ser JPEG o PNG.',
 
+  // Lo que entra tiene tope, y un reenvío del directo no pisa otro apunte (auditoría 003, D-171 y D-173)
+  BODY_TOO_LARGE: 'Lo que se ha enviado es demasiado grande.',
+  TOO_MANY_ITEMS: 'Hay demasiados elegidos a la vez. Elige menos.',
+  ID_ALREADY_USED: 'Ese apunte choca con otro ya guardado. Recarga la página y vuelve a apuntarlo.',
+
   // Sincronizar con la Federación (plan R3, decisión 6): con las palabras de la pantalla, y diciendo qué hacer.
   ALREADY_LINKED_TO_FEDERATION: 'Este equipo ya está sincronizado con otro equipo de la Federación en esa competición.',
   FEDERATION_TEAM_ID_TAKEN: 'Ese equipo de la Federación ya es de otro equipo del club.',

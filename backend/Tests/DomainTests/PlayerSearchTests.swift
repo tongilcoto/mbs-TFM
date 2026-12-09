@@ -18,6 +18,14 @@ struct PlayerSearchTests {
         #expect(PlayerSearch(query) == nil)
     }
 
+    /// Auditoría 003, H-125: el contrato declaraba `maxLength: 120` y nadie lo cumplía; cada palabra es una cláusula
+    /// `LIKE`, así que el número de cláusulas solo lo acotaba el límite de URL del servidor.
+    @Test("hasta 120 caracteres busca; con uno más, no")
+    func atMostOneHundredTwentyCharacters() {
+        #expect(PlayerSearch(String(repeating: "ab ", count: 40)) != nil)
+        #expect(PlayerSearch(String(repeating: "a", count: 121)) == nil)
+    }
+
     @Test("tres letras sueltas en dos palabras sí cuentan")
     func threeLettersAcrossWords() {
         #expect(PlayerSearch("ju g") != nil)

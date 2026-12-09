@@ -168,6 +168,9 @@ public enum TenantMigrations {
             // AD.8b: el titular de la convocatoria ([D-170]). Altera `appearances`,
             // ya aplicada: al final ([D-90]).
             AddStarterToAppearances(),
+            // Auditoría 003, R-16: el `CHECK` del comentario, de copia del VO a tope de
+            // seguridad ([D-172]). Altera tres tablas ya aplicadas: al final ([D-90]).
+            WidenEntryCommentChecks(),
         ]
     }
 }

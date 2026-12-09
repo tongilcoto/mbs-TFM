@@ -76,14 +76,18 @@ public struct FluentSanctionBracketRepository: SanctionBracketRepository {
         try await SanctionBracketRecord.query(on: database)
             .filter(\.$competition.$id == competitionID.raw)
             .delete()
-        for bracket in brackets {
+        // **Un solo `INSERT`** (auditoría 003 · H-128): uno por tramo, en la fila única de conexiones de `D-100`,
+        // era una transacción que crecía con la lista y bloqueaba a todos los clubes mientras duraba.
+        let records = brackets.map { bracket in
             let record = SanctionBracketRecord()
             record.id = UUID()
             record.$competition.id = competitionID.raw
             record.seq = bracket.seq
             record.yellowFrom = bracket.yellowFrom
             record.yellowTo = bracket.yellowTo
-            try await record.create(on: database)
+            return record
         }
+        guard !records.isEmpty else { return }
+        try await records.create(on: database)
     }
 }

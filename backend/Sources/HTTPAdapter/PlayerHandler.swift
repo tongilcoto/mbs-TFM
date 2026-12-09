@@ -194,8 +194,8 @@ extension APIHandler {
         guard let search = PlayerSearch(input.query.q) else {
             return .badRequest(.init(body: .application_problem_plus_json(
                 Self.problem(status: 400, code: .BAD_REQUEST,
-                             title: "Hacen falta tres letras",
-                             detail: "q: desde \(PlayerSearch.minimumLetters) letras"))))
+                             title: "La búsqueda no vale",
+                             detail: "q: desde \(PlayerSearch.minimumLetters) letras y hasta \(PlayerSearch.maximumLength) caracteres"))))
         }
         let matches = try await unitOfWork.withRepositories(actor: actor) { r in
             try await SearchPlayerProfiles(r).execute(search, teamID: teamID, seasonID: seasonID, actor: actor)

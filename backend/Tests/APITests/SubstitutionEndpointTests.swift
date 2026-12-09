@@ -47,6 +47,22 @@ struct SubstitutionEndpointTests {
             + #""playersOut": ["\#(out ?? s.juan)"], "playersIn": ["\#(player ?? s.pedro)"]}"#
     }
 
+    /// `D-173` (auditoría 003, H-137).
+    @Test("el id de un cambio con otro equipo es 409 ID_ALREADY_USED (D-173)")
+    func aReusedIdIsAClash() async throws {
+        try await A.withSeededClub(slug: Self.slug) { app, s in
+            try await Self.lineup(app, s)
+            let id = UUID().uuidString.lowercased()
+            try await Self.send(app, .POST, "/v1/substitutions", json: Self.changeJSON(s, id: id)) { _ in }
+            let other = Self.changeJSON(s, id: id).replacingOccurrences(of: "\(s.cadeteA)", with: "\(s.rival)")
+            try await Self.send(app, .POST, "/v1/substitutions", json: other) {
+                (response: TestingHTTPResponse) async throws in
+                #expect(response.status == .conflict)
+                #expect(try JSONDecoder().decode(Components.Schemas.Problem.self, from: Data(response.body.readableBytesView)).code == .ID_ALREADY_USED)
+            }
+        }
+    }
+
     @Test("POST apunta el cambio con el id del móvil (201, y 200 al reenviarlo); GET lo lista; el que entra, «Jugado»")
     func createAndList() async throws {
         try await A.withSeededClub(slug: Self.slug) { app, s in

@@ -103,8 +103,8 @@ struct ListCompetitionsTests {
     /// hace 2. Sin ese dato saldría `failing`.
     @Test("a cada competición le llegan sus pasadas, su última hora de fin y el reloj del club")
     func eachCompetitionGetsItsOwnHealth() async throws {
-        let cadete = try Self.competition(group: "Grupo 4", lastSyncedAt: Self.minutesAgo(600))
-        let alevin = try Self.competition(group: "Grupo 8", lastSyncedAt: Self.minutesAgo(300))
+        let cadete = try Self.competition(group: "4", lastSyncedAt: Self.minutesAgo(600))
+        let alevin = try Self.competition(group: "8", lastSyncedAt: Self.minutesAgo(300))
         let runs = [
             try Self.run(cadete.id, .calendar, .succeeded, started: 601, finished: 600),
             try Self.run(cadete.id, .scorers, .failed, started: 599, finished: 598),
