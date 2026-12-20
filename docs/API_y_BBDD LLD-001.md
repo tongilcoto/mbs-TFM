@@ -1157,10 +1157,16 @@ Tres lecturas que no son evidentes en la tabla:
 |--------|------|-------------|-------|---------|
 | **GET** | `/v1/club` | `GetClub` | **200** + `ClubResponse` | — |
 | **PATCH** | `/v1/club` | `UpdateClub` | **200** + `ClubResponse` | 400, **403** (rol) |
+| **PUT** | `/v1/club/crest` | `UploadClubCrest` | **200** + `ClubResponse` | 400 `NOT_AN_IMAGE`, **403** (rol), **413** `IMAGE_TOO_LARGE`, **415** `UNSUPPORTED_IMAGE_TYPE` |
+| **DELETE** | `/v1/club/crest` | `DeleteClubCrest` | **204** (idempotente) | **403** (rol) |
 
 - **Singular a propósito y sin `{id}`**, y **sin `POST` ni `DELETE`**: `Club` es el *singleton* del
   tenant y su alta/baja es provisión, no una operación de esta API. Su **contenido** sí es dato de negocio
   editable, de ahí el `PATCH` ([D-23]).
+- **El escudo, como la foto del jugador** ([D-177], rebanada 14): sub-recurso `/crest`, porque un binario no viaja en
+  un `PATCH` JSON. El mismo almacén ([D-115]), el mismo saneado ([D-116]) **con dos diferencias** —se guarda en
+  **PNG**, por la transparencia, y se reduce a **256 puntos**— y el mismo enlace firmado ([D-117]): `crestUrl` deja
+  de ir nulo. Una clave nueva en cada subida, para que el enlace de un escudo cambiado no enseñe el viejo.
 - **`PATCH` exige rol elevado** (§7.3) → **403** si no lo tiene. El `GET` es accesible a cualquier rol
   autenticado del tenant (las apps de consulta lo necesitan).
 
@@ -1860,7 +1866,7 @@ real ocurre siempre en el caso de uso (§7.4).
 
 | Método | Ruta | Caso de uso | Éxito | Errores |
 |--------|------|-------------|-------|---------|
-| **GET** | `/v1/ingestion-runs?competitionId=&limit=` | `ListIngestionRuns` | **200** + `[IngestionRunResponse]` | 400 (falta ámbito, `limit` fuera de rango), 404 (competición) |
+| **GET** | `/v1/ingestion-runs?competitionId=\|seasonId=&outcome=&order=&page=&perPage=` | `ListIngestionRuns` | **200** + sobre paginado de `IngestionRunResponse` | 400 (falta ámbito, valor fuera de rango), 404 (competición o temporada) |
 | **POST** | `/v1/ingestion-runs` | `IngestClubCalendars` | **200** + `IngestionRunResponse` *(exactamente una competición)* · **202** + `IngestionAcceptedResponse` *(varias, o una temporada)* | 400, **403** (rol), 404, **501** (federación sin adaptador), **502** (la fuente) |
 
 - **El único recurso que no describe al club sino a su sincronización.** §5.6 dice que el módulo de ingesta
@@ -1881,7 +1887,9 @@ real ocurre siempre en el caso de uso (§7.4).
   no del modelo: la participación se deriva por diseño ([D-27], [D-28]).
 - **`competitionId` obligatorio en el `GET`**, como en `/rounds` y por lo mismo: una pasada fuera de su
   competición no significa nada, y exigirlo acota la colección a lo que se sirve **sin paginación** (§5.3).
-  Orden fijo: de la más reciente a la más antigua.
+  Orden fijo: de la más reciente a la más antigua. **Enmendado por [D-174]** (rebanada 14): el ámbito es
+  `competitionId` **o** `seasonId` (los dos juntos acotan), y se pagina —una temporada llega a cientos de
+  pasadas—; ver la viñeta del final.
 - **Sin `PATCH`, sin `DELETE` y sin `GET` por id**: una pasada ocurrió o no ocurrió — es [D-21] en su forma
   más pura—, y no se navega a una pasada, se mira la cola reciente de su competición.
 - **Los descartes viajan dentro de cada fila** y no como recurso aparte ([D-85]): se leen enteros junto a su
@@ -1890,6 +1898,15 @@ real ocurre siempre en el caso de uso (§7.4).
   viaja con la competición (`ingestionHealth`, `lastIngestionAt`), para que la portada del backoffice no pida
   una por competición. Por eso `competitionId` sigue siendo obligatorio aquí: relajarlo
   convertiría este endpoint en un segundo endpoint disfrazado, con otra consulta y otro orden.
+- **Y también la lista de la temporada** ([D-174], [D-176], rebanada 14): la pantalla de Ingesta del backoffice
+  contesta *«¿qué ha fallado?»* con todas las pasadas de la temporada, en **una petición por página** —un club grande
+  pasa de 80 competiciones—. El resumen sigue viajando con la competición; lo que cambia es que el detalle también se
+  lee por temporada. **`?outcome=`** filtra con un valor por opción de la pantalla: `failed`, `succeeded`,
+  `accepted`, **`warning`** (terminada bien con algo «para mirar» en `skipped`) y **`review`** (`failed` +
+  `warning`), y la regla de `review` solo la sabe el servidor. **`?order=asc`** invierte el orden por `startedAt`, con
+  el `id` de desempate; el servidor ordena y filtra **antes** de paginar. La respuesta añade **`status`** (las mismas
+  palabras que el filtro, sin `review`) y, en las fallidas y con avisos, **`message`** y **`advice`** en castellano,
+  y cada señalado su `message` y su bloque, sacados al leer de la tabla de mensajes (§6.3, [D-175]).
 
 
 ### 5.2 DTOs
@@ -2137,6 +2154,12 @@ struct SeasonResponse: Content {
   necesidad de decidirlo recurso a recurso. Sin paginación, y con el mismo orden dependiente de la puerta
   que `Appearance`, aquí por `minute` ascendente (`NULLS LAST`, como el calendario de `Match`) cuando el
   ámbito es el partido.
+- **`IngestionRun` pasó de un lado al otro** ([D-174], rebanada 14). Con `?competitionId=` el techo lo ponía un
+  `?limit=`; con **`?seasonId=`** no hay techo (557 pasadas en una temporada de la base de trabajo), así que **se
+  pagina**, con el sobre, y `?limit=` desaparece. **El orden lo pone el servidor antes de cortar** —`startedAt`
+  descendente, `?order=asc` al revés, con el `id` de desempate para que una página sea siempre la misma—: el cliente
+  no reordena nunca una página, porque solo ordenaría lo que tiene. Es el único recurso con `?order=` y sin
+  `?sort=`: solo hay un campo por el que ordenar.
 
 ### 5.4 Manejo de errores
 
@@ -2450,6 +2473,14 @@ SQL** tampoco los cruza — no hay caché de plan ni de sentencia preparada atad
 > asociado. La usan la **resolución de tenant** (§6.1) y el recorrido de **migraciones por tenant** (§4.7).
 > **No forma parte del modelo de dominio de §3** (que vive íntegro dentro de cada *schema* de club) ni debe
 > confundirse con la entidad `Club` (§3.2): es infraestructura de tenancy. En el tier dedicado no hace falta.
+>
+> **La segunda tabla común: los mensajes de la ingesta** ([D-175], [D-176], rebanada 14). `public.ingestion_messages`
+> traduce a castellano lo que dejan las pasadas: los **errores**, por una expresión regular sobre su texto técnico, y
+> los **avisos**, por el código del motivo, con su bloque («para mirar» o «se arregla solo»). Cada fila: la clase, la
+> federación (o ninguna), la clave, la frase, el qué hacer, el bloque y el orden. Es común porque **los errores de una
+> federación son los mismos para todos sus clubs**; la rellena una migración común y se lee al servir las pasadas, de
+> modo que corregir una frase vale también para las antiguas. **En el tier dedicado**, cada proyecto llevaría su
+> copia, rellena por la misma migración.
 >
 > Ver decisiones 3–4 del ADR.
 
@@ -3090,3 +3121,8 @@ Los dos niveles inferiores son **muchos, rápidos y deterministas** (los puertos
 [Anexo RFFM §F.16]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md
 [Anexo RFFM §F.17]: ./API_y_BBDD%20LLD-Anexo-Federacion-Madrid-RFFM.md
 [D-171]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-116]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-174]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-175]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-176]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-177]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

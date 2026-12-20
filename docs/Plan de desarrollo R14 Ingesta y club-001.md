@@ -18,7 +18,7 @@
 >
 > **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
 >
-> **Estado del documento: decisiones cerradas** (`R14.1`, 2026-12-20); siguen los documentos (`R14.2`) y los
+> **Estado del documento: decisiones cerradas y documentadas** (`R14.1` y `R14.2`, 2026-12-20); siguen los
 > escenarios (`R14.3`), en `feature/r14-ingesta-club-1`.
 
 ---
@@ -53,15 +53,73 @@ con el reintento de la ingesta).
 
 ## 3. La ficha de las pantallas
 
-*(Se escribe en `R14.2`, con las decisiones de §4.)*
+*(Escrita en `R14.2`, con las decisiones de §4, `DW-58` a `DW-63`. Las palabras de la pantalla, entre comillas, son
+las de las maquetas: se fijan al construir.)*
 
-### Ingesta (`/ingesta`)
+### Ingesta (`/ingesta?temporada=2026-27&estado=para-revisar`)
 
-*Por escribir.*
+- **En el menú**, «Ingesta», debajo de «Competiciones».
+- **La cabecera**, como la portada: el título «Ingesta» y el selector «Temporada». Sin `?temporada=`, la misma
+  temporada que elige la portada.
+- **Dos filtros**, encima de la tabla:
+  - **«Estado»**: «Para revisar» (**de entrada**: fallidas y con avisos), «Fallidas», «Con avisos», «Terminadas bien»,
+    «Pendientes» y «Todas». Cada uno, un solo valor para el servidor (`?outcome=`, `D-176`).
+  - **«Competición»**: «Todas» y las de la temporada, **agrupadas por equipo** y **con buscador** («cadete» deja las
+    que lo dicen).
+- **La tabla**, 20 pasadas por página, **de la más nueva a la más antigua**, ordenadas por el servidor (`D-174`):
+
+| Columna | Qué dice | Ejemplo |
+|---|---|---|
+| (sin título) | ▸ o ▾, si la fila está plegada o desplegada | ▸ |
+| Cuándo ▼ | Cuándo empezó. **Pinchándola, al revés** (▲), y vuelve a pedir al servidor; es la única que se ordena | «14/12/2026, 08:12» |
+| Equipo y competición | El equipo arriba y la competición debajo, en gris | «Cadete A» / «Cadete · PREFERENTE CADETE · Grupo 2» |
+| Qué | La clase | «Calendario», «Clasificación», «Goleadores», «Actas» |
+| Cómo acabó | Con su color e icono: el único sitio con color | «✕ Fallida», «⚠ Con avisos», «✓ Terminada bien», «… Pendiente» |
+| Motivo | En una fallida o con avisos, **la frase** (con cuántas veces, en los avisos) y debajo, en gris, **qué hacer**, tal cual las manda el servidor; si hay más avisos, «y N avisos más». Vacía en las demás | «La federación no contestó a tiempo» / «Suele ser pasajero: la próxima pasada lo reintenta, o lánzala ahora con ↻.» |
+
+- **Debajo**: «57 pasadas · página 1 de 3» y los botones de página, recortados si son muchos («1 2 3 … 23»), con
+  «Anterior» y «Siguiente».
+- **Al pinchar una fila, se despliega debajo** (`DW-59`):
+  - **«Copiar el detalle»**, que copia en texto plano todo lo de la pasada: su identificador, cuándo empezó y acabó,
+    el equipo, la competición, la clase, cómo acabó, el motivo con su qué hacer y el texto técnico, lo que escribió y
+    todo lo señalado, sin recortes.
+  - **«El texto técnico»**, si falló: el `error` entero.
+  - **«Duración»**: «40 min 4 s (acabó 14/12/2026, 08:52)».
+  - **«Qué escribió»**: los contadores que no son cero, en palabras («170 goleadores actualizados»); «Nada: una pasada
+    que falla no deja nada a medias», o «Sin cambios».
+  - **«Lo que dejó señalado (34)»**: agrupado por motivo, con su frase y cuántas veces. Arriba, **«⚠ Para mirar»**;
+    debajo, plegado, **«Se arregla solo en una pasada próxima»**. Cada grupo, al pincharlo, enseña los datos
+    distintos con sus repeticiones: «ATLETICO CHOPERA ALCOBENDAS 04 (34 veces)». «Nada», si no hay.
+- **Todo va en la dirección**: `?temporada=2026-27&estado=para-revisar&competicion=<id>&orden=cuando&pagina=2`.
+  Cambiar un filtro o el orden vuelve a la página 1.
+- **Sin pasadas que enseñar**: un texto que lo dice, con el estado y la competición elegidos («No hay pasadas para
+  revisar en esta temporada»).
+- **Desde la portada y la ficha del equipo** (`DW-62`): la palabra del estado de la ingesta de cada competición, y
+  «La anterior tuvo fallos», son un enlace a `/ingesta?temporada=…&competicion=…&estado=todas`.
 
 ### Club (`/club`)
 
-*Por escribir.*
+- **En el menú**, «Club», debajo de «Ingesta».
+- **El título** «Club», y una sola ficha con tres partes:
+- **«Escudo»** (`D-177`, `DW-63`):
+  - **Dos muestras de la cabecera**, «En el modo oscuro» y «En el modo claro», con el escudo y el nombre corto; sin
+    escudo, un hueco.
+  - **«Poner escudo»** o **«Cambiar escudo»**, y **«Quitar»** si lo hay. **Se sube al elegirlo**, como la foto del
+    jugador, y la cabecera cambia en el momento.
+  - La ayuda: «PNG, JPEG o PDF, hasta 5 MB. Mejor con el fondo transparente; se reduce a 256 puntos.»
+  - **Un PDF se convierte en el navegador** antes de subirlo: la primera página, sin fondo, sin el margen vacío y a
+    256 puntos en el lado largo. El lector de PDF se descarga solo entonces.
+- **«Nombre»**:
+  - **«Nombre»** (hasta 120) y **«Nombre corto»** (hasta 40), cada uno con su ayuda («El completo», «El de la
+    cabecera y la pestaña del navegador»). Vacío, «Escribe el nombre» o «Escribe el nombre corto», y no se guarda.
+  - **«Así se verá»**, mientras se escribe, con lo que cambia marcado: el corto en la cabecera (con el escudo, en los
+    dos modos), la pestaña («Club · Celtic»), la ficha del jugador («Con el Celtic Cadete A (su equipo)»), los
+    refuerzos, la búsqueda de jugadores de otro equipo, los avisos al sincronizar y la ficha de una temporada no
+    jugada; el largo, en los marcadores («Celtic Castilla A 2 – 1 …»).
+  - **«Guardar»** y **«Deshacer los cambios»**, encendidos solo si se ha tocado algo. Guardar manda solo lo que cambió
+    (`updateClub`); al terminar, «✓ Guardado», y la cabecera y la pestaña cambian en el momento.
+- **«De solo lectura»**: «Dirección» (la palabra del club en la dirección), «Federación» («Real Federación de Fútbol
+  de Madrid (RFFM)») y «La federación publica» («clasificación por jornada, goleadores, plantillas»).
 
 ---
 
@@ -274,7 +332,7 @@ paginación; la decisión 1 la amplía (`D-174`):
 | Paso | Qué |
 |---|---|
 | `R14.1` | La revisión de las decisiones con el desarrollador, una a una |
-| `R14.2` | Los documentos de lo decidido: la bitácora del backend (`D-nn`) si toca, el LLD-B y su anexo (`DW-nn`), y la ficha de §3 |
+| `R14.2` | Los documentos de lo decidido: la ficha de §3; en el LLD-B, la tabla que ordena el servidor (§3.6), el mapa (§6.1) y el escudo en la cabecera (§8.1); en el LLD del backend, el escudo y las pasadas por temporada (§5.1, §5.3) y la tabla de mensajes en la parte común (§6.3) |
 | `R14.3` | Los escenarios |
 
 ### B · El servidor, si hace falta
@@ -296,3 +354,4 @@ paginación; la decisión 1 la amplía (`D-174`):
 | Paso | Estado | Lo que se hizo |
 |---|---|---|
 | **R14.1** | ✅ 2026-12-20 | Rama `feature/r14-ingesta-club-1` abierta y este plan en borrador. En el plan del backoffice, el mapa en ámbar con 🚧 R14. **Decisión 1**, sobre una maqueta con las tres opciones: todas las pasadas de la temporada, con filtros por estado («Fallidas» por defecto) y competición, ordenadas en el servidor y paginadas (`D-174`, enmienda a `D-89`; `DW-58`); una petición por página y el filtro de competición con buscador, porque un club grande pasa de 80 competiciones. **Decisión 2**: una fila corta y el detalle al pinchar (`DW-59`). **Decisión 3**: el motivo en una frase y con qué hacer, que el servidor saca de una tabla de patrones común a todos los clubs, buscada al leer (`D-175`; `DW-60`). **Decisión 4**: los avisos agrupados y separados de lo que se arregla solo; los estados «Con avisos» y «Para revisar» (de entrada), cada uno un solo valor que solo traduce el servidor; la columna «Motivo» también para los avisos, sin color; una tabla de mensajes para errores y avisos (`D-176`; `DW-61`). **Decisión 5**: cada estado de la ingesta, en la portada y en la ficha del equipo, lleva a Ingesta filtrada por su competición y con «Todas» (`DW-62`). **Decisión 6**: nombre, nombre corto y escudo; el escudo, con el almacén, el saneado y el enlace de las fotos, guardado en PNG de 256 puntos (`D-177`). **Decisión 7**: formulario directo con «Así se verá» para los dos nombres; el escudo, enseñado como en la cabecera en los dos modos, y admitiendo PDF, que la web pasa a PNG con pdf.js cargado solo al elegirlo (`DW-63`). **Las siete decisiones, cerradas** |
+| **R14.2** | ✅ 2026-12-20 | **La ficha de §3**: Ingesta (filtros, tabla con sus seis columnas, paginación, el detalle desplegado con «Copiar el detalle», la dirección y los enlaces desde la portada) y Club (escudo con sus dos muestras y el PDF, los nombres con «Así se verá», lo de solo lectura). **LLD-B**: §3.6, la tabla paginada la ordena el servidor, con dos estados; §6.1, `/ingesta` y `/club` decididos; §8.1, la cabecera cambia al guardar en Club. **LLD del backend**: §5.1, `PUT` y `DELETE /v1/club/crest` y el `GET` de las pasadas por temporada, filtrado, paginado y con `status`, `message` y `advice`; §5.3, `IngestionRun` pasa a paginarse; §6.3, `public.ingestion_messages`, la segunda tabla común, con su copia en el tier dedicado |
