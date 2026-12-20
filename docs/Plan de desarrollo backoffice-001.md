@@ -139,8 +139,8 @@ flowchart TB
         mTem["Temporadas · R11"]
         mCom["Competiciones · ✅ R9"]
         mRiv["Rivales · R12"]
-        mIng["Ingesta · R14"]
-        mClub["Club · R14"]
+        mIng["Ingesta · 🚧 R14"]
+        mClub["Club · 🚧 R14"]
         mPer["Personal · R15"]
     end
 
@@ -169,8 +169,8 @@ flowchart TB
         GT["/temporadas · R11"]
         GCo["<b>/competiciones</b> · ✅ R9<br/>corregir el nombre y tramos de sanción"]
         GR["/rivales · R12"]
-        GI["/ingesta · R14"]
-        GC["/club · R14"]
+        GI["/ingesta · 🚧 R14"]
+        GC["/club · 🚧 R14"]
         GP["/personal · R15"]
     end
 
@@ -205,7 +205,8 @@ flowchart TB
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
     class mEq,NF,P,A,F,R,J,mCom,GCo,E,PL,JUG,ACTA,DIR hecha
-    class mTem,mRiv,mIng,mClub,mPer,AX,GT,GR,GI,GC,GP pendiente
+    class mIng,mClub,GI,GC enCurso
+    class mTem,mRiv,mPer,AX,GT,GR,GP pendiente
 ```
 
 Colores: **verde** = hecha · **ámbar** = en curso, o a medias si llega en varias rebanadas (✅ = esa rebanada, ya

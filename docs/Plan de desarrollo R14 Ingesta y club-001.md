@@ -1,0 +1,298 @@
+# Plan de desarrollo R14 · Ingesta y club
+
+> Rebanada 14 del [plan de desarrollo del backoffice](./Plan%20de%20desarrollo%20backoffice-001.md) (§4). Como las
+> anteriores, toca la web y, si hace falta, el servidor; lo que se haga en el servidor se apunta **solo aquí**.
+>
+> **Se adelanta a las rebanadas 11, 12 y 13** (el desarrollador, 2026-12-19): no depende de ninguna de ellas. Lo único
+> que la cruza es la R13, que es donde se **arregla** una competición que nunca llegó a sincronizar (corregir sus
+> códigos o borrarla); esta pantalla solo la **enseña**.
+>
+> Parte de: el [LLD del backoffice](./Backoffice%20LLD-001.md) (§3.7, §6, §8) y su
+> [anexo de decisiones](./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md); el
+> [LLD del backend](./API_y_BBDD%20LLD-001.md) y su [bitácora de decisiones](./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md)
+> (`D-83`, `D-85`, `D-89`, `D-96`); y la ronda de arreglos de la auditoría 003, cerrada el 2026-12-08: **1611 tests** en
+> el backend y, en la web, al cierre de «Acta en directo», **1090 pruebas de piezas y 642 escenarios**.
+>
+> **Convención de remisiones**, la de siempre: `LLD-B §x` y `DW-nn` son el LLD de la web y su anexo; `LLD §x` y
+> `D-nn`, el LLD del backend y su bitácora.
+>
+> **Este fichero es plan y registro a la vez.** Un paso sin su renglón de estado no está hecho.
+>
+> **Estado del documento: decisiones cerradas** (`R14.1`, 2026-12-20); siguen los documentos (`R14.2`) y los
+> escenarios (`R14.3`), en `feature/r14-ingesta-club-1`.
+
+---
+
+## 1. Objetivo
+
+**Ver qué ha fallado en la ingesta, y qué hay que mirar.** Hoy la portada y la ficha del equipo dicen «Con fallos» en la celda
+de la ingesta, pero no por qué: el plan de la R1 lo dejó para esta pantalla («es de la pantalla de Ingesta, en la
+rebanada 14»), y la R4 igual. En la base de trabajo hay **47 pasadas fallidas** de 557, casi todas porque la RFFM
+tardó o no contestó (las noches de los fines de semana). Y hay pasadas que terminan bien pero dejan algo para mirar
+(un club rival con el nombre de otro, un equipo sin código), que hoy no se ven en ningún sitio.
+
+**Y corregir los datos del club**: su nombre, su nombre corto y su escudo, que se ven en la cabecera, en los
+marcadores y en varios avisos de la web.
+
+---
+
+## 2. Qué se tiene al terminar
+
+| Qué | Dónde se describe |
+|---|---|
+| **La pantalla Ingesta** (`/ingesta`), con su entrada en el menú: las pasadas de la temporada, con filtros y paginada, cada motivo en castellano y con qué hacer, y el detalle para copiar | §3 · decisiones 1 a 4 |
+| **El estado de la ingesta, enlace**: en la portada y en la ficha del equipo, lleva a las pasadas de su competición | decisión 5 |
+| **La pantalla Club** (`/club`), con su entrada en el menú: los dos nombres con su vista previa, y el escudo, también en PDF | §3 · decisiones 6 y 7 |
+| En el servidor, **la lista de pasadas por temporada**, filtrada y paginada (`D-174`); **la tabla de mensajes** de errores y avisos (`D-175`, `D-176`); y **el escudo del club** (`D-177`) | §5 |
+
+**Lo que no trae** (llega después): **arreglar** una competición que nunca llegó a sincronizar —corregir sus códigos
+o borrarla— (R13); **reintentar solo** cuando la RFFM tarda, y por qué tarda los fines de semana (pendiente aparte,
+con el reintento de la ingesta).
+
+---
+
+## 3. La ficha de las pantallas
+
+*(Se escribe en `R14.2`, con las decisiones de §4.)*
+
+### Ingesta (`/ingesta`)
+
+*Por escribir.*
+
+### Club (`/club`)
+
+*Por escribir.*
+
+---
+
+## 4. Decisiones antes de construir
+
+*Revisadas una a una con el desarrollador (`R14.1`, del 2026-12-19 al 20), cada una sobre una maqueta en HTML
+(fuera del repositorio) con los datos de la base de trabajo.* Lo que estaba decidido antes y se daba por bueno salvo
+que una decisión lo cambiara (lo cambiaron la 1, la 4 y la 6): las pasadas se piden **de una competición cada vez**, de
+la más reciente a la más antigua, 20 por defecto y como mucho 100 (`listIngestionRuns`, §5.3); **una pasada no se
+corrige ni se borra**, solo se mira (`D-85`); un disparo deja **una fila por clase** —calendario, clasificación,
+goleadores y actas— (`IngestionKind`); el estado de la competición («Al día», «Con fallos»…) lo calcula el servidor
+y es **el peor de sus clases** (`D-89`); lo que la pasada dejó señalado (`skipped`) **no la hace fallida** (`D-83`);
+y del club solo se cambian el nombre y el nombre corto, nunca su dirección ni su federación (`updateClub`).
+
+### Decisión 1 · Todas las pasadas de la temporada, filtradas y paginadas (`D-174`, enmienda a `D-89`; `DW-58`)
+
+**Qué hay que decidir.** El servidor daba las pasadas de una competición cada vez. En la base de trabajo hay 7
+competiciones, 5 de la 2026/27 con entre 5 y 15 fallidas cada una, y 2 de la 2025/26 sin ninguna. Vista sobre una
+maqueta en HTML (fuera del repositorio) con esos datos y las tres opciones.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Una pantalla: las competiciones arriba y, al elegir una, sus pasadas debajo | Descartada: elegir competición ya se hace en Equipos, y esta pantalla tiene que ser algo distinto |
+| (b) Dos pantallas: la lista y las pasadas de cada competición | Descartada, por lo mismo |
+| **(c) Todas las pasadas de la temporada, mezcladas** | **Elegida** (el desarrollador) |
+
+**Decisión: (c)**, con lo que el desarrollador añadió al elegirla:
+
+- **Filtro por estado**: «Fallidas» (**por defecto**), «Terminadas bien», «Pendientes» y «Todas». *La decisión 4 lo
+  amplía: «Para revisar» (de entrada), «Con avisos».* Y **filtro por
+  competición**, con las de la temporada y «Todas», con buscador y agrupadas por equipo: un club grande pasa de 80.
+- **De la más nueva a la más antigua**, y pinchando «Cuándo», al revés; **la columna que manda el orden, marcada**.
+- **Paginada**, por número de página. Se acepta que una pasada que entra mientras se mira la página 2 corra las filas
+  un puesto: la ingesta corre tres noches por semana.
+- **El orden lo pone el servidor, antes de paginar**, con un desempate fijo; la web nunca reordena una página suelta.
+
+**Lo que cambia en el servidor** (`D-174`): `listIngestionRuns` pide la competición **o** la temporada, filtra por
+desenlace, pagina con `page` y `perPage`, ordena por fecha con `?order=` y responde con el sobre `{ data, page,
+perPage, total }`. Así la web hace **una petición por página**, sea cual sea el club: pedir competición a
+competición no escala, porque las competiciones crecen con el tamaño del club. Por eso la rebanada tiene fase B (§5).
+
+### Decisión 2 · Una fila corta, y el detalle al pinchar (`DW-59`)
+
+**Qué hay que decidir.** Cada pasada trae su clase, cuándo empezó y acabó, cómo acabó, el motivo del fallo,
+diecisiete contadores y lo que dejó señalado. No todo cabe ni todo interesa. Vista sobre la maqueta, con lo de la
+decisión 1 ya puesto.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Lo justo: cuándo, equipo y competición, qué, cómo acabó y el motivo del fallo | Descartada: los contadores y lo señalado no se ven en ningún sitio |
+| (b) Lo justo, más «Duración» y un resumen de lo hecho en la fila | Descartada: ensancha la tabla con datos que casi nunca interesan |
+| **(c) Lo justo, y el detalle al pinchar la fila** | **Elegida** (el desarrollador) |
+
+**Decisión: (c).** La fila lleva «Cuándo», «Equipo y competición» (el equipo arriba, la competición debajo en gris),
+«Qué», «Cómo acabó» y «Motivo del fallo». Al pincharla se despliega la duración, lo que escribió (solo lo que no es
+cero, en palabras) y lo que dejó señalado (decisión 4). Una pasada fallida no escribió nada, y el detalle lo dice así.
+
+**Añadido por el desarrollador: «Copiar el detalle».** Un botón en el detalle que copia, en texto plano, todo lo de la
+pasada (con su identificador, el texto técnico y todo lo señalado, sin recortes), para pegarlo en un correo.
+
+### Decisión 3 · El motivo, en una frase y con qué hacer, sacado de una tabla (`D-175`; `DW-60`)
+
+**Qué hay que decidir.** El servidor manda el motivo **como texto técnico**, pensado para quien programa:
+`Application.FederationError.transportFailure(url: "https://www.rffm.es/competicion/calendario?…", reason: …)`. En la
+base de trabajo hay tres clases: la federación no contesta a tiempo (28), no encuentra la competición (8) y un fallo
+al guardar (3). Vista sobre la maqueta, que ya recortaba la paginación («1 2 3 … 23»).
+
+| Opción | Veredicto |
+|---|---|
+| (a) El texto técnico, tal cual | Descartada: no dice qué ha pasado a quien no programa |
+| (b) Una frase; el texto técnico, al pinchar | Descartada: cada clase pide algo distinto (esperar, repetir, avisar), y la frase sola no lo dice |
+| **(c) Una frase y qué hacer; el texto técnico, al pinchar** | **Elegida** (el desarrollador) |
+
+**Decisión: (c)**, y el desarrollador añadió **quién la escribe**:
+
+- **La frase y el qué hacer los da el servidor, ya escritos**, no un código que la web traduzca: `errorMessage` y
+  `errorAdvice` junto al `error` de siempre.
+- **Salen de una tabla de patrones**: federación (o ninguna, para los fallos nuestros), una expresión regular sobre el
+  texto técnico, la frase, el qué hacer y el orden en que se prueban. La rellena Claude con los casos de hoy y los
+  que se ven en el código; no se esperan muchos más.
+- **En la parte común de la base**, una para todos los clubs: los errores de la RFFM son los mismos para cualquiera.
+- **Se busca al leer**, no al fallar: corregir una frase o añadir un patrón vale también para las pasadas antiguas.
+- **Si nada encaja**, una frase genérica que pide pasar el texto técnico a quien mantiene la aplicación (y avisa de
+  que falta una fila).
+- *Ampliada por la decisión 4*: la columna pasa a llamarse «Motivo» y sirve también para los avisos, con el texto sin
+  color.
+
+### Decisión 4 · Los avisos: agrupados, separados de lo que se arregla solo, y un estado propio (`D-176`; `DW-61`)
+
+**Qué hay que decidir.** Cómo se enseñan los trece motivos de `skipped` (un club con el nombre de otro, un partido
+sin fecha, un acta que no se leyó…), que no son fallos pero sí cosas que mirar. En la base de trabajo salen cuatro, y
+muy repetidos: el mismo club rival 30 o 34 veces en cada calendario del Senior A y del Cadete A; 26 partidos sin fecha
+en uno del Infantil B. Vista sobre la maqueta.
+
+| Opción | Veredicto |
+|---|---|
+| (a) En bruto: el código y el dato, uno por línea, hasta 8 | Descartada: el mismo club 8 veces seguidas, y en código |
+| (b) Agrupado por motivo, en castellano y con cuántas veces; los datos distintos al pincharlo | Descartada: no separa lo que necesita a alguien de lo que no |
+| **(c) Agrupado, y «⚠ Para mirar» aparte de «Se arregla solo en una pasada próxima» (plegado)** | **Elegida** (el desarrollador) |
+
+**Decisión: (c)**, y lo que el desarrollador añadió al verla:
+
+- **Un estado más, «Con avisos»**: terminada bien, pero con algo para mirar. Sin él, esas pasadas quedaban entre las
+  396 «Terminadas bien» y había que abrirlas una a una. Las que solo traen «se arregla solo» siguen siendo
+  «Terminadas bien». En la 2026/27: 18 con avisos (15 de ellas, el club repetido del Senior A y del Cadete A).
+- **«Para revisar», de entrada**: fallidas y con avisos juntas (57). El filtro queda en **Para revisar · Fallidas ·
+  Con avisos · Terminadas bien · Pendientes · Todas**.
+- **Cada opción, un solo valor** en `?outcome=` (`review`, `failed`, `warning`, `succeeded`, `accepted`; sin nada,
+  todas): que «Para revisar» son dos estados **solo lo sabe el servidor**; la web no traduce nada (el desarrollador).
+- **La columna se llama «Motivo»** y en una pasada con avisos dice lo mismo que en una fallida: la frase, cuántas
+  veces y qué hacer; si hay más de un motivo, el más repetido y «y N avisos más». **Su texto, sin color**: el color
+  queda en «Cómo acabó» (el desarrollador).
+- **Una sola tabla de mensajes para errores y avisos** (amplía `D-175`): la frase, el qué hacer y, en los avisos, el
+  bloque. Las de la maqueta son borradores; se escriben en la fase B.
+
+### Decisión 5 · Cada estado de la ingesta lleva a las pasadas de su competición (`DW-62`)
+
+**Qué hay que decidir.** La portada y la ficha del equipo dicen, por competición, cómo va la ingesta («✓ Al día»,
+«✕ Con fallos», «◷ Desactualizada», «○ Sin datos todavía», «↻ En marcha», y debajo «La anterior tuvo fallos»), y hoy
+esa palabra no lleva a ningún sitio.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Solo el menú | Descartada: quien ve «Con fallos» tendría que ir al menú y buscar la competición |
+| (b) Solo «Con fallos» es enlace, a «Para revisar» | Descartada: la web elegiría filtro según la palabra, y con la cola parada («Con fallos» de una pasada aún pendiente) la lista saldría vacía |
+| **(c) Todas son enlace, a esa competición con «Todas»** | **Elegida** (el desarrollador: «con filtro por competición, es lo intuitivo») |
+
+**Decisión: (c).** Cualquier estado, y «La anterior tuvo fallos», lleva a
+`/ingesta?temporada=…&competicion=…&estado=todas`: siempre el mismo destino. Lo que falló sale arriba, porque «Con
+fallos» quiere decir que la última pasada de alguna clase falló. **La portada no dice «Con avisos»**: su estado sigue
+como en la R1 (`D-89`), y los avisos se miran en Ingesta.
+
+### Decisión 6 · El nombre, el nombre corto y el escudo, este con lo de las fotos (`D-177`)
+
+**Qué hay que decidir.** El servidor deja corregir el nombre (hasta 120) y el nombre corto (hasta 40), que es el de la
+cabecera y la pestaña. **El escudo no**: tiene su columna (`crest_key`), pero no hay forma de subirlo y el servidor
+devuelve su enlace vacío. La cabecera ya sabe pintarlo.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Nombre y nombre corto | Descartada: el escudo se puede hacer con lo que ya hay |
+| **(b) Además, el escudo** | **Elegida** (el desarrollador), al recordar que **las fotos de los jugadores ya tienen su almacén** (`D-115`, con Supabase en la R16), su saneado (`D-116`) y su enlace firmado (`D-117`) |
+| (c) Además, el escudo como una dirección de internet pegada | Descartada: la imagen viviría fuera, como el `photo_url` que descartó `D-35` |
+
+**Decisión: (b)**, con lo de las fotos:
+
+- **`PUT /club/crest` y `DELETE /club/crest`**, como los de la foto; `getClub` devuelve `crestUrl` firmado.
+- **El mismo almacén**, en su carpeta: se muda a Supabase con las fotos.
+- **El mismo saneado, con dos diferencias**: **se guarda como PNG** (un escudo suele tener el fondo transparente, y en
+  JPEG saldría un recuadro sobre la cabecera) y **se reduce a 256 puntos** en el lado largo (sale pequeño en cada
+  pantalla).
+- Los escudos de los rivales, que trae la federación (`D-19`), quedan fuera.
+
+### Decisión 7 · Un formulario directo, con la vista previa de los nombres y el escudo en PDF (`DW-63`)
+
+**Qué hay que decidir.** Una pantalla con su formulario o una ventana, qué datos se enseñan de solo lectura y cómo se
+refresca la cabecera al guardar. Vista sobre una maqueta con los datos del club y el escudo de verdad, en PDF.
+
+| Opción | Veredicto |
+|---|---|
+| **(a) Formulario directo**: los dos nombres en cajas editables, «Guardar» y «Deshacer los cambios» encendidos solo si se ha tocado algo | **Elegida** (el desarrollador) |
+| (b) Ficha y «Editar» en una ventana, como la del jugador | Descartada: la pantalla solo sirve para cambiar estas pocas cosas; la ventana añade un clic |
+
+**Decisión: (a)**, con lo que el desarrollador añadió al verla:
+
+- **El escudo, arriba**, se sube al elegirlo, como la foto del jugador («Poner escudo», «Cambiar escudo», «Quitar»).
+  Se enseña **como quedará en la cabecera, en el modo oscuro y en el claro**, con su rótulo; sin el damero de la
+  transparencia, que a un administrador de club le dice poco.
+- **Admite PDF** (el escudo original suele serlo, y en Windows no hay forma fácil de pasarlo a PNG sin perder la
+  transparencia): **la web lo convierte a PNG en el navegador** con pdf.js, que **solo se descarga al elegir un
+  PDF**, sin fondo y **quitando el margen vacío** de la página. Probado con el escudo del club: 252 × 256 puntos, la
+  transparencia intacta. El servidor sigue recibiendo PNG o JPEG (`D-177`).
+- **«Así se verá»**: bajo los nombres, cada sitio donde sale cada uno, con lo que cambia marcado, antes de guardar.
+  El corto: la cabecera (con el escudo, en los dos modos), la pestaña, la ficha del jugador («Con el Celtic Cadete
+  A»), los refuerzos, la búsqueda de jugadores de otro equipo, los avisos al sincronizar y la ficha de una temporada
+  que el equipo no jugó. El largo: **todos los marcadores** («Celtic Castilla A 2 – 1 …»).
+- **De solo lectura**: la dirección, la federación y lo que publica.
+- **Al guardar**, la cabecera y la pestaña cambian en el momento.
+
+---
+
+## 5. Lo que le falta al servidor
+
+**`updateClub` ya está servida** (desde F0); el escudo no (decisión 6). **`listIngestionRuns` también, pero solo por competición**, sin filtros ni
+paginación; la decisión 1 la amplía (`D-174`):
+
+| Qué | Operación | Paso |
+|---|---|---|
+| **La lista de pasadas por temporada**: la competición o la temporada, el filtro por desenlace, el orden por fecha con su desempate, la paginación y el sobre; y el índice por `started_at` que lo sirve sin competición | `listIngestionRuns` ⚠️ | por concretar |
+| **El motivo en castellano** (`D-175`, `D-176`): una tabla de mensajes en la parte común, para errores (por patrón) y avisos (por motivo, con su bloque), rellena con los casos conocidos; `message` y `advice` en cada pasada y en cada señalado, buscados al leer | `listIngestionRuns` ⚠️ | por concretar |
+| **El escudo del club** (`D-177`): `PUT` y `DELETE /club/crest`, el saneado a PNG de 256 puntos, su carpeta en el almacén de las fotos y `crestUrl` firmado en `getClub` | `uploadClubCrest`, `deleteClubCrest` 🆕; `getClub` ⚠️ | por concretar |
+| **Los estados «Con avisos» y «Para revisar»** (`D-176`): `status` en cada pasada, y `?outcome=review\|failed\|warning\|succeeded\|accepted` filtrando en el servidor antes de paginar | `listIngestionRuns` ⚠️ | por concretar |
+
+*El reparto en pasos, al cerrar `R14.3`, como en las rebanadas anteriores.*
+
+---
+
+## 6. Los escenarios
+
+*(Se escriben en `R14.3`, con la* skill *de escenarios, sobre la lista de casos que apruebe el desarrollador.)*
+
+---
+
+## 7. Los pasos
+
+*Los de las fases B a D se concretan al cerrar las decisiones; si el servidor no cambia, no hay fase B.*
+
+### A · Las decisiones y los escenarios
+
+| Paso | Qué |
+|---|---|
+| `R14.1` | La revisión de las decisiones con el desarrollador, una a una |
+| `R14.2` | Los documentos de lo decidido: la bitácora del backend (`D-nn`) si toca, el LLD-B y su anexo (`DW-nn`), y la ficha de §3 |
+| `R14.3` | Los escenarios |
+
+### B · El servidor, si hace falta
+
+*Por concretar.*
+
+### C · La web
+
+*Por concretar.*
+
+### D · Los escenarios en verde y el cierre
+
+*Por concretar.*
+
+---
+
+## 8. Estado
+
+| Paso | Estado | Lo que se hizo |
+|---|---|---|
+| **R14.1** | ✅ 2026-12-20 | Rama `feature/r14-ingesta-club-1` abierta y este plan en borrador. En el plan del backoffice, el mapa en ámbar con 🚧 R14. **Decisión 1**, sobre una maqueta con las tres opciones: todas las pasadas de la temporada, con filtros por estado («Fallidas» por defecto) y competición, ordenadas en el servidor y paginadas (`D-174`, enmienda a `D-89`; `DW-58`); una petición por página y el filtro de competición con buscador, porque un club grande pasa de 80 competiciones. **Decisión 2**: una fila corta y el detalle al pinchar (`DW-59`). **Decisión 3**: el motivo en una frase y con qué hacer, que el servidor saca de una tabla de patrones común a todos los clubs, buscada al leer (`D-175`; `DW-60`). **Decisión 4**: los avisos agrupados y separados de lo que se arregla solo; los estados «Con avisos» y «Para revisar» (de entrada), cada uno un solo valor que solo traduce el servidor; la columna «Motivo» también para los avisos, sin color; una tabla de mensajes para errores y avisos (`D-176`; `DW-61`). **Decisión 5**: cada estado de la ingesta, en la portada y en la ficha del equipo, lleva a Ingesta filtrada por su competición y con «Todas» (`DW-62`). **Decisión 6**: nombre, nombre corto y escudo; el escudo, con el almacén, el saneado y el enlace de las fotos, guardado en PNG de 256 puntos (`D-177`). **Decisión 7**: formulario directo con «Así se verá» para los dos nombres; el escudo, enseñado como en la cabecera en los dos modos, y admitiendo PDF, que la web pasa a PNG con pdf.js cargado solo al elegirlo (`DW-63`). **Las siete decisiones, cerradas** |

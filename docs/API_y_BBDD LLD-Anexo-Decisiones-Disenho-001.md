@@ -3635,6 +3635,10 @@ viene con `pending`.
 minutos después de que pare la cola. Es un retraso con límite, no un escondite. Y lo que sigue sin traer: ningún
 cambio en `ingestion_runs` ni columnas nuevas; es otra vez un derivado de lectura.
 
+**Enmendada por [D-174]** (2026-12-19, plan R14, decisión 1): el registro de pasadas **sí** se lee como lista, por
+temporada, para la pantalla de Ingesta. Lo de arriba no cambia: el **resumen** de cada competición sigue viajando con
+ella, y la portada no pide pasadas.
+
 ---
 
 ## Autorización
@@ -7146,6 +7150,152 @@ sigue siendo un reenvío; las correcciones van por `PUT`/`PATCH`.
 **Lo que se asume a cambio.** Dos eventos distintos del mismo partido, equipo y jugador con el mismo id siguen
 siendo indistinguibles de un reenvío: solo puede pasar si el móvil reutiliza un id, y entonces se queda el primero.
 
+### D-174 · Las pasadas se leen también por temporada, filtradas y paginadas (enmienda a [D-89])
+
+**Lo que lo obligó a decidirse** (2026-12-19, plan R14, decisión 1). La pantalla de Ingesta del backoffice contesta a
+*«¿qué ha fallado?»*, y no a *«¿cómo va esta competición?»*: elegir competición ya se hace en la portada. Necesita
+**las pasadas de toda una temporada, mezcladas**, con filtro por estado (por defecto, las fallidas) y por competición,
+y paginadas: la temporada en curso lleva ya 557 pasadas. **No vale pedirlas competición a competición desde la web**:
+el número de competiciones crece con el tamaño del club (la base de trabajo tiene 7, pero un club de 40 equipos pasa
+de largo las 80), y abrir la pantalla costaría decenas de peticiones. Tiene que ser **una petición por página**, sea
+cual sea el club. [D-89] decía que el registro «es el detalle, no la lista», y
+que quitar el `competitionId` obligatorio lo convertiría en un segundo endpoint disfrazado.
+
+**Decisión** (el desarrollador): **se amplía `listIngestionRuns`**, sin operación nueva.
+
+- **Ámbito alternativo**, como `Absence`: `?competitionId=` **o** `?seasonId=`, uno de los dos obligatorio. Los dos
+  juntos acotan (la competición dentro de la temporada; si no es de ella, lista vacía).
+- **Filtro por desenlace**: `?outcome=failed|succeeded|accepted`; sin él, todas.
+- **Paginación** con `?page` y `?perPage` (los parámetros comunes, §5.3), y la respuesta envuelta en
+  `{ data, page, perPage, total }`. Desaparece `?limit=`.
+- **El orden lo pone el servidor, antes de paginar**: `startedAt` descendente por defecto, con el `id` de desempate
+  para que una página sea siempre la misma (como `Match`, §5.1). `?order=asc` lo invierte. El cliente **nunca**
+  reordena una página: ordenaría solo las filas que tiene.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Una operación nueva, por temporada, dejando la de hoy | Dos operaciones casi iguales que mantener, con el mismo recurso detrás |
+| Paginar con marcador («las 20 siguientes a esta») | No hay «página 2 de 5» ni se salta de página, y no es como el resto del catálogo |
+
+**Lo que se asume a cambio.**
+- **La respuesta cambia de forma** (de lista a sobre): hay que adaptar sus usos, dos ayudas de los escenarios de la web
+  y las pruebas del servidor. No la usa ninguna pantalla todavía.
+- **Una pasada que entra mientras se mira la página 2 corre todo un puesto**: una fila sale repetida o se salta. La
+  ingesta corre tres noches por semana, más el ↻ a mano, así que será raro; recargar lo arregla.
+- **Pide un índice** por `started_at` que sirva sin competición: el de hoy empieza por `competition_id`.
+
+**Ampliada por [D-176]** (2026-12-19, decisión 4): `?outcome=` admite también `warning` y `review`.
+
+
+### D-175 · El motivo de un fallo se lee en castellano, sacado de una tabla de patrones
+
+**Lo que lo obligó a decidirse** (2026-12-19, plan R14, decisión 3). `IngestionRun.error` es el texto técnico del
+error ([D-85]), pensado para quien programa:
+`Application.FederationError.transportFailure(url: "https://www.rffm.es/…", reason: "…deadlineExceeded")`. La pantalla
+de Ingesta la mira quien no programa, y necesita saber **qué ha pasado y qué hacer**: esperar, repetir o avisar. En la
+base de trabajo hay tres clases: la federación no contesta a tiempo (28), no encuentra la competición (8) y un fallo
+al guardar (3).
+
+**Decisión** (el desarrollador): **el servidor devuelve la frase y el qué hacer ya escritos**, sacados de una tabla.
+
+- **La tabla de patrones**, `ingestion_error_messages`: la federación (`rffm`…, o vacía para los fallos que no son de
+  ninguna, como el de guardar), **una expresión regular** sobre el texto técnico, la frase, el qué hacer y el orden
+  en que se prueban. La rellena una migración con los casos conocidos; no se esperan muchos más.
+- **En la parte común de la base** (`public`, junto a `tenants`), una sola para todos los clubs: los errores de una
+  federación son los mismos para cualquiera de sus clubs. Las federaciones no tienen tabla ([D-17]), así que la
+  columna es el código del catálogo, sin clave ajena.
+- **Se busca al leer**, en `listIngestionRuns`, y no se guarda al fallar: corregir una frase o añadir un patrón vale
+  también para las pasadas antiguas. Son 20 filas por página contra unas pocas reglas.
+- **La respuesta** lleva, junto al `error` de siempre, **`errorMessage`** y **`errorAdvice`**; los tres, solo en las
+  fallidas. Si ningún patrón encaja, una frase genérica: el fallo no se conoce todavía y hay que pasar el texto
+  técnico a quien mantiene la aplicación.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Un código corto (`errorKind`) que la web traduce | La frase quedaría en la web, y cada federación nueva pediría tocarla (el desarrollador) |
+| Las reglas en un fichero de configuración | El desarrollador prefiere tabla; se cambia igual sin tocar código |
+| Guardar la frase al fallar la pasada | Una frase corregida no llegaría a las pasadas que ya están |
+
+**Lo que se asume a cambio.**
+- **Los patrones miran el texto técnico**, que nombra tipos del código (`FederationError.transportFailure`): si se
+  renombra uno, su patrón deja de encajar y sale la frase genérica. Se ve, y se arregla con una fila.
+- **Una tabla en la parte común** es la primera que no es la lista de clubs; las migraciones comunes ya existen para
+  `tenants`.
+
+**Ampliada por [D-176]** (2026-12-19, decisión 4): la tabla sirve también a los avisos, y los campos pasan a llamarse
+`message` y `advice`.
+
+
+### D-176 · Los avisos de una pasada: su mensaje, su bloque y un estado propio (amplía [D-174] y [D-175])
+
+**Lo que lo obligó a decidirse** (2026-12-19, plan R14, decisión 4). `skipped` ([D-85]) mezcla dos clases de cosas,
+y el código ya las distingue (`IngestionSkip.Reason`): las que **se arreglan solas** en una pasada próxima —un
+partido sin fecha, una fila de la clasificación de un equipo que el calendario aún no nombró, un partido arrastrado
+por un equipo que se quedó fuera— y las que **necesitan a alguien** —dos candidatos igual de buenos, la fuente que
+ha cambiado, un acta ilegible, un club con el nombre de otro—. Una pasada `succeeded` con de las segundas quedaba
+escondida entre las buenas: en la 2026/27 de la base de trabajo, 18 de 414.
+
+**Decisión** (el desarrollador):
+
+- **Cada motivo, en la tabla de mensajes de [D-175]**, que pasa a ser de errores **y** avisos: la clase (error o
+  aviso), la federación, la clave (el patrón en los errores, **el código del motivo** en los avisos), la frase, el
+  qué hacer y, en los avisos, **el bloque**: «para mirar» o «se arregla solo». Una fila por cada uno de los 13
+  motivos.
+- **Un estado derivado, `warning`**: `succeeded` con algún señalado «para mirar». No se guarda: sale de `skipped` y
+  la tabla al leer, como la frase. `outcome` sigue con sus tres valores, que son lo que pasó; la respuesta añade
+  **`status`**: `failed`, `warning`, `succeeded` o `accepted`, las mismas palabras que el filtro.
+- **`?outcome=`, un solo valor por opción del filtro**: `review`, `failed`, `warning`, `succeeded` o `accepted`, y
+  sin nada, todas. **`review` («para revisar») = `failed` + `warning`, y solo lo sabe el servidor**: la web manda lo
+  que se eligió, tal cual (el desarrollador). Filtra antes de paginar, como los demás.
+- **`message` y `advice`** (los `errorMessage` y `errorAdvice` de [D-175]) van en toda pasada con algo que decir: en
+  una fallida, los de su error; en una con avisos, los de su motivo «para mirar» más repetido. Y **cada señalado**
+  trae su `message` y su bloque.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| La web traduce «Para revisar» a `failed,warning` | La regla quedaría escrita a mano en la web (el desarrollador) |
+| Guardar `warning` como un `outcome` más | Mezcla lo que pasó con cómo se lee; y cambiar un bloque obligaría a reescribir pasadas |
+| Una tabla para errores y otra para avisos | Las mismas columnas dos veces |
+
+**Lo que se asume a cambio.**
+- **Filtrar por `warning` mira dentro del documento `skipped`** y cruza con la tabla: más caro que filtrar por una
+  columna, en una tabla de cientos de filas por temporada.
+- **Un motivo que se repite cada pasada** (el club con el nombre de otro, en el Senior A) **deja «Con avisos» cada
+  pasada** hasta que alguien lo arregle. Es lo que se quiere: no se esconde.
+
+
+### D-177 · El escudo del club se sube como la foto del jugador, y se guarda en PNG
+
+**Lo que lo obligó a decidirse** (2026-12-19, plan R14, decisión 6). La pantalla Club corrige el nombre y el nombre
+corto, y el desarrollador quiere también el escudo. `Club.crest_key` existe desde F0, pero nada lo escribe y
+`getClub` devuelve `crestUrl` nulo (un `TODO` en `ClubHandler`). [D-115] lo dejó dicho: los escudos esperaban un
+almacén, y la R6 ya lo montó para las fotos.
+
+**Decisión** (el desarrollador): **el escudo reutiliza lo de las fotos.**
+
+- **`PUT /club/crest`** (sube o cambia) y **`DELETE /club/crest`** (quita), con el cuerpo, los topes (5 MB, 30
+  millones de puntos, 413) y los errores de `PUT /players/{playerId}/photo`. Responden el club entero, con su
+  `crestUrl`.
+- **El mismo almacén** ([D-115]), en su propia carpeta; con Supabase (R16), se muda con las fotos.
+- **El mismo saneado** ([D-116]), **con dos diferencias**: **se guarda como PNG** y no como JPEG, porque un escudo
+  suele traer el fondo transparente y en JPEG saldría un recuadro; y **se reduce a 256 puntos** en el lado largo, no
+  a 800, porque sale pequeño y en cada pantalla.
+- **El mismo enlace firmado de una hora** ([D-117]): `getClub` y `updateClub` devuelven por fin `crestUrl`.
+- **La clave del fichero, como la de la foto** (una nueva en cada subida), y no derivada del `slug` como los de los
+  rivales ([D-19]): con una clave fija, un escudo cambiado seguiría saliendo el viejo mientras dure el enlace.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Solo nombre y nombre corto | El almacén ya existe; dejar el escudo para otra rebanada no ahorra nada |
+| Un `crestUrl` tecleado, una dirección de internet | La imagen viviría fuera de la aplicación: lo que [D-35] descartó para las fotos |
+
+**Lo que se asume a cambio.**
+- **El saneado escribe PNG por primera vez**: hasta ahora solo lo leía. La librería es la misma (`swift-png`).
+- **Los escudos de los rivales siguen sin guardarse** ([D-19]): los trae la federación, y es otra historia.
+
+**Precisada en la decisión 7** (`DW-63`): la web admite también el escudo en PDF y lo convierte a PNG antes de
+subirlo; al servidor solo llegan PNG y JPEG, como aquí.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -7359,3 +7509,7 @@ siendo indistinguibles de un reenvío: solo puede pasar si el móvil reutiliza u
 [D-171]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-172]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-173]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-174]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-175]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-176]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-177]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
