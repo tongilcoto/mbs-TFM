@@ -539,11 +539,13 @@ la competición arriba.
 | `/temporadas/:temporada/competiciones/:id` | **Jornada y clasificación** de una competición (boceto 3). La jornada va detrás de `?` (`?jornada=22`): es lo que se mira de la competición, no otra pantalla | Decidido en la rebanada 4 |
 | `/temporadas/:temporada/partidos/:id` | **Acta del partido**: la convocatoria, los goles y las tarjetas. Si la temporada del camino no es la del partido, «no se ha encontrado» | Decidido en la rebanada 7 (plan R7, decisión 4) |
 | `/temporadas/:temporada/jugadores/:id` | **Ficha del jugador**: sus datos, su foto y, desde la fila de la plantilla o desde aquí, corregir y dar de baja; desde la rebanada 8, sus ausencias (`DW-30`). `:id` es el jugador en esa temporada (su fila de la plantilla, `D-05`); si la temporada del camino no casa, «no se ha encontrado». `/jugadores/:id`, con el código del jugador que dura entre temporadas (`D-119`), queda para una versión siguiente, con la pantalla de todas sus temporadas | Decidido en la rebanada 6 (plan R6, decisión 6) |
+| `/competiciones` | **Competiciones**: las de una temporada, con su nombre y sus tramos de sanción; la temporada detrás de `?` (`?temporada=2026-27`), como en la portada | Decidido en la rebanada 9 (plan R9) |
+| `/temporadas/:temporada/partidos/:id/directo` | **El directo en el móvil**, colgado del acta: la pantalla principal, sin la cabecera ni el menú del marco ([DW-53]). Sus hojas tienen su propio camino: `/titulares`, `/gol` (`?equipo=club\|rival&minuto=34`), `/tarjeta` y `/cambio` | Decidido en «Acta en directo» |
 | `/ingesta` | **Ingesta**: las pasadas de la ingesta de una temporada, de todas sus competiciones, filtradas por estado y competición y paginadas; el detalle de cada una, para copiar. Filtros, orden y página detrás de `?` (`?temporada=2026-27&estado=para-revisar&competicion=…&orden=cuando&pagina=2`) | Decidido en la rebanada 14 (plan R14, decisiones 1 a 5) |
 | `/club` | **Club**: el nombre, el nombre corto y el escudo del club, con la vista previa de dónde sale cada uno | Decidido en la rebanada 14 (plan R14, decisiones 6 y 7) |
 | `/temporadas`, `/rivales`, `/personal` | Las secciones de gestión | Borrador |
 
-**Solo están decididas las tres primeras, la del enganche, las de la rebanada 4, la ficha del jugador, el acta, Ingesta y Club** (el alta de equipo, con la rebanada 2; el enganche, con la 3; la pestaña Resultados y la de jornada y clasificación, con la 4; la ficha del jugador, con la 6; el acta, con la 7; Ingesta y Club, con la 14). El resto es un borrador: cada camino se confirma, o se cambia,
+**Solo están decididas las tres primeras, la del enganche, las de la rebanada 4, la ficha del jugador, el acta, Competiciones, el directo, Ingesta y Club** (el alta de equipo, con la rebanada 2; el enganche, con la 3; la pestaña Resultados y la de jornada y clasificación, con la 4; la ficha del jugador, con la 6; el acta, con la 7; Competiciones, con la 9; el directo, con «Acta en directo»; Ingesta y Club, con la 14). El resto es un borrador: cada camino se confirma, o se cambia,
 al escribir la ficha de su pantalla (en el plan de desarrollo).
 
 #### 6.2 Los caminos, en español
@@ -684,7 +686,8 @@ anotado como límite.
 #### 8.1 La web no lee la dirección: se la deja al servidor
 
 Al arrancar, la web pide `/api/v1/club` (§2.1). Con la respuesta pone **el nombre corto y el escudo en la
-cabecera**, y el nombre en la pestaña del navegador («CD Ejemplo · Backoffice»). Mientras llega se ve el
+cabecera**, y en la pestaña del navegador, el nombre de la pantalla y el nombre corto («Ingesta · Celtic»;
+«Backoffice» mientras no se sabe el club). Mientras llega se ve el
 marco vacío con «cargando…»: **no se pinta ninguna pantalla hasta saber de qué club es**.
 
 **Desde la pantalla Club se cambian** el nombre, el nombre corto y el escudo *(rebanada 14, [DW-63])*. Al guardar, la
@@ -860,7 +863,8 @@ solo y el contraste en los dos modos (§9.4); el interruptor que dice lo que hac
 En una web que se descarga entera, cambiar de pantalla no recarga la página, y **un lector de pantalla no se
 entera** de que algo ha cambiado. Por eso, en cada cambio:
 
-- **El título de la pestaña cambia** y dice dónde se está: «Plantilla · Cadete A · CD Ejemplo».
+- **El título de la pestaña cambia** y dice dónde se está: el nombre de la pantalla y el nombre corto del club,
+  «Plantilla · Celtic» (§8.1).
 - **El foco pasa al título principal** de la pantalla nueva, que el lector lee en voz alta.
 
 #### 10.3 Lo que cambia solo se anuncia
@@ -1097,3 +1101,4 @@ Recogido de §4.5 y §11.3, para que el plan lo reparta:
 [DW-27]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-58]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-63]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-53]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
