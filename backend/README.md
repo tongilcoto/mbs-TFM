@@ -88,7 +88,7 @@ El resto se ve en [la base de datos](#3-la-base-de-datos), en [los comandos](#6-
 ```sh
 cd backend
 docker compose up -d db            # Postgres 16 en localhost:5434
-swift run Run migrate --yes        # crea public.tenants (plano de control)
+swift run Run migrate --yes        # crea lo común: public.tenants y public.ingestion_messages
 
 swift run Run provision-tenant atleti \
   --federation rffm --name "Club Atlético de Ejemplo" --short-name "CD Atleti"
@@ -869,7 +869,7 @@ de los tests los crean y borran los propios tests. `swift run Run --help` los li
 ### 6.1 `migrate`, `migrate-tenants` y `provision-tenant` — las tablas y los clubes
 
 ```sh
-swift run Run migrate --yes                           # lo común: la tabla de clubes (public.tenants)
+swift run Run migrate --yes                           # lo común: los clubes (public.tenants) y los mensajes de la ingesta
 swift run Run migrate-tenants                         # migraciones nuevas a TODOS los clubes
 swift run Run migrate-tenants -t atleti               # solo a uno
 swift run Run migrate-tenants --revert --yes          # revierte TODOS: pide --yes
@@ -877,6 +877,10 @@ swift run Run provision-tenant atleti -f rffm --name "Nombre Largo" --short-name
 ```
 
 - **Cuando una fase añade tablas, vuelve a pasar `migrate-tenants`.** Fluent aplica solo las que faltan.
+- **Y `migrate`, cuando añade algo a lo común.** Desde la R14 (R14.5) hay una segunda tabla común,
+  `public.ingestion_messages`: la frase en castellano y el qué hacer de cada error y aviso de la ingesta (`D-175`,
+  `D-176`), una para todos los clubs. La migración la crea **con sus filas**; cambiar una frase después es un
+  `UPDATE` y vale al momento, también para las pasadas antiguas.
 - **`--revert` exige `--yes`**: borra las tablas de todos los clubes, con sus datos. Si falla en un club, el
   comando **se para** y dice en cuál (`D-86`); para seguir, se vuelve a lanzar.
 - **`--name` no tiene forma corta**: `-n` ya lo usa la librería de comandos (ConsoleKit). `-f` y `-s` sí

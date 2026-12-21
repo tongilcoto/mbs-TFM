@@ -124,6 +124,8 @@ public func configure(
     // La migración del plano de control se aplica **contra `public`** y NO forma
     // parte del juego que recorre los tenants (§4.7).
     app.migrations.add(CreateTenants(), to: .control)
+    // R14.5: la segunda tabla común, los mensajes de la ingesta (D-175, D-176), con sus filas.
+    app.migrations.add(CreateIngestionMessages(), to: .control)
 
     app.asyncCommands.use(MigrateTenantsCommand(), as: "migrate-tenants")
     app.asyncCommands.use(
