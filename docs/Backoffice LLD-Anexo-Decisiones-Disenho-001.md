@@ -1279,6 +1279,168 @@ a los porteros con 🧤: no dice nada de los demás.
 
 **Lo que se asume a cambio.** Una columna más en una tabla que ya tiene seis.
 
+### DW-58 · La pantalla de Ingesta es la lista de las pasadas de una temporada
+
+**Qué hay que decidir** (2026-12-19, plan R14, decisión 1, sobre una maqueta con tres opciones y los datos de la
+base de trabajo). Cómo se llega a las pasadas de la ingesta, que el servidor daba de una competición cada vez.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Una pantalla: las competiciones arriba y, al elegir una, sus pasadas debajo | Descartada: elegir competición ya se hace en la portada (Equipos); aquí tiene que ser algo distinto |
+| (b) Dos pantallas: la lista y las pasadas de cada competición | Descartada, por lo mismo, y con un paso más |
+| **(c) Todas las pasadas de la temporada, mezcladas** | **Elegida** (el desarrollador) |
+
+**Decisión** (el desarrollador): `/ingesta`, con el selector de temporada de la portada, y debajo **una tabla con las
+pasadas de la temporada**, de todas sus competiciones.
+
+- **Dos filtros**: **«Estado»** —«Fallidas», «Terminadas bien», «Pendientes» y «Todas»—, que **empieza en
+  «Fallidas»**; y **«Competición»**, con las de la temporada y «Todas». Ese desplegable **lleva buscador** (se escribe «cadete» y
+  quedan las que lo dicen) y **agrupa por equipo**: un club grande pasa de 80 competiciones. Su lista sale de una
+  sola petición, la de los equipos inscritos en la temporada.
+- **Una petición por página**, sea cual sea el tamaño del club: la web no pide competición a competición (`D-174`).
+- **Ordenada por fecha, la más nueva primero.** Pinchando «Cuándo» se invierte, y la columna que manda el orden **lleva
+  su marca** (la flecha de LLD-B §3.6). **Ordena el servidor, no la página** (`D-174`): con paginación, ordenar en la
+  web solo ordenaría las 20 filas que tiene.
+  **Dos diferencias con LLD-B §3.6**: ordenar **vuelve a pedir al servidor**, y solo hay dos estados (▼ y ▲), sin un
+  tercer clic «al orden de siempre», porque el de siempre ya es ▼. Las demás cabeceras no se ordenan: para eso están
+  los filtros.
+- **Paginada**, con «página 2 de 5».
+- **Todo va en la dirección** (LLD-B §2.2): `/ingesta?temporada=2026-27&estado=fallidas&competicion=…&orden=…&pagina=2`.
+  Cambiar un filtro o el orden vuelve a la página 1.
+
+**Lo que se asume a cambio.** El servidor cambia (`D-174`). Y una pasada que entra mientras se mira una página
+corre las filas un puesto; recargar lo arregla.
+
+**Ampliada por [DW-61]** (2026-12-19, decisión 4): el filtro «Estado» gana «Para revisar», que es el de entrada, y
+«Con avisos».
+
+### DW-59 · Cada pasada, en una fila corta; el detalle, al pinchar
+
+**Qué hay que decidir** (2026-12-19, plan R14, decisión 2, sobre una maqueta con tres variantes y los datos de la base
+de trabajo). Qué se enseña de cada pasada: trae su clase, cuándo empezó y acabó, cómo acabó, el motivo del fallo,
+diecisiete contadores y lo que dejó señalado.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Lo justo: cuándo, equipo y competición, qué, cómo acabó y el motivo del fallo | Descartada: los contadores y lo señalado no se ven en ningún sitio |
+| (b) Lo justo, más «Duración» y un resumen de lo hecho en la fila | Descartada: ensancha la tabla con datos que casi nunca interesan |
+| **(c) Lo justo, y el detalle al pinchar la fila** | **Elegida** (el desarrollador) |
+
+**Decisión** (el desarrollador): **(c)**.
+
+- **La fila**: «Cuándo», «Equipo y competición» (el equipo arriba y la competición debajo, en gris), «Qué»
+  (calendario, clasificación, goleadores o actas), «Cómo acabó» y «Motivo del fallo».
+- **Al pinchar, se despliega debajo**: la duración, **lo que escribió** (solo los contadores que no son cero, en
+  palabras: «170 goleadores actualizados») y **lo que dejó señalado** (`DW` de la decisión 4).
+- Una pasada fallida no escribió nada (se escribe entera o nada): el detalle lo dice así, en vez de diecisiete ceros.
+- **Un botón «Copiar el detalle»** (lo pidió el desarrollador, para que el administrador del club lo pegue en un correo
+  a quien mantiene la aplicación). Copia **texto plano y entero**: el identificador de la pasada, cuándo empezó y
+  acabó, el equipo, la competición, la clase, cómo acabó, el motivo con su qué hacer y el texto técnico, lo que
+  escribió y **todo** lo señalado, sin el «y N más» ni lo plegado de la pantalla. Seleccionar con el ratón también
+  funciona, pero se deja lo plegado y la fila de arriba.
+
+**Lo que se asume a cambio.** Para ver lo hecho hay que pinchar; quien entra a buscar fallos no lo necesita.
+
+### DW-60 · El motivo de un fallo: la frase y qué hacer en la fila; el texto técnico, al pinchar
+
+**Qué hay que decidir** (2026-12-19, plan R14, decisión 3, sobre una maqueta con tres variantes y los tres errores
+de la base de trabajo). Cómo se enseña el motivo de una pasada fallida, que el servidor mandaba como texto técnico.
+
+| Opción | Veredicto |
+|---|---|
+| (a) El texto técnico, tal cual | Descartada: no dice qué ha pasado a quien no programa |
+| (b) Una frase; el texto técnico, al pinchar | Descartada: la frase sola no dice si hay que esperar, repetir o avisar |
+| **(c) Una frase y qué hacer; el texto técnico, al pinchar** | **Elegida** (el desarrollador) |
+
+**Decisión** (el desarrollador): **(c)**. En la columna «Motivo del fallo», `errorMessage` en negrita y debajo, en
+gris, `errorAdvice`. Al desplegar la fila (`DW-59`), **«El texto técnico»**, el `error` entero, para pasárselo a
+quien mantiene la aplicación. **La web no traduce nada**: pinta lo que manda el servidor (`D-175`).
+
+**Lo que se asume a cambio.** La celda ocupa dos o tres líneas en las fallidas.
+
+**Ampliada por [DW-61]** (2026-12-19, decisión 4): la columna pasa a llamarse **«Motivo»**, sirve también para las
+pasadas con avisos, y su texto va **sin color**.
+
+### DW-61 · Los avisos: un estado propio, «Para revisar» de entrada, y el detalle agrupado en dos bloques
+
+**Qué hay que decidir** (2026-12-19, plan R14, decisión 4, sobre una maqueta con tres variantes y los señalados de
+la base de trabajo). Cómo se enseña lo que una pasada dejó señalado: en la 2026/27, el mismo club rival 30 o 34 veces
+por pasada, y 26 partidos sin fecha en otra.
+
+| Opción | Veredicto |
+|---|---|
+| (a) En bruto: el código y el dato, uno por línea, hasta 8 | Descartada: el mismo club 8 veces seguidas, y en código |
+| (b) Agrupado por motivo, en castellano y con cuántas veces | Descartada: no separa lo que necesita a alguien |
+| **(c) Agrupado, y «⚠ Para mirar» aparte de «Se arregla solo en una pasada próxima», plegado** | **Elegida** (el desarrollador) |
+
+**Decisión** (el desarrollador):
+
+- **El detalle** (`DW-59`): los señalados agrupados por motivo, con su frase y cuántas veces; al pinchar un grupo,
+  los datos distintos con sus repeticiones («ATLETICO CHOPERA ALCOBENDAS 04 (34 veces)»). Arriba **«⚠ Para
+  mirar»**; debajo, plegado, **«Se arregla solo en una pasada próxima»**.
+- **El filtro «Estado»**: **Para revisar** (de entrada: fallidas y con avisos) · Fallidas · **Con avisos** (terminada
+  bien, con algo para mirar) · Terminadas bien · Pendientes · Todas. Cada opción manda **un solo valor** al servidor
+  (`D-176`), que es quien sabe qué junta «Para revisar»; la web no traduce. En la dirección, `estado=para-revisar`.
+- **«Cómo acabó»**: «⚠ Con avisos», en ámbar, como «✕ Fallida» va en rojo. El color va **solo** en esta columna.
+- **«Motivo»** (`DW-60`): en una pasada con avisos, la frase del motivo más repetido con cuántas veces, qué hacer, y
+  «y N avisos más» si hay otros. **Todo el texto, sin color** (el desarrollador): el estado ya lo dice «Cómo acabó».
+
+**Lo que se asume a cambio.** Una pasada que repite el mismo aviso cada vez (el club rival del Senior A) sale en
+«Para revisar» hasta que alguien lo arregle.
+
+### DW-62 · El estado de la ingesta de una competición lleva a sus pasadas
+
+**Qué hay que decidir** (2026-12-19, plan R14, decisión 5). Si el estado de la ingesta de cada competición, en la
+portada y en la ficha del equipo (`HealthStatus`), lleva a la pantalla de Ingesta, y adónde.
+
+| Opción | Veredicto |
+|---|---|
+| (a) Solo el menú | Descartada: quien ve «Con fallos» tendría que ir al menú y buscar la competición |
+| (b) Solo «Con fallos» es enlace, a «Para revisar» | Descartada: la web elegiría filtro según la palabra; y con la cola parada, «Con fallos» es de una pasada aún pendiente, y «Para revisar» saldría vacía |
+| **(c) Todos los estados son enlace, a esa competición con «Todas»** | **Elegida** (el desarrollador) |
+
+**Decisión** (el desarrollador): **(c)**. La palabra del estado, y «La anterior tuvo fallos», son un enlace a
+`/ingesta?temporada=…&competicion=…&estado=todas`: la competición filtrada, «es lo intuitivo». Un solo destino, sin
+regla por palabra. Lo que falló sale arriba, porque la lista va de la más nueva a la más antigua.
+
+**Lo que se asume a cambio.** La portada **no** dice «Con avisos»: su estado lo calcula el servidor con la regla de
+la R1 (`D-89`), y los avisos se miran en Ingesta.
+
+### DW-63 · La pantalla Club: un formulario directo, con la vista previa de los nombres y el escudo también en PDF
+
+**Qué hay que decidir** (2026-12-20, plan R14, decisión 7, sobre una maqueta con los datos del club y su escudo
+original, en PDF). Cómo se corrigen el nombre, el nombre corto y el escudo (`D-177`).
+
+| Opción | Veredicto |
+|---|---|
+| **(a) Formulario directo** | **Elegida** (el desarrollador) |
+| (b) Ficha de lectura y «Editar» en una ventana, como la del jugador | Descartada: la pantalla solo existe para cambiar estas pocas cosas |
+
+**Decisión** (el desarrollador): **(a)**, `/club`.
+
+- **Escudo**: «Poner escudo» / «Cambiar escudo» y «Quitar», que **suben al elegir**, como la foto (`PhotoPicker`). Se
+  enseña **dentro de dos muestras de la cabecera**, «En el modo oscuro» y «En el modo claro», con el nombre corto;
+  sin damero.
+- **El escudo en PDF**: la web lo pasa a PNG **en el navegador** con **pdf.js** (Mozilla), importado **solo al
+  elegir un PDF**: se pinta la primera página sin fondo, se recorta el margen transparente y se reduce a 256 puntos
+  en el lado largo. Al servidor llega un PNG (`D-177`). Visto con el escudo del club: 1024 × 791 a escala, 252 × 256
+  tras el recorte, la transparencia intacta; la librería, 82 KB, pedida al elegir el fichero y no antes.
+- **Nombre y nombre corto**, en cajas siempre editables, con sus topes (120 y 40) y «Escribe el nombre» si se
+  vacían. **«Guardar» y «Deshacer los cambios»**, encendidos solo con cambios; al guardar, «✓ Guardado», y **la
+  cabecera y la pestaña cambian en el momento**.
+- **«Así se verá»**, bajo los nombres y al teclear: cada sitio donde sale cada nombre, con lo que cambia marcado.
+  **El corto**: la cabecera (con el escudo, en los dos modos), la pestaña, la ficha del jugador, los refuerzos, la
+  búsqueda de jugadores de otro equipo, los avisos al sincronizar y la ficha de una temporada no jugada. **El
+  largo**: donde salen los partidos y la clasificación (la pestaña Resultados, la jornada y la clasificación, el acta y sus goles, y el directo; no la portada, que enseña el del
+  rival: corregido en `R14.3`). La lista sale de mirar el código de la web, y
+  hay que mantenerla si un nombre aparece en un sitio nuevo.
+- **De solo lectura**: la dirección, la federación y lo que publica.
+
+**Lo que se asume a cambio.**
+- **Una librería más en la web**, aunque solo se descargue al elegir un PDF.
+- **Un PDF que dibuje un rectángulo blanco detrás del escudo** sale con el fondo blanco: no es transparencia.
+- **En el modo oscuro, un escudo de borde negro casi no se ve** (el del club). Se mira en la web de verdad.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-01]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -1317,3 +1479,10 @@ a los porteros con 🧤: no dice nada de los demás.
 [DW-55]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-56]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
 [DW-57]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-58]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-174]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-59]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-60]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-61]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-62]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
+[DW-63]: ./Backoffice%20LLD-Anexo-Decisiones-Disenho-001.md
