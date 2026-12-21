@@ -1431,7 +1431,8 @@ original, en PDF). Cómo se corrigen el nombre, el nombre corto y el escudo (`D-
 - **«Así se verá»**, bajo los nombres y al teclear: cada sitio donde sale cada nombre, con lo que cambia marcado.
   **El corto**: la cabecera (con el escudo, en los dos modos), la pestaña, la ficha del jugador, los refuerzos, la
   búsqueda de jugadores de otro equipo, los avisos al sincronizar y la ficha de una temporada no jugada. **El
-  largo**: los marcadores (portada, jornada, partido, goles, directo). La lista sale de mirar el código de la web, y
+  largo**: donde salen los partidos y la clasificación (la pestaña Resultados, la jornada y la clasificación, el acta y sus goles, y el directo; no la portada, que enseña el del
+  rival: corregido en `R14.3`). La lista sale de mirar el código de la web, y
   hay que mantenerla si un nombre aparece en un sitio nuevo.
 - **De solo lectura**: la dirección, la federación y lo que publica.
 
