@@ -4807,49 +4807,90 @@ paths:
     get:
       tags: [Ingestion]
       operationId: listIngestionRuns
-      summary: Lista las pasadas de ingesta de una competición
+      summary: Lista las pasadas de ingesta de una competición o de una temporada
       description: |
-        **`competitionId` es obligatorio**, por el mismo motivo que en `/rounds`: una pasada fuera de su
-        competición no significa nada, y exigirlo acota la colección a lo que cabe servir **sin
-        paginación** (§5.3). Se devuelven de la **más reciente a la más antigua**, que es el orden en que
-        se leen — la pregunta siempre es *«¿qué pasó la última vez?»*.
+        **El ámbito es la competición o la temporada** (D-174, enmienda a D-89): uno de los dos es
+        obligatorio; los dos juntos acotan (la competición dentro de la temporada; si no es de ella, página
+        vacía). Con la temporada salen **las pasadas de todas sus competiciones, mezcladas**: es lo que lee la
+        pantalla de Ingesta del backoffice para contestar *«¿qué ha fallado?»* en **una petición por página**,
+        tenga el club las competiciones que tenga.
 
-        **Solo lectura y sin `PATCH` ni `DELETE`**: una pasada ocurrió o no ocurrió, y no hay nada
-        deducido que corregir (D-21 llevado a su forma más pura). Tampoco tiene `GET` por id: no se
-        navega a una pasada, se mira la cola reciente de su competición.
+        **Se pagina** (§5.3): una temporada llega a cientos de pasadas. **El orden lo pone el servidor antes de
+        cortar**: `startedAt` descendente —la más reciente primero—, con el `id` de desempate para que una
+        página sea siempre la misma; `order=asc`, al revés. El cliente no reordena nunca una página: solo
+        ordenaría las filas que tiene.
 
-        Los descartes (`skipped`) viajan **dentro** de cada fila y no como recurso aparte (D-85): se leen
-        enteros junto a su pasada, y no se consultan por sus campos.
+        **`outcome` filtra con un valor por cada opción de la pantalla** (D-176): `failed`, `accepted`,
+        `succeeded`, `warning` —terminada bien, pero con algo «para mirar» en `skipped`— y `review` —`failed`
+        más `warning`—. Qué junta `review` **solo lo sabe el servidor**. Sin `outcome`, todas.
+
+        **Solo lectura y sin `PATCH` ni `DELETE`**: una pasada ocurrió o no ocurrió (D-21). Tampoco tiene `GET`
+        por id. Los descartes (`skipped`) viajan **dentro** de cada fila (D-85).
       parameters:
         - name: competitionId
           in: query
-          required: true
-          description: Competición cuyas pasadas se listan. Identificador **interno** (UUID).
+          required: false
+          description: |
+            Competición cuyas pasadas se listan. Identificador **interno** (UUID). Este o `seasonId`, al menos
+            uno.
           schema:
             type: string
             format: uuid
-        - name: limit
+        - name: seasonId
           in: query
           required: false
-          description: Cuántas devolver, de la más reciente hacia atrás.
+          description: |
+            Temporada cuyas pasadas se listan, las de todas sus competiciones (D-174). Este o `competitionId`,
+            al menos uno.
           schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
+            type: string
+            format: uuid
+        - name: outcome
+          in: query
+          required: false
+          description: Qué pasadas, por su estado (D-176). Sin él, todas.
+          schema:
+            $ref: '#/components/schemas/IngestionRunFilter'
+        - name: order
+          in: query
+          required: false
+          description: |
+            Por `startedAt`: `desc` (por defecto), la más reciente primero; `asc`, la más antigua. Siempre con
+            el `id` de desempate.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
-          description: Pasadas de la competición, de la más reciente a la más antigua.
+          description: Una página de pasadas, en el orden pedido.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/IngestionRunResponse'
-        '400': { $ref: '#/components/responses/BadRequest' }
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/IngestionRunResponse'
+        '400':
+          description: |
+            Falta el ámbito —ni `competitionId` ni `seasonId`— (`MISSING_SCOPE`), un identificador no es un UUID
+            (`INVALID_UUID`), o `page`/`perPage` están fuera de rango (`BAD_REQUEST`, como en `listGoals`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: La competición no existe en este club.
+          description: |
+            La competición o la temporada del ámbito no existen en este club. Es el 404 **del ámbito**: una
+            temporada sin pasadas devuelve **200** con página vacía.
           content:
             application/problem+json:
               schema:
@@ -5251,7 +5292,6 @@ components:
         - IMAGE_TOO_LARGE
         - INGESTION_FAILED
         - INTERNAL
-        - INVALID_LIMIT
         - INVALID_UUID
         - INVALID_VALUE
         - LOCKED_BY_MATCH_REPORT
@@ -9611,7 +9651,7 @@ components:
         tiene `updatedAt` ni clave natural, y las dos ausencias son deliberadas: una pasada no se
         modifica, y dos pasadas de la misma competición en el mismo minuto son un reintento, no un
         duplicado.
-      required: [id, competitionId, kind, startedAt, finishedAt, outcome, counters, skipped]
+      required: [id, competitionId, kind, startedAt, finishedAt, outcome, status, counters, skipped]
       properties:
         id:
           type: string
@@ -9662,6 +9702,22 @@ components:
             fuente, del esquema o de una invariante, y enumerarlos sería inventar una taxonomía antes de
             haber visto los casos (D-85).
           examples: ['FederationError: la coordenada devolvió otra competición']
+        status:
+          $ref: '#/components/schemas/IngestionRunStatus'
+        message:
+          type: [string, 'null']
+          readOnly: true
+          description: |
+            **Qué pasó, en castellano** (D-175, D-176): en una pasada fallida, la frase de su error; en una con
+            avisos (`status == warning`), la de su aviso «para mirar» más repetido. Nulo en las demás. **Se busca
+            al leer** en la tabla común de mensajes, por un patrón sobre `error` o por el motivo del aviso, así
+            que corregir una frase vale también para las pasadas antiguas. Si nada encaja, una frase genérica.
+          examples: ['La federación no contestó a tiempo']
+        advice:
+          type: [string, 'null']
+          readOnly: true
+          description: Qué hacer, en castellano, con lo que dice `message`. Nulo cuando lo es `message`.
+          examples: ['Suele ser pasajero: la próxima pasada lo reintenta, o lánzala ahora con ↻.']
         counters:
           $ref: '#/components/schemas/IngestionCounters'
         skipped:
@@ -9677,6 +9733,41 @@ components:
             se cuenta**: su longitud no es *"cuántas filas faltan"*.
           items:
             $ref: '#/components/schemas/IngestionSkip'
+
+    IngestionRunStatus:
+      type: string
+      description: |
+        **Cómo se lee la pasada** (D-176): `outcome` más lo que dejó señalado. Son las mismas palabras que el
+        filtro de `GET /ingestion-runs`, para que la pantalla no traduzca nada.
+
+        - `failed` y `accepted`, como `outcome`.
+        - `warning` — terminó bien (`succeeded`), pero algo de `skipped` va al bloque «para mirar»: necesita a
+          alguien.
+        - `succeeded` — terminó bien, y lo señalado, si lo hay, se arregla solo en una pasada próxima.
+
+        **No se guarda**: sale de `skipped` y de la tabla de mensajes al leer, así que cambiar el bloque de un
+        motivo cambia también el estado de las pasadas antiguas.
+      enum: [failed, warning, succeeded, accepted]
+      x-enum-names:
+        failed: Fallida
+        warning: Con avisos
+        succeeded: Terminada bien
+        accepted: Pendiente
+
+    IngestionRunFilter:
+      type: string
+      description: |
+        Qué pasadas pide `GET /ingestion-runs` (D-176): un valor por cada opción del filtro «Estado» de la
+        pantalla de Ingesta. Los cuatro de `IngestionRunStatus`, y **`review`, que junta `failed` y `warning`**:
+        lo que hay que revisar, y la opción con que abre la pantalla. Qué junta `review` solo lo sabe el
+        servidor.
+      enum: [review, failed, warning, succeeded, accepted]
+      x-enum-names:
+        review: Para revisar
+        failed: Fallidas
+        warning: Con avisos
+        succeeded: Terminadas bien
+        accepted: Pendientes
 
     IngestionKind:
       type: string
@@ -9858,16 +9949,37 @@ components:
         Una fila que la pasada dejó fuera, con su motivo. **No contradice D-79**: la *marca para revisión*
         sigue sin ser columna de la fila emparejada — esto describe la **pasada**. Resolver un descarte no
         consiste en tocar una bandera: se vuelve a pasar, y la siguiente ya no lo reporta.
-      required: [reason, detail]
+      required: [reason, detail, message, block]
       properties:
         reason:
           $ref: '#/components/schemas/IngestionSkipReason'
+        message:
+          type: string
+          readOnly: true
+          description: |
+            El motivo, en castellano (D-176), sacado al leer de la tabla común de mensajes. Si el motivo no tiene
+            fila, una frase genérica.
+          examples: ['Un club rival con el mismo nombre que otro ya guardado']
+        block:
+          $ref: '#/components/schemas/IngestionSkipBlock'
         detail:
           type: string
           description: |
             Con qué encontrar la fila en la fuente: el nombre del equipo, el `codacta`, lo que haya.
             **Texto**, porque va a un informe que lee una persona.
           examples: ['C.D. Galapagar "B"']
+
+    IngestionSkipBlock:
+      type: string
+      description: |
+        Dónde va lo señalado (D-176): **`needs_attention`**, si necesita a alguien —y entonces la pasada está
+        «Con avisos»—, o **`fixes_itself`**, si se arregla solo en una pasada próxima (un partido sin fecha que
+        la federación aún no ha publicado). Lo dice la tabla común de mensajes; un motivo sin fila va a
+        `needs_attention`.
+      enum: [needs_attention, fixes_itself]
+      x-enum-names:
+        needs_attention: Para mirar
+        fixes_itself: Se arregla solo en una pasada próxima
 
     IngestionSkipReason:
       type: string

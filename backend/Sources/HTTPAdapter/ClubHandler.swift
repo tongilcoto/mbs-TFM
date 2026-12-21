@@ -68,6 +68,9 @@ public struct APIHandler: APIProtocol {
     /// Las duraciones del partido (`D-145`), que el acta lee cada vez para decir si se calculan los minutos
     /// (`DW-35`). Por omisión, ninguna: lo construyen así los tests que no las miran.
     let durations: any MatchDurationSource
+    /// R14.6: la tabla común de mensajes de la ingesta (`D-175`, `D-176`), que se lee al servir una pasada. Por
+    /// omisión, vacía: todo sale con la frase genérica.
+    let messages: any IngestionMessageRepository
 
     public init(
         unitOfWork: any TenantUnitOfWork,
@@ -84,7 +87,8 @@ public struct APIHandler: APIProtocol {
         photos: any PhotoStore = NoPhotoStore(),
         sanitizer: any PhotoSanitizer = NoPhotoStore(),
         names: any NameDictionarySource = FixedNameDictionary(nil),
-        durations: any MatchDurationSource = FixedMatchDurations(nil)
+        durations: any MatchDurationSource = FixedMatchDurations(nil),
+        messages: any IngestionMessageRepository = NoIngestionMessages()
     ) {
         self.unitOfWork = unitOfWork
         self.federationClients = federationClients
@@ -98,6 +102,7 @@ public struct APIHandler: APIProtocol {
         self.sanitizer = sanitizer
         self.names = names
         self.durations = durations
+        self.messages = messages
     }
 
     public func getClub(_ input: Operations.getClub.Input) async throws

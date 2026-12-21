@@ -499,6 +499,9 @@ struct FakeIngestionRunRepository: IngestionRunRepository {
             }
             .min { $0.startedAt < $1.startedAt }
     }
+    func page(_ request: IngestionRunPageRequest) async throws -> IngestionRunPageResult {
+        IngestionRunPageResult(runs: [], total: 0)
+    }
     func list(competitionID: CompetitionID, limit: Int) async throws -> [IngestionRun] {
         await store.ingestionRuns
             .filter { $0.competitionID == competitionID }

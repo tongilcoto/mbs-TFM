@@ -56,6 +56,7 @@ struct ListCompetitionsTests {
         func lastFinishedAt() async throws -> Date? { clubLastFinished }
         func record(_ run: IngestionRun) async throws -> IngestionRunWrite { .recorded }
         func list(competitionID: CompetitionID, limit: Int) async throws -> [IngestionRun] { [] }
+        func page(_ request: IngestionRunPageRequest) async throws -> IngestionRunPageResult { .init(runs: [], total: 0) }
         func findAccepted(
             competitionID: CompetitionID, kind: IngestionKind
         ) async throws -> IngestionRun? { nil }

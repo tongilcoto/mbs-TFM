@@ -115,6 +115,9 @@ filter:
     - IngestionHealth
     - IngestionOutcome
     - IngestionSkipReason
+    - IngestionRunStatus     # R14.6 — cómo se lee una pasada, con «Con avisos» (D-176)
+    - IngestionRunFilter     # R14.6 — el filtro de la pantalla de Ingesta; «review» junta dos (D-176)
+    - IngestionSkipBlock     # R14.6 — «para mirar» o «se arregla solo» (D-176)
     - NamesDictionarySkipReason
     - SanctionReason
     - ClockMark

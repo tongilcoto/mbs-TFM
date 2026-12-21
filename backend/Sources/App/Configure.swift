@@ -157,7 +157,9 @@ public func configure(
         photos: photos,
         sanitizer: LibraryPhotoSanitizer(),
         names: names,
-        durations: durations
+        durations: durations,
+        // R14.6: la tabla común, por la base del plano de control (la de `tenants`), no por la del club.
+        messages: FluentIngestionMessageRepository(database: app.db(.control))
     )
 
     // El transporte se registra sobre un `RoutesBuilder` ya decorado, que es lo

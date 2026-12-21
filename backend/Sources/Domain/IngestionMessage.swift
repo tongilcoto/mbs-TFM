@@ -117,3 +117,61 @@ extension IngestionSkip.Reason {
         }
     }
 }
+
+/// Cómo se lee una pasada (`D-176`): su desenlace y, si terminó bien, si dejó algo «para mirar». Son las mismas
+/// palabras que el filtro, para que la pantalla no traduzca nada. **No se guarda**: sale de `skipped` y de la
+/// tabla de mensajes al leer.
+public enum IngestionRunStatus: String, Equatable, Sendable, CaseIterable {
+    case failed, warning, succeeded, accepted
+}
+
+/// Qué pasadas se piden (`D-176`): un valor por cada opción del filtro de la pantalla de Ingesta. Los cuatro
+/// estados, y `review`, que junta las fallidas y las que tienen avisos: **solo aquí se sabe qué junta**.
+public enum IngestionRunFilter: String, Equatable, Sendable, CaseIterable {
+    case review, failed, warning, succeeded, accepted
+
+    public func includes(_ status: IngestionRunStatus) -> Bool {
+        switch self {
+        case .review: status == .failed || status == .warning
+        case .failed: status == .failed
+        case .warning: status == .warning
+        case .succeeded: status == .succeeded
+        case .accepted: status == .accepted
+        }
+    }
+}
+
+extension IngestionMessageBook {
+    /// Los motivos que dejan una pasada «Con avisos»: los del bloque «para mirar» y los que no tienen fila.
+    public func attentionReasons(federation: FederationCode) -> Set<IngestionSkip.Reason> {
+        Set(IngestionSkip.Reason.allCases.filter { forSkip($0, federation: federation).block == .needsAttention })
+    }
+
+    public func status(of run: IngestionRun, federation: FederationCode) -> IngestionRunStatus {
+        switch run.outcome {
+        case .failed: return .failed
+        case .accepted: return .accepted
+        case .succeeded:
+            let attention = attentionReasons(federation: federation)
+            return run.skipped.contains { attention.contains($0.reason) } ? .warning : .succeeded
+        }
+    }
+
+    /// **El motivo de la fila**: en una fallida, el de su error; en una con avisos, el de su motivo «para mirar»
+    /// que más se repite (a igualdad, el primero que salió). Nulo en las demás.
+    public func reason(of run: IngestionRun, federation: FederationCode) -> IngestionMessageText? {
+        switch status(of: run, federation: federation) {
+        case .failed:
+            return forError(run.error ?? "", federation: federation)
+        case .warning:
+            let attention = attentionReasons(federation: federation)
+            let reasons = run.skipped.map(\.reason).filter { attention.contains($0) }
+            var counts: [IngestionSkip.Reason: Int] = [:]
+            for reason in reasons { counts[reason, default: 0] += 1 }
+            guard let top = reasons.max(by: { counts[$0]! < counts[$1]! }) else { return nil }
+            return forSkip(top, federation: federation)
+        case .succeeded, .accepted:
+            return nil
+        }
+    }
+}

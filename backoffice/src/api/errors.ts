@@ -37,7 +37,6 @@ const messages: Record<ProblemCode, string> = {
   BAD_REQUEST: 'La web ha enviado algo que el servidor no entiende',
   EMPTY_PATCH: 'No hay ningún cambio que guardar',
   EMPTY_SELECTION: 'Elige al menos una competición',
-  INVALID_LIMIT: 'El número de resultados pedido no es válido',
   INVALID_UUID: 'Uno de los datos de la dirección no es válido',
   INVALID_VALUE: 'Hay un dato que no es válido',
   MISSING_SCOPE: 'La web ha pedido partidos sin decir de qué jornada, competición o equipo.',

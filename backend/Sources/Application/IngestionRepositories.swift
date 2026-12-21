@@ -197,6 +197,11 @@ public protocol IngestionRunRepository: Sendable {
     /// la última vez?"*.
     func list(competitionID: CompetitionID, limit: Int) async throws -> [IngestionRun]
 
+    /// **Una página de pasadas**, de una competición o de una temporada (`D-174`), filtrada por estado
+    /// (`D-176`) y **ordenada antes de cortar**: por `startedAt`, con el `id` de desempate, para que una página
+    /// sea siempre la misma. `total` cuenta todas las que cumplen el filtro, no solo las de la página.
+    func page(_ request: IngestionRunPageRequest) async throws -> IngestionRunPageResult
+
     /// **La pasada que está pedida y todavía no ha corrido**, si la hay
     /// ([D-96], F10-bis).
     ///
@@ -366,4 +371,43 @@ public protocol LeagueScorerRepository: Sendable {
     /// dejaría la tabla vacía; aquí eso no es representable.
     @discardableResult
     func retire(competitionID: CompetitionID, keepingMark: Date) async throws -> Int
+}
+
+/// Lo que se pide a `IngestionRunRepository.page` (`D-174`, `D-176`).
+public struct IngestionRunPageRequest: Equatable, Sendable {
+    /// El ámbito: la competición, la temporada o las dos (la competición dentro de la temporada).
+    public var competitionID: CompetitionID?
+    public var seasonID: SeasonID?
+    /// Qué estado; nulo, todos.
+    public var filter: IngestionRunFilter?
+    /// Los motivos que dejan una pasada «Con avisos» (`IngestionMessageBook.attentionReasons`): el
+    /// repositorio filtra con ellos, pero no los decide.
+    public var attention: Set<IngestionSkip.Reason>
+    /// De la más antigua a la más nueva; si no, al revés.
+    public var ascending: Bool
+    public var page: Int
+    public var perPage: Int
+
+    public init(
+        competitionID: CompetitionID? = nil, seasonID: SeasonID? = nil, filter: IngestionRunFilter? = nil,
+        attention: Set<IngestionSkip.Reason> = [], ascending: Bool = false, page: Int = 1, perPage: Int = 25
+    ) {
+        self.competitionID = competitionID
+        self.seasonID = seasonID
+        self.filter = filter
+        self.attention = attention
+        self.ascending = ascending
+        self.page = page
+        self.perPage = perPage
+    }
+}
+
+public struct IngestionRunPageResult: Equatable, Sendable {
+    public let runs: [IngestionRun]
+    public let total: Int
+
+    public init(runs: [IngestionRun], total: Int) {
+        self.runs = runs
+        self.total = total
+    }
 }

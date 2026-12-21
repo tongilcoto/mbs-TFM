@@ -171,6 +171,9 @@ public enum TenantMigrations {
             // Auditoría 003, R-16: el `CHECK` del comentario, de copia del VO a tope de
             // seguridad ([D-172]). Altera tres tablas ya aplicadas: al final ([D-90]).
             WidenEntryCommentChecks(),
+            // R14.6: el índice de las pasadas por temporada ([D-174]). Altera `ingestion_runs`, ya aplicada: al
+            // final ([D-90]).
+            AddIngestionRunStartedIndex(),
         ]
     }
 }

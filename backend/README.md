@@ -34,7 +34,7 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | Operación HTTP                                                                        |                                   |
 | ------------------------------------------------------------------------------------- | --------------------------------- |
 | `GET /v1/club` · `PATCH /v1/club`                                                     | F0                                |
-| `GET /v1/ingestion-runs` · `POST /v1/ingestion-runs`                                  | F6                                |
+| `GET /v1/ingestion-runs` · `POST /v1/ingestion-runs`                                  | F6; el `GET`, por temporada, filtrado y paginado, en la R14 (R14.6) |
 | `POST /v1/teams/{id}/federation-link/preview` · `POST /v1/teams/{id}/federation-link` | F10 — [§4.1](#enganche)           |
 | `GET /v1/seasons`                                                                     | Backoffice R1 — [§4.3](#temporadas) |
 | `POST /v1/seasons`                                                                    | Backoffice R2 — [§4.3](#temporadas) |
@@ -423,9 +423,18 @@ curl -s -X POST http://atleti.localhost:8080/v1/ingestion-runs \
 curl -s -i -X POST http://atleti.localhost:8080/v1/ingestion-runs \
   -H 'Content-Type: application/json' -d '{}'
 
-# Qué pasó: las últimas pasadas de una competición, de la más reciente hacia atrás
-curl -s "http://atleti.localhost:8080/v1/ingestion-runs?competitionId=<uuid>&limit=5" | jq
+# Qué pasó: las últimas pasadas de una competición, de la más reciente hacia atrás, de 5 en 5
+curl -s "http://atleti.localhost:8080/v1/ingestion-runs?competitionId=<uuid>&perPage=5" | jq
+
+# Lo que hay que revisar de toda una temporada: las fallidas y las que tienen avisos (R14, D-174 a D-176)
+curl -s "http://atleti.localhost:8080/v1/ingestion-runs?seasonId=<uuid>&outcome=review" | jq
 ```
+
+**El `GET` va por competición o por temporada, y paginado** (R14.6, `D-174`): `?competitionId=` o `?seasonId=`
+(al menos uno), `?outcome=` (`review`, `failed`, `warning`, `succeeded`, `accepted`), `?order=asc` para empezar por
+la más antigua, y `?page=`/`?perPage=` (25 por omisión, 100 como mucho). Llega en el sobre
+`{ data, page, perPage, total }`, y cada pasada trae su `status` y, si falló o tiene avisos, su `message` y su
+`advice` en castellano, sacados de la tabla común de mensajes (`D-175`, `D-176`).
 
 **Qué se recorre lo decide el cuerpo del `POST`**, que tiene dos campos, los dos opcionales:
 
