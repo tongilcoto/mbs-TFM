@@ -474,6 +474,9 @@ struct FakeClubRepository: ClubRepository {
     let store: IngestionStore
     func current() async throws -> Club? { await store.club }
     func save(_ club: Club) async throws { await store.seed(club: club) }
+    func saveCrest(_ key: String?) async throws {
+        if let club = await store.club { await store.seed(club: try club.withCrest(key)) }
+    }
 }
 
 struct FakeIngestionRunRepository: IngestionRunRepository {

@@ -757,9 +757,10 @@ public struct ProblemMiddleware: AsyncMiddleware {
                 return translate(inner)
             }
             let status = HTTPStatus(statusCode: Int(server.httpStatus.code))
-            // R6.9: la única operación que no es JSON. Un tipo que no es `image/jpeg` ni
-            // `image/png` lo rechaza el código generado (415) antes de llegar al handler.
-            if status == .unsupportedMediaType, server.operationID == "uploadPlayerPhoto" {
+            // R6.9: las operaciones que no son JSON, la foto y, desde la R14.7, el escudo (`D-177`). Un tipo que no
+            // es `image/jpeg` ni `image/png` lo rechaza el código generado (415) antes de llegar al handler.
+            if status == .unsupportedMediaType,
+               ["uploadPlayerPhoto", "uploadClubCrest"].contains(server.operationID) {
                 return Problem(status: status, code: "UNSUPPORTED_IMAGE_TYPE",
                                title: "Tipo de imagen no admitido",
                                detail: "solo image/jpeg o image/png",

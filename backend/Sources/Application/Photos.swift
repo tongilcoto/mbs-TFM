@@ -4,36 +4,75 @@ public import struct Domain.Slug
 
 // ── La clave de una foto (D-115) ─────────────────────────────────────────────
 
-/// Dónde vive una foto en el almacén: **`<club>/<código>.jpg`**.
+/// Dónde vive un fichero en el almacén: **`<club>/<código>.jpg`** la foto de un jugador, y
+/// **`<club>/crests/<código>.png`** el escudo del club (`D-177`).
 ///
-/// - **El club delante** (`D-115`, punto 3): las fotos de un club se borran juntas, como su *schema*.
-/// - **Un código nuevo en cada subida**, no el del jugador: una foto puede ser de varias filas y de su perfil
-///   (`D-122`), y subir otra a una fila pasada no debe cambiar la de la temporada en curso.
-/// - **Siempre `.jpg`**: el saneado guarda en JPEG lo que llegue (`D-116`).
+/// - **El club delante** (`D-115`, punto 3): los ficheros de un club se borran juntos, como su *schema*.
+/// - **Un código nuevo en cada subida**, no el del jugador ni el del club: una foto puede ser de varias filas y de su
+///   perfil (`D-122`), y un escudo cambiado tiene que salir el nuevo aunque el enlace del viejo aún no haya
+///   caducado.
+/// - **La foto, siempre `.jpg`; el escudo, siempre `.png`**: lo que guarda cada saneado (`D-116`, `D-177`).
 ///
-/// La base la guarda como texto (`photo_key`); este tipo es lo que el almacén acepta. **Leer una clave de fuera**
-/// (`init?(_:)`) solo admite esa forma exacta: la clave llega en el enlace de la foto, y una con `..` o `/` de
-/// más saldría de la carpeta del club.
+/// La base la guarda como texto (`photo_key`, `crest_key`); este tipo es lo que el almacén acepta. **Leer una clave
+/// de fuera** (`init?(_:)`) solo admite esas dos formas exactas: la clave llega en el enlace, y una con `..` o `/`
+/// de más saldría de la carpeta del club.
 public struct PhotoKey: Hashable, Sendable, CustomStringConvertible {
+    /// De qué es el fichero: la foto de un jugador o el escudo del club (`D-177`).
+    public enum Kind: Sendable, Equatable {
+        case playerPhoto
+        case clubCrest
+    }
+
     public let club: Slug
     public let id: UUID
+    public let kind: Kind
 
+    /// La de una foto.
     public init(club: Slug, id: UUID) {
+        self.init(club: club, id: id, kind: .playerPhoto)
+    }
+
+    private init(club: Slug, id: UUID, kind: Kind) {
         self.club = club
         self.id = id
+        self.kind = kind
     }
 
-    /// `nil` si no es exactamente `<club>/<código>.jpg`, con el código en minúsculas.
+    /// La del escudo del club (`D-177`).
+    public static func crest(club: Slug, id: UUID) -> PhotoKey {
+        PhotoKey(club: club, id: id, kind: .clubCrest)
+    }
+
+    /// `nil` si no es exactamente `<club>/<código>.jpg` o `<club>/crests/<código>.png`, con el código en minúsculas.
     public init?(_ raw: String) {
-        let parts = raw.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count == 2, parts[1].hasSuffix(".jpg"),
-              let club = try? Slug(String(parts[0])) else { return nil }
-        let code = String(parts[1].dropLast(4))
+        let parts = raw.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        let kind: Kind, file: String, suffix: String
+        switch parts.count {
+        case 2: (kind, file, suffix) = (.playerPhoto, parts[1], ".jpg")
+        case 3 where parts[1] == "crests": (kind, file, suffix) = (.clubCrest, parts[2], ".png")
+        default: return nil
+        }
+        guard file.hasSuffix(suffix), let club = try? Slug(parts[0]) else { return nil }
+        let code = String(file.dropLast(suffix.count))
         guard let id = UUID(uuidString: code), id.uuidString.lowercased() == code else { return nil }
-        self.init(club: club, id: id)
+        self.init(club: club, id: id, kind: kind)
     }
 
-    public var value: String { "\(club.value)/\(id.uuidString.lowercased()).jpg" }
+    /// El nombre del fichero, sin la carpeta: lo que va en la ruta del enlace.
+    public var file: String {
+        switch kind {
+        case .playerPhoto: "\(id.uuidString.lowercased()).jpg"
+        case .clubCrest: "\(id.uuidString.lowercased()).png"
+        }
+    }
+
+    public var value: String {
+        switch kind {
+        case .playerPhoto: "\(club.value)/\(file)"
+        case .clubCrest: "\(club.value)/crests/\(file)"
+        }
+    }
+
     public var description: String { value }
 }
 
@@ -102,4 +141,15 @@ public enum PhotoRules {
 /// Lo transparente de un PNG queda en blanco.
 public protocol PhotoSanitizer: Sendable {
     func sanitize(_ bytes: [UInt8], declared: PhotoFormat) throws(PhotoRejection) -> [UInt8]
+
+    /// **El escudo del club** (`D-177`, R14.7): lo mismo que la foto —comprobar, abrir, girar, reducir, guardar
+    /// solo los puntos—, **con dos diferencias**: se guarda en **PNG**, conservando la transparencia, y se reduce a
+    /// `CrestRules.maxSide`. Un JPEG sale opaco.
+    func sanitizeCrest(_ bytes: [UInt8], declared: PhotoFormat) throws(PhotoRejection) -> [UInt8]
+}
+
+/// Lo que se decidió del escudo guardado (`D-177`).
+public enum CrestRules {
+    /// El lado largo, en puntos: sale pequeño, en la cabecera de cada pantalla.
+    public static let maxSide = 256
 }

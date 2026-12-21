@@ -107,4 +107,7 @@ public struct NoPhotoStore: PhotoStore, PhotoSanitizer {
     public func sanitize(_ bytes: [UInt8], declared: PhotoFormat) throws(PhotoRejection) -> [UInt8] {
         throw .notAnImage(declared: declared)
     }
+    public func sanitizeCrest(_ bytes: [UInt8], declared: PhotoFormat) throws(PhotoRejection) -> [UInt8] {
+        throw .notAnImage(declared: declared)
+    }
 }

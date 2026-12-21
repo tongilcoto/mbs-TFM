@@ -48,6 +48,14 @@ public struct FluentClubRepository: ClubRepository {
             .update()
     }
 
+    public func saveCrest(_ key: String?) async throws {
+        // La raíz del tenant es una sola fila: no hace falta su id.
+        try await ClubRecord.query(on: database)
+            .set(\.$crestKey, to: key)
+            .set(\.$updatedAt, to: Date())
+            .update()
+    }
+
     /// **El alta de la raíz del tenant**, que solo hace la provisión (A-17·H-103). No está en el puerto
     /// `ClubRepository` porque ningún caso de uso da de alta un club: es plano de control, y quien lo llama es
     /// `provision-tenant`, desde la raíz de composición. Lo que sí garantiza es que **la fila sale de un `Club`

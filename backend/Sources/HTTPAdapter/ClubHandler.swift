@@ -112,7 +112,7 @@ public struct APIHandler: APIProtocol {
         let club = try await unitOfWork.withRepositories(actor: actor) { repositories in
             try await GetClub(repositories).execute(actor: actor)
         }
-        return .ok(.init(body: .json(club.toResponse())))
+        return .ok(.init(body: .json(club.toResponse(crestUrl: photoURL(club.crestKey)))))
     }
 
 }
@@ -142,7 +142,9 @@ public struct AmbientTenantActorResolver: ActorResolver {
 
 extension Domain.Club {
     /// Mapeo `Entidad → DTO`, trabajo del adaptador primario (§2.2).
-    func toResponse() -> Components.Schemas.ClubResponse {
+    /// `crestUrl`, el enlace firmado del escudo, lo compone quien tiene el almacén (`APIHandler.photoURL`, `D-117`,
+    /// `D-177`): la entidad solo sabe la clave.
+    func toResponse(crestUrl: String?) -> Components.Schemas.ClubResponse {
         .init(
             // Se interpola, y la minúscula de RFC 4122 §3 la pone `TypedIdentifier`
             // (F10-ter): nunca `raw.uuidString`, que sale en mayúsculas.
@@ -150,9 +152,7 @@ extension Domain.Club {
             name: name,
             shortName: shortName,
             slug: slug.value,
-            // TODO(fase posterior): componer la URL firmada desde `crestKey`
-            // cuando exista el adaptador de Storage. Su caducidad es §9.7.
-            crestUrl: nil,
+            crestUrl: crestUrl,
             federation: .init(value1: federation.toContract()),
             // **Derivados del catálogo en código, no almacenados** (D-17): por eso
             // salen de la entidad y no de una columna.
@@ -245,7 +245,7 @@ extension APIHandler {
             try await UpdateClub(repositories)
                 .execute(actor: actor, command: command)
         }
-        return .ok(.init(body: .json(updated.toResponse())))
+        return .ok(.init(body: .json(updated.toResponse(crestUrl: photoURL(updated.crestKey)))))
     }
 
     /// Construye el cuerpo RFC 7807 con el **tipo generado del spec**, no con un

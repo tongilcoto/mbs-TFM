@@ -34,6 +34,7 @@ federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-
 | Operación HTTP                                                                        |                                   |
 | ------------------------------------------------------------------------------------- | --------------------------------- |
 | `GET /v1/club` · `PATCH /v1/club`                                                     | F0                                |
+| `PUT /v1/club/crest` · `DELETE /v1/club/crest` · `GET /v1/club-crests/{crestKey}`      | Backoffice R14 (R14.7): el escudo del club, como la foto, en PNG de 256 puntos (`D-177`) |
 | `GET /v1/ingestion-runs` · `POST /v1/ingestion-runs`                                  | F6; el `GET`, por temporada, filtrado y paginado, en la R14 (R14.6) |
 | `POST /v1/teams/{id}/federation-link/preview` · `POST /v1/teams/{id}/federation-link` | F10 — [§4.1](#enganche)           |
 | `GET /v1/seasons`                                                                     | Backoffice R1 — [§4.3](#temporadas) |

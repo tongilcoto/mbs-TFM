@@ -67,13 +67,11 @@ struct ClubEndpointTests {
                 #expect(club.federationProvidesScorers)
                 #expect(club.federationProvidesTeamRoster)
 
-                // **`crestUrl` es nulo A PROPÓSITO, y por eso se afirma**
-                // (hueco encontrado el 2026-09-25). El club tiene su `crestKey`
-                // en la fila, pero la URL firmada se compone con el adaptador de
-                // Storage, que es de una fase posterior y **no existe**. Sin esta
-                // línea, el día que alguien lo componga mal —o lo deje puesto a
-                // medias— nada lo diría: un campo anulable que siempre viaja
-                // nulo es indistinguible de uno que nadie mira.
+                // **`crestUrl` es nulo porque el club recién aprovisionado no tiene
+                // escudo**, y por eso se afirma (hueco encontrado el 2026-09-25).
+                // Desde la R14.7 (`D-177`) se compone, firmado, cuando lo hay:
+                // lo prueba `ClubCrestEndpointTests`. Un campo anulable que
+                // siempre viajara nulo sería indistinguible de uno que nadie mira.
                 #expect(club.crestUrl == nil)
             }
 

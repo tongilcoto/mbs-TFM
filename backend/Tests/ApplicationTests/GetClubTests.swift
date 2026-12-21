@@ -24,6 +24,7 @@ struct GetClubTests {
 
         func current() async throws -> Club? { stored }
         func save(_ club: Club) async throws { saved = club }
+        func saveCrest(_ key: String?) async throws {}
     }
 
     static func makeClub(federation: FederationCode = .rffm) throws -> Club {
