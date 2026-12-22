@@ -404,17 +404,6 @@ public struct FluentIngestionRunRepository: IngestionRunRepository {
             .decode(column: "outcome", as: String.self)
     }
 
-    /// **Ordenada por `started_at`** (`C-D.6`, [D-96]), y el eje importa desde
-    /// que hay filas sin final.
-    ///
-    /// Era `finished_at DESC`, que era correcto mientras toda pasada naciera
-    /// acabada. Con la fila `accepted` deja de serlo en el peor sentido: en
-    /// Postgres un `ORDER BY … DESC` pone los `NULL` **primero**, así que una
-    /// pasada aceptada hace tres semanas se colaría por delante de la que acabó
-    /// hoy — y esta consulta existe para contestar *"¿qué pasó la última vez?"*.
-    ///
-    /// `started_at` es además el eje honesto: es cuándo se **pidió**, que es de
-    /// lo que el `202` dejó constancia y lo único que toda fila tiene siempre.
     /// **El orden se pone antes de cortar** (`D-174`): por `started_at` y con el `id` de desempate, en los dos
     /// sentidos, así que «al revés» es exactamente la lista dada la vuelta y una página es siempre la misma.
     /// `total` sale de la misma consulta sin cortar.
@@ -470,6 +459,17 @@ public struct FluentIngestionRunRepository: IngestionRunRepository {
         }
     }
 
+    /// **Ordenada por `started_at`** (`C-D.6`, [D-96]), y el eje importa desde
+    /// que hay filas sin final.
+    ///
+    /// Era `finished_at DESC`, que era correcto mientras toda pasada naciera
+    /// acabada. Con la fila `accepted` deja de serlo en el peor sentido: en
+    /// Postgres un `ORDER BY … DESC` pone los `NULL` **primero**, así que una
+    /// pasada aceptada hace tres semanas se colaría por delante de la que acabó
+    /// hoy — y esta consulta existe para contestar *"¿qué pasó la última vez?"*.
+    ///
+    /// `started_at` es además el eje honesto: es cuándo se **pidió**, que es de
+    /// lo que el `202` dejó constancia y lo único que toda fila tiene siempre.
     public func list(competitionID: CompetitionID, limit: Int) async throws -> [IngestionRun] {
         try await IngestionRunRecord.query(on: database)
             .filter(\.$competition.$id == competitionID.raw)
