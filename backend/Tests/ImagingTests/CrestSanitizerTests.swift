@@ -26,10 +26,14 @@ struct CrestSanitizerTests {
         return Decoded(width: image.size.x, height: image.size.y, pixels: image.unpack(as: PNG.RGBA<UInt8>.self))
     }
 
-    /// Un PNG con la mitad de arriba transparente y la de abajo, roja y opaca: como un escudo con aire encima.
-    static func halfTransparent(width: Int, height: Int) throws -> [UInt8] {
+    /// Un PNG con las primeras `clearRows` filas transparentes (la mitad, si no se dice) y las demás, rojas y
+    /// opacas: como un escudo con aire encima. `clear` es el color que lo transparente guarda por dentro.
+    static func halfTransparent(
+        width: Int, height: Int, clearRows: Int? = nil, clear: (UInt8, UInt8, UInt8) = (0, 0, 0)
+    ) throws -> [UInt8] {
         let points = (0 ..< width * height).map { i in
-            i / width < height / 2 ? PNG.RGBA<UInt8>(0, 0, 0, 0) : PNG.RGBA<UInt8>(255, 0, 0, 255)
+            i / width < clearRows ?? (height / 2)
+                ? PNG.RGBA<UInt8>(clear.0, clear.1, clear.2, 0) : PNG.RGBA<UInt8>(255, 0, 0, 255)
         }
         let image = PNG.Image(packing: points, size: (width, height), layout: .init(format: .rgba8(palette: [], fill: nil)))
         var blob = F.Blob([])
@@ -61,14 +65,17 @@ struct CrestSanitizerTests {
         #expect((bottom.r, bottom.g, bottom.b) == (255, 0, 0))
     }
 
-    @Test("en el borde entre lo transparente y lo opaco no sale un cerco oscuro")
-    func noDarkFringe() throws {
-        // La reducción hace la media de dos filas de cada una; en la fila del borde, lo transparente es negro por
-        // dentro (0, 0, 0, 0), y una media sin pesar por la transparencia oscurecería el rojo.
-        let out = try Self.decodePNG(try sanitizer.sanitizeCrest(try Self.halfTransparent(width: 300, height: 300), declared: .png))
-        for pixel in out.pixels where pixel.a > 0 {
-            #expect(pixel.r == 255 && pixel.g == 0 && pixel.b == 0, "\(pixel)")
-        }
+    @Test("el borde entre lo transparente y lo opaco sale a media opacidad y de su color, sin cerco",
+          arguments: [(UInt8(0), UInt8(0), UInt8(0)), (0, 0, 255)])
+    func noFringe(clear: (UInt8, UInt8, UInt8)) throws {
+        // De 512 a 256, cada fila sale de dos. **Con 255 transparentes, impar, la fila 127 mezcla una de cada**:
+        // con un número par ninguna fila se mezclaría y esto no probaría nada. Lo transparente guarda por dentro
+        // negro o azul, y ninguno de los dos puede teñir el rojo.
+        let png = try Self.halfTransparent(width: 512, height: 512, clearRows: 255, clear: clear)
+        let out = try Self.decodePNG(try sanitizer.sanitizeCrest(png, declared: .png))
+        let edge = out.pixels[127 * 256 + 128]
+        #expect(edge.a == 127)
+        #expect((edge.r, edge.g, edge.b) == (255, 0, 0))
     }
 
     @Test("un escudo en JPEG sale opaco")

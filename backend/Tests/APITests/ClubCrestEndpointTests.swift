@@ -76,6 +76,12 @@ struct ClubCrestEndpointTests {
             // La lectura del club también lo trae, con un enlace nuevo.
             let read = try await Self.send(app, .GET, "/v1/club")
             #expect(try Self.club(read).crestUrl?.hasPrefix("/api/v1/club-crests/") == true)
+
+            // Y cambiar un nombre también: si no, la cabecera perdería el escudo al guardar.
+            let renamed = try await Self.send(app, .PATCH, "/v1/club", bytes: Array(#"{"shortName":"Otro"}"#.utf8),
+                                              type: "application/json")
+            #expect(renamed.status == .ok)
+            #expect(try Self.club(renamed).crestUrl?.hasPrefix("/api/v1/club-crests/") == true)
         }
     }
 

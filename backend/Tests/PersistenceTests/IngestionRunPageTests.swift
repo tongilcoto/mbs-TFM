@@ -143,6 +143,11 @@ struct IngestionRunPageTests {
         try await Self.withFixture("page-asc") { f, tenant in
             let result = try await Self.page(tenant, .init(seasonID: f.s, ascending: true, page: 1, perPage: 4))
             #expect(result.runs.map(\.id) == Array(f.expectedInS.reversed().prefix(4)))
+
+            // Y la lista entera es la otra dada la vuelta, también en las dos que empezaron a la misma hora: el
+            // `id` de desempate cambia de sentido con la fecha.
+            let whole = try await Self.page(tenant, .init(seasonID: f.s, ascending: true, perPage: 100))
+            #expect(whole.runs.map(\.id) == Array(f.expectedInS.reversed()))
         }
     }
 

@@ -86,16 +86,36 @@ struct IngestionMessagesTableTests {
 
     // ── Lo que la tabla no deja entrar ──
 
-    @Test("Un aviso sin bloque, o un error con bloque, no entra")
-    func blockGoesWithWarnings() async throws {
+    private struct Rejected: Error {}
+    private struct Accepted: Error {}
+
+    /// **Sobre una tabla recién creada por la migración, dentro de una transacción que siempre se deshace**: la de
+    /// la base de pruebas se creó una vez y no cambia al cambiar la migración, así que probar contra ella no diría
+    /// nada de la migración de hoy.
+    @Test("Un aviso sin bloque, un error con bloque, o una fila repetida sin federación, no entra",
+          arguments: [
+              "('warning', 'x', NULL)",
+              "('error', 'x', 'needs_attention')",
+              "('error', 'x', NULL), ('error', 'x', NULL)",
+          ])
+    func badRowsAreRejected(values: String) async throws {
         try await TestEnvironment.withApp { app in
-            let sql = app.db(.control) as! any SQLDatabase
-            for (kind, block) in [("warning", "NULL"), ("error", "'needs_attention'")] {
-                await #expect(throws: (any Error).self, "\(kind)") {
-                    try await sql.raw("""
-                        INSERT INTO public.ingestion_messages (id, kind, key, message, advice, block, position)
-                        VALUES (gen_random_uuid(), \(unsafeRaw: "'\(kind)'"), 'x', 'x', 'x', \(unsafeRaw: block), 0)
-                        """).run()
+            await #expect(throws: Rejected.self) {
+                try await app.db(.control).transaction { db in
+                    try await CreateIngestionMessages().revert(on: db)
+                    try await CreateIngestionMessages().prepare(on: db)
+                    do {
+                        try await (db as! any SQLDatabase).raw("""
+                            INSERT INTO public.ingestion_messages (id, kind, key, block, message, advice, position)
+                            SELECT gen_random_uuid(), v.kind, v.key, v.block, 'x', 'x', 0
+                            FROM (VALUES \(unsafeRaw: values)) AS v(kind, key, block)
+                            """).run()
+                    } catch {
+                        // Que sea una restricción, y no una sentencia mal escrita.
+                        #expect(String(reflecting: error).contains("sqlState: 235"), "\(String(reflecting: error))")
+                        throw Rejected()
+                    }
+                    throw Accepted()
                 }
             }
         }

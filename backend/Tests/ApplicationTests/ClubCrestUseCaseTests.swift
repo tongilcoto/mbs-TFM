@@ -65,6 +65,15 @@ struct ClubCrestUseCaseTests {
         #expect(await data.club?.crestKey == nil)
     }
 
+    @Test("si apuntar la clave en el club falla, el fichero nuevo se borra: no queda uno que no usa nadie")
+    func failingToRecordDeletesTheNewFile() async throws {
+        let (data, files) = (IngestionStore(), MemoryStore())  // sin club: apuntar la clave falla
+        await #expect(throws: ApplicationError.tenantNotProvisioned(slug: "celtic-castilla")) {
+            try await Self.upload(data, files, id: UUID()).execute(bytes: [1], declared: .png, actor: Self.actor)
+        }
+        #expect(await files.files.isEmpty)
+    }
+
     @Test("quitar el escudo lo quita del club y borra su fichero; sin escudo, no pasa nada")
     func deleteRemovesBoth() async throws {
         let old = PhotoKey.crest(club: Self.actor.clubSlug, id: UUID())

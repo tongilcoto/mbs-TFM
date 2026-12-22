@@ -205,6 +205,14 @@ struct IngestionMessageBookTests {
         #expect(text?.advice == "qué hacer con club repetido")
     }
 
+    @Test("Si dos avisos «para mirar» se repiten igual, el motivo es el del primero que salió")
+    func reasonOfWarningOnATie() {
+        let one = Self.run(.succeeded, skipped: [.unidentifiedTeam, .duplicateClubName])
+        #expect(Self.book.reason(of: one, federation: .rffm)?.message == "sin código")
+        let other = Self.run(.succeeded, skipped: [.duplicateClubName, .unidentifiedTeam])
+        #expect(Self.book.reason(of: other, federation: .rffm)?.message == "club repetido")
+    }
+
     @Test("Una pasada terminada bien sin avisos, o pendiente, no tiene motivo")
     func noReason() {
         #expect(Self.book.reason(of: Self.run(.succeeded, skipped: [.missingMatchDate]), federation: .rffm) == nil)
