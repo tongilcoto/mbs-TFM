@@ -45,6 +45,18 @@ test('el botón rojo, en claro, es del 700: relleno, con borde y de solo texto',
   expect(styles).toMatch(/--p-button-text-danger-color:\s*var\(--p-red-700\)/)
 })
 
+// La opción elegida de una lista desplegada, en claro, con el 800: el 700 de Aura, sobre el verde muy claro que lleva
+// de fondo, se queda en 3,98 (R14.13). Como antes, se comprueba que el color llega a la página con el tema.
+test('la opción elegida de una lista, en claro, se escribe con el 800 del principal', () => {
+  render(Select, {
+    props: { options: ['2026/27'], modelValue: '2026/27' },
+    global: { plugins: [[PrimeVue, primeVueOptions]] },
+  })
+
+  const styles = [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n')
+  expect(styles).toMatch(/--p-highlight-color:\s*var\(--p-primary-800\)/)
+})
+
 // Lo gris secundario (R6.18b y R6.19b): un color con nombre propio en el tema, del que salen el botón gris y el óvalo
 // del puesto. En claro, el 200 con el borde del 800 del verde; en oscuro, el 800 con el borde del 500. Como antes, se
 // comprueba que los colores llegan a la página con el tema.

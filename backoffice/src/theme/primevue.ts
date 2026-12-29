@@ -52,6 +52,8 @@ const preset = definePreset(Aura, {
       light: {
         // El 800: el 500 sobre blanco se queda en 2,1 de contraste, y el 800 llega a 6.
         primary: { color: '{primary.800}', hoverColor: '{primary.900}', activeColor: '{primary.950}' },
+        // La opción elegida de una lista, sobre el 50: el 700 de Aura se queda en 3,98, y el 800 llega a 5,9 (R14.13).
+        highlight: { color: '{primary.800}' },
         surface: { 0: palette.claro.superficie, 50: palette.claro.fondo },
         text: { color: palette.claro.texto, mutedColor: palette.claro.textoSuave },
         fondo: palette.claro.fondo,
