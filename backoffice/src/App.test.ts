@@ -85,3 +85,21 @@ test('el marco deja el club en el sitio común, para las pantallas', async () =>
 
   expect(club.value).toMatchObject({ shortName: 'Celtic', federationProvidesTeamRoster: true })
 })
+
+// Al guardar en Club (plan R14, §3), la pantalla deja el club nuevo en el sitio común, y el marco lo pinta solo.
+test('si el club cambia, la cabecera y la pestaña cambian en el momento', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ id: 'club', name: 'Celtic Castilla', shortName: 'Celtic' }))
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: equipos, meta: { title: 'Equipos' } }],
+  })
+  await router.push('/')
+  render(App, { global: { plugins: [router, [PrimeVue, primeVueOptions]] } })
+  await screen.findByRole('heading', { name: 'Equipos' })
+  expect(document.title).toBe('Equipos · Celtic')
+
+  club.value = { ...club.value!, shortName: 'Castilla' }
+
+  await vi.waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent('Castilla'))
+  expect(document.title).toBe('Equipos · Castilla')
+})

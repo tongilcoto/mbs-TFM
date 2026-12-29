@@ -36,6 +36,12 @@ test('/ingesta es la pantalla Ingesta, con lo elegido detrás de ?', async () =>
   expect(router.currentRoute.value.query).toEqual({ estado: 'todas' })
 })
 
+test('/club es la pantalla Club', async () => {
+  await router.push('/club')
+
+  expect(router.currentRoute.value.meta.title).toBe('Club')
+})
+
 test('jornada y clasificación de una competición, con la temporada en el camino', async () => {
   await router.push('/temporadas/2026-27/competiciones/a1b2?jornada=5')
 

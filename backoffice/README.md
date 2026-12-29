@@ -53,9 +53,12 @@ Hecha con Vue y TypeScript, con las piezas de PrimeVue. Los datos se los pide al
   filtra por estado y por competición, y pinchando «Cuándo» se ve primero la más antigua. Pinchando una fila se abre
   su detalle, con «Copiar el detalle» para pegarlo en un correo. El estado de la ingesta, en la portada y en la ficha
   del equipo, lleva a las de su competición.
+- **Club** (`/club`): el nombre y el nombre corto del club, que se cambian ahí mismo. Mientras se escribe, «Así se verá»
+  enseña cada sitio de la web donde sale cada uno, con lo que cambia marcado. Al guardar, la cabecera y la pestaña del
+  navegador cambian en el momento. Debajo, lo que no se cambia: la dirección, la federación y lo que esta publica.
 - **Con el zoom al 200 %**, las tablas anchas (también la de la portada) se desplazan a los lados dentro de su
   recuadro, y la página no.
-- Alrededor, la cabecera con el club, el menú («Equipos», «Competiciones» e «Ingesta») y el botón de modo claro u oscuro.
+- Alrededor, la cabecera con el club, el menú («Equipos», «Competiciones», «Ingesta» y «Club») y el botón de modo claro u oscuro.
 
 **Ojo: guardar da de alta el equipo de verdad en tu club, «Crear» crea la temporada de verdad, y «Sincronizar»
 engancha el equipo y lanza su primera ingesta contra la Federación de verdad.** Borrar un equipo o deshacer un
