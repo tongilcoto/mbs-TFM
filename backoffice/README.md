@@ -48,9 +48,12 @@ Hecha con Vue y TypeScript, con las piezas de PrimeVue. Los datos se los pide al
   «‹ Anterior», el selector y «Siguiente ›», y la clasificación tras ella, con el puesto anterior y la racha.
   Sin jornada en la dirección, abre la de la última clasificación. El nombre de la competición en la ficha lleva
   aquí.
+- **Ingesta** (`/ingesta`): cada vez que se han traído los datos de la Federación en las últimas 5 semanas, con qué
+  se trajo, cómo acabó y, si falló o dejó avisos, por qué y qué hacer. Empieza por las que hay que revisar; se
+  filtra por estado y por competición, y pinchando «Cuándo» se ve primero la más antigua.
 - **Con el zoom al 200 %**, las tablas anchas (también la de la portada) se desplazan a los lados dentro de su
   recuadro, y la página no.
-- Alrededor, la cabecera con el club, el menú (de momento solo «Equipos») y el botón de modo claro u oscuro.
+- Alrededor, la cabecera con el club, el menú («Equipos», «Competiciones» e «Ingesta») y el botón de modo claro u oscuro.
 
 **Ojo: guardar da de alta el equipo de verdad en tu club, «Crear» crea la temporada de verdad, y «Sincronizar»
 engancha el equipo y lanza su primera ingesta contra la Federación de verdad.** Borrar un equipo o deshacer un

@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import CompetitionScreen from './screens/competition/CompetitionScreen.vue'
 import CompetitionsScreen from './screens/competitions/CompetitionsScreen.vue'
 import HomeScreen from './screens/home/HomeScreen.vue'
+import IngestionScreen from './screens/ingestion/IngestionScreen.vue'
 import MatchScreen from './screens/match/MatchScreen.vue'
 import NewTeamScreen from './screens/new-team/NewTeamScreen.vue'
 import NotFoundScreen from './screens/not-found/NotFoundScreen.vue'
@@ -41,6 +42,8 @@ export const router = createRouter({
     { path: '/equipos/:id', component: TeamScreen, meta: { title: 'Resultados', tab: 'resultados' } },
     // Las competiciones de una temporada, con la temporada detrás de `?`, como la portada (plan R9, §3).
     { path: '/competiciones', component: CompetitionsScreen, meta: { title: 'Competiciones' } },
+    // Las pasadas de la ingesta de una temporada, con todo lo que se elige detrás de `?` (plan R14, §3).
+    { path: '/ingesta', component: IngestionScreen, meta: { title: 'Ingesta' } },
     // Jornada y clasificación de una competición, con la jornada detrás de `?` (plan R4, decisión 3).
     { path: '/temporadas/:temporada/competiciones/:id', component: CompetitionScreen, meta: { title: 'Jornada y clasificación' } },
     // La ficha de un jugador en una temporada (plan R6, decisión 6).
