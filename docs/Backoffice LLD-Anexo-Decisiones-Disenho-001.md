@@ -1441,7 +1441,8 @@ original, en PDF). Cómo se corrigen el nombre, el nombre corto y el escudo (`D-
 **Lo que se asume a cambio.**
 - **Una librería más en la web**, aunque solo se descargue al elegir un PDF.
 - **Un PDF que dibuje un rectángulo blanco detrás del escudo** sale con el fondo blanco: no es transparencia.
-- **En el modo oscuro, un escudo de borde negro casi no se ve** (el del club). Se mira en la web de verdad.
+- **En el modo oscuro, un escudo de borde negro casi no se ve** (el del club). Se mira en la web de verdad. *(Mirado en `R14.12`, 2026-12-29: se
+  ofreció un recuadro claro detrás, solo en ese modo, y el desarrollador prefirió dejarlo así.)*
 
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-26]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
