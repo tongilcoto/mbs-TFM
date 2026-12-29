@@ -6,8 +6,8 @@ import { standingsAfter, type Competition, type FederationTeam, type Fixture, ty
 export const CLUB_NAME = 'Club de pruebas'
 
 /** El equipo del club en un partido: el nombre del club, no el corto, y su letra (`D-111`). */
-export function ownName(team: Team): string {
-  return team.letter ? `${CLUB_NAME} ${team.letter}` : CLUB_NAME
+export function ownName(team: Team, clubName = CLUB_NAME): string {
+  return team.letter ? `${clubName} ${team.letter}` : clubName
 }
 
 /** Un rival, con el nombre de su club y su letra: `C.D. LAS ROZAS 'A'` → «C.D. LAS ROZAS A». */

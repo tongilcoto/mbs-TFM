@@ -92,9 +92,9 @@ Feature: Los datos del club
     And las demás filas de «Así se verá» no llevan nada marcado
 
     Examples:
-      | campo        | etiqueta     | dónde                                                                                                 |
-      | nombre corto | Nombre corto | la cabecera, la pestaña, la ficha del jugador, los refuerzos, la búsqueda de jugadores y los avisos |
-      | nombre       | Nombre       | los marcadores                                                                                       |
+      | campo        | etiqueta     | dónde                                                                                                                                               |
+      | nombre corto | Nombre corto | la cabecera, la pestaña, la ficha del jugador, los refuerzos, la búsqueda de jugadores, la ficha de un equipo que no jugó la temporada y los avisos |
+      | nombre       | Nombre       | los marcadores                                                                                                                                      |
 
   # ── El escudo ──
 

@@ -7,6 +7,7 @@ import { config } from './config.ts'
 import type { Competition, Season, Team } from './invented.ts'
 import type { PhotoName, Position, ScenarioPlayer } from './players.ts'
 import type { ActaMatch, ActaNotes } from './acta.ts'
+import type { ClubNotes } from './crests.ts'
 import type { AbsenceNotes } from './absences.ts'
 import type { IngestaNotes } from './ingesta.ts'
 import type { Random } from './random.ts'
@@ -76,6 +77,8 @@ export interface ScenarioData {
   competiciones?: CompeticionesNotes
   /** Las pasadas de la ingesta que el escenario ha hecho, para comparar después (plan R14). */
   ingesta?: IngestaNotes
+  /** Los nombres y el escudo del club antes del escenario, y lo escrito o elegido en Club (plan R14). */
+  club?: ClubNotes
 }
 
 /** Competiciones (plan R9). */
