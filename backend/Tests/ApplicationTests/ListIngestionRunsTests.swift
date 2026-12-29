@@ -29,6 +29,7 @@ struct ListIngestionRunsTests {
         func record(_ run: IngestionRun) async throws -> IngestionRunWrite { .recorded }
         func list(competitionID: CompetitionID, limit: Int) async throws -> [IngestionRun] { [] }
         func findAccepted(competitionID: CompetitionID, kind: IngestionKind) async throws -> IngestionRun? { nil }
+        func delete(startedBefore limit: Date) async throws -> Int { 0 }
         func recent(competitionIDs: [CompetitionID], perKind: Int) async throws -> [IngestionRun] { [] }
         func lastFinishedAt(competitionIDs: [CompetitionID]) async throws -> [CompetitionID: Date] { [:] }
         func lastFinishedAt() async throws -> Date? { nil }

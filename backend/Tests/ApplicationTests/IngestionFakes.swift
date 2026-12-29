@@ -157,6 +157,11 @@ actor IngestionStore {
         record(value)
         return .recorded
     }
+    func deleteRuns(startedBefore limit: Date) -> Int {
+        let before = ingestionRuns.count
+        ingestionRuns.removeAll { $0.startedAt < limit }
+        return before - ingestionRuns.count
+    }
     func save(standingRow value: StandingRow) {
         upsert(&standingRows, value) { $0.id == value.id }
     }
@@ -504,6 +509,9 @@ struct FakeIngestionRunRepository: IngestionRunRepository {
     }
     func page(_ request: IngestionRunPageRequest) async throws -> IngestionRunPageResult {
         IngestionRunPageResult(runs: [], total: 0)
+    }
+    func delete(startedBefore limit: Date) async throws -> Int {
+        await store.deleteRuns(startedBefore: limit)
     }
     func list(competitionID: CompetitionID, limit: Int) async throws -> [IngestionRun] {
         await store.ingestionRuns

@@ -7296,6 +7296,37 @@ almacén, y la R6 ya lo montó para las fotos.
 **Precisada en la decisión 7** (`DW-63`): la web admite también el escudo en PDF y lo convierte a PNG antes de
 subirlo; al servidor solo llegan PNG y JPEG, como aquí.
 
+
+### D-178 · Las pasadas de más de 5 semanas se borran (enmienda a [D-85])
+
+**Lo que lo obligó a decidirse** (2026-12-29, plan R14, `R14.8b`). El registro de las pasadas ([D-85]) crece en cada
+disparo y nada lo recorta: en la base de trabajo, 679 filas en 12 semanas con 8 competiciones, unas 55 por semana; un
+club con 80 competiciones haría unas 30.000 al año. Ordenarlas no es el problema (medio milisegundo hoy, y con índice
+desde la R14): **es que no sirven para nada** pasadas unas semanas. Son datos de funcionamiento, sin valor ni para
+estadísticas: cómo responde la federación es cosa de la federación (el desarrollador).
+
+**Decisión** (el desarrollador): **borrado directo a las 5 semanas.**
+
+- **Se borran todas las que empezaron hace más de 35 días**, sin excepciones: también las que se quedaron pendientes y
+  la última de una competición. El plazo es fijo, en el código (`IngestionRun.retention`).
+- **Lo hace el comando `ingest` al terminar cada club**, aunque alguna competición haya fallado; no hay otra tarea que
+  instalar. El ↻ de la web no borra.
+- **Si el borrado falla, la ingesta no**: queda un aviso en el log y el disparo siguiente lo vuelve a intentar.
+
+| Opción | Por qué se descarta |
+|--------|---------------------|
+| Guardarlas todas | Crecen sin fin y nadie las lee |
+| Guardar siempre la última de cada clase | Una excepción más para un caso raro: que nadie reintente en 5 semanas |
+| Una tarea programada aparte | Otra cosa que instalar y vigilar, para un borrado de un instante |
+
+**Lo que se asume a cambio.**
+- **No se puede deshacer.**
+- **Una temporada pasada sale vacía en la pantalla de Ingesta**, que tiene que decir que solo guarda las últimas 5
+  semanas.
+- **El estado de la ingesta ([D-89]) olvida un fallo de hace más de 5 semanas** que nadie haya reintentado: de «Con
+  fallos» pasa a desactualizada, o a que nunca se sincronizó. Sigue avisando, porque la última sincronización con éxito
+  vive en la competición (`last_synced_at`) y no se toca.
+
 [D-01]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-02]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-03]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
@@ -7513,3 +7544,4 @@ subirlo; al servidor solo llegan PNG y JPEG, como aquí.
 [D-175]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-176]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-177]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-178]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

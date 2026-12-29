@@ -438,6 +438,13 @@ public struct FluentIngestionRunRepository: IngestionRunRepository {
         return IngestionRunPageResult(runs: runs, total: total)
     }
 
+    public func delete(startedBefore limit: Date) async throws -> Int {
+        let old = IngestionRunRecord.query(on: database).filter(\.$startedAt < limit)
+        let count = try await old.copy().count()
+        try await old.delete()
+        return count
+    }
+
     /// La condición SQL de cada opción del filtro. La de `review` es la de `failed` **o** la de `warning`: lo
     /// que junta solo se dice aquí, y en `IngestionRunFilter.includes`, que es su gemela en el Dominio.
     static func condition(_ filter: IngestionRunFilter, attention: Set<IngestionSkip.Reason>) -> String {

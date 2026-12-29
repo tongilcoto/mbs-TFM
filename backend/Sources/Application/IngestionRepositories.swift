@@ -202,6 +202,11 @@ public protocol IngestionRunRepository: Sendable {
     /// sea siempre la misma. `total` cuenta todas las que cumplen el filtro, no solo las de la página.
     func page(_ request: IngestionRunPageRequest) async throws -> IngestionRunPageResult
 
+    /// **Borra las que empezaron antes de `limit`**, acabadas o no, de cualquier competición (`D-178`), y
+    /// devuelve cuántas. La que empezó justo en `limit` se queda.
+    @discardableResult
+    func delete(startedBefore limit: Date) async throws -> Int
+
     /// **La pasada que está pedida y todavía no ha corrido**, si la hay
     /// ([D-96], F10-bis).
     ///

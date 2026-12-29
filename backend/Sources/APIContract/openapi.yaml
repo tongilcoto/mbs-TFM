@@ -4826,6 +4826,9 @@ paths:
 
         **Solo lectura y sin `PATCH` ni `DELETE`**: una pasada ocurrió o no ocurrió (D-21). Tampoco tiene `GET`
         por id. Los descartes (`skipped`) viajan **dentro** de cada fila (D-85).
+
+        **Solo están las de las últimas 5 semanas** (D-178): la ingesta programada borra las que empezaron
+        antes. Una temporada pasada sale vacía, y no es un error.
       parameters:
         - name: competitionId
           in: query
@@ -6176,7 +6179,8 @@ components:
           description: |
             Cuándo terminó la **última pasada**, con éxito **o sin él** (D-89). Con `lastSyncedAt` forman
             el par que la pantalla necesita: *"lo último que tenemos"* y *"la última vez que se intentó"*.
-            Iguales ⇒ la última pasada fue bien.
+            Iguales ⇒ la última pasada fue bien. `null` si no ha terminado ninguna **de las que se guardan**, las
+            de las últimas 5 semanas (D-178).
         ingestionHealth:
           $ref: '#/components/schemas/IngestionHealth'
         previousIngestionHealth:

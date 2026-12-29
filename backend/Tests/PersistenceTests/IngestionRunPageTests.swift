@@ -184,4 +184,20 @@ struct IngestionRunPageTests {
             #expect(result.runs.map(\.id) == f.expectedInS.filter { expected.contains($0) })
         }
     }
+
+    // ── El borrado de las viejas (D-178) ──
+
+    @Test("Se borran las que empezaron antes del límite, de cualquier competición y estado; la del límite justo se queda")
+    func deletesOlderRuns() async throws {
+        try await Self.withFixture("page-delete") { f, tenant in
+            // El límite cae en el minuto 7, donde hay dos: antes hay fallidas, terminadas, con avisos y la pendiente.
+            let deleted = try await tenant.scope { try await $0.ingestionRuns.delete(startedBefore: Self.at(7)) }
+            let kept = f.runs.map(\.run).filter { $0.startedAt >= Self.at(7) }
+            #expect(deleted == f.runs.count - kept.count)
+
+            let left = try await Self.page(tenant, .init(seasonID: f.s, perPage: 100)).runs
+                + Self.page(tenant, .init(seasonID: f.t, perPage: 100)).runs
+            #expect(Set(left.map(\.id)) == Set(kept.map(\.id)))
+        }
+    }
 }

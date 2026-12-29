@@ -176,6 +176,36 @@ struct TenantTraversalTests {
 
     // ─────────────────────────────────────────────────────────────────────────
 
+    @Test("Al terminar un club se borran sus pasadas de más de 5 semanas, y las de esta pasada se quedan (D-178)")
+    func deletesOldRunsAfterTheClub() async throws {
+        try await Self.withTenants(["viejas"]) { app in
+            let competition = try await Self.seed("viejas", group: "1", on: app)
+            let fixture = TenantFixture(app: app, slug: "viejas", schema: "\(Self.prefix)viejas")
+            let now = Self.clock.now()
+            func old(days: Double) throws -> IngestionRun {
+                let start = now.addingTimeInterval(-days * 24 * 60 * 60)
+                return try IngestionRun(
+                    id: IngestionRunID(raw: UUID()), competitionID: competition, kind: .scorers,
+                    startedAt: start, finishedAt: start.addingTimeInterval(5), outcome: .succeeded)
+            }
+            let (expired, recent) = (try old(days: 36), try old(days: 34))
+            try await fixture.scope { r in
+                try await r.ingestionRuns.record(expired)
+                try await r.ingestionRuns.record(recent)
+            }
+
+            let outcomes = try await IngestCommand.ingest(
+                on: app, scope: IngestionScope(), tenantSlugs: ["viejas"],
+                federationClients: SingleClientProvider(client: RecordingClient()), clock: Self.clock)
+
+            #expect(outcomes.map(\.succeeded) == [true])
+            let left = try await Self.runs("viejas", on: app)
+            #expect(!left.contains { $0.id == expired.id })
+            #expect(left.contains { $0.id == recent.id })
+            #expect(left.contains { $0.startedAt == now }, "la pasada de hoy deja su fila")
+        }
+    }
+
     /// **La temporada vigente depende de la fecha real**, así que el reloj del
     /// job se fija: sin esto el test caducaría el 1 de julio de 2026 y el fallo
     /// aparecería meses después, sin relación con el cambio que lo destapó.
