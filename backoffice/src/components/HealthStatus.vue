@@ -1,10 +1,11 @@
 <!-- Cómo va la ingesta de una competición, en la portada y en la ficha del equipo (plan R1, decisión 2): su icono, de
      color, y su palabra, y debajo «La anterior tuvo fallos» si está en marcha y la anterior falló. Nunca solo el
-     color: la palabra va siempre al lado (LLD-B §9.4). -->
+     color: la palabra va siempre al lado (LLD-B §9.4). Las dos frases son un enlace a las pasadas de la competición
+     (DW-62). -->
 <script setup lang="ts">
 import type { HealthState } from './teamRow'
 
-defineProps<{ health?: HealthState; name?: string; previousFailed: boolean }>()
+defineProps<{ health?: HealthState; name?: string; previousFailed: boolean; to?: string }>()
 
 const icons: Record<HealthState, string> = { ok: '✓', failing: '✕', pending: '↻', stale: '◷', never: '○' }
 </script>
@@ -18,7 +19,11 @@ const icons: Record<HealthState, string> = { ok: '✓', failing: '✕', pending:
       aria-hidden="true"
       :class="['icon', health]"
     >{{ icons[health] }}</span>
-    <span>{{ name }}</span>
+    <RouterLink
+      v-if="to"
+      :to="to"
+    >{{ name }}</RouterLink>
+    <span v-else>{{ name }}</span>
   </span>
   <span
     v-if="previousFailed"
@@ -28,7 +33,11 @@ const icons: Record<HealthState, string> = { ok: '✓', failing: '✕', pending:
       aria-hidden="true"
       class="icon failing"
     >{{ icons.failing }}</span>
-    <span>La anterior tuvo fallos</span>
+    <RouterLink
+      v-if="to"
+      :to="to"
+    >La anterior tuvo fallos</RouterLink>
+    <span v-else>La anterior tuvo fallos</span>
   </span>
 </template>
 

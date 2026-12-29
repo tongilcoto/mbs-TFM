@@ -1,4 +1,4 @@
-public import Domain
+import Domain
 import Foundation
 
 /// Caso de uso: **borrar del registro las pasadas viejas** (`D-178`, plan R14, R14.8b).

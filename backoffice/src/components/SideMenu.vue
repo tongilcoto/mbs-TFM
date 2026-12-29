@@ -1,4 +1,5 @@
-<!-- El menú lateral (LLD-B §6.6): solo lo que ya existe. En la rebanada 1, «Equipos»; en la 9, «Competiciones». -->
+<!-- El menú lateral (LLD-B §6.6): solo lo que ya existe. En la rebanada 1, «Equipos»; en la 9, «Competiciones»;
+     en la 14, «Ingesta» y «Club». -->
 <template>
   <nav
     class="side-menu"
@@ -14,6 +15,16 @@
       <li>
         <RouterLink to="/competiciones">
           Competiciones
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink to="/ingesta">
+          Ingesta
+        </RouterLink>
+      </li>
+      <li>
+        <RouterLink to="/club">
+          Club
         </RouterLink>
       </li>
     </ul>

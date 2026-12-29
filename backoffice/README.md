@@ -48,9 +48,18 @@ Hecha con Vue y TypeScript, con las piezas de PrimeVue. Los datos se los pide al
   «‹ Anterior», el selector y «Siguiente ›», y la clasificación tras ella, con el puesto anterior y la racha.
   Sin jornada en la dirección, abre la de la última clasificación. El nombre de la competición en la ficha lleva
   aquí.
+- **Ingesta** (`/ingesta`): cada vez que se han traído los datos de la Federación en las últimas 5 semanas, con qué
+  se trajo, cómo acabó y, si falló o dejó avisos, por qué y qué hacer. Empieza por las que hay que revisar; se
+  filtra por estado y por competición, y pinchando «Cuándo» se ve primero la más antigua. Pinchando una fila se abre
+  su detalle, con «Copiar el detalle» para pegarlo en un correo. El estado de la ingesta, en la portada y en la ficha
+  del equipo, lleva a las de su competición.
+- **Club** (`/club`): el escudo, en PNG, JPEG o PDF, que se guarda al elegirlo y se ve como quedará en la cabecera, en
+  modo oscuro y en claro; y el nombre y el nombre corto del club, que se cambian ahí mismo. Mientras se escribe, «Así se verá»
+  enseña cada sitio de la web donde sale cada uno, con lo que cambia marcado. Al guardar, la cabecera y la pestaña del
+  navegador cambian en el momento. Debajo, lo que no se cambia: la dirección, la federación y lo que esta publica.
 - **Con el zoom al 200 %**, las tablas anchas (también la de la portada) se desplazan a los lados dentro de su
   recuadro, y la página no.
-- Alrededor, la cabecera con el club, el menú (de momento solo «Equipos») y el botón de modo claro u oscuro.
+- Alrededor, la cabecera con el club, el menú («Equipos», «Competiciones», «Ingesta» y «Club») y el botón de modo claro u oscuro.
 
 **Ojo: guardar da de alta el equipo de verdad en tu club, «Crear» crea la temporada de verdad, y «Sincronizar»
 engancha el equipo y lanza su primera ingesta contra la Federación de verdad.** Borrar un equipo o deshacer un

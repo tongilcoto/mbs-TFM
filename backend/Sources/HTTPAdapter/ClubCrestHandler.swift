@@ -1,5 +1,5 @@
 public import APIContract
-public import Application
+import Application
 import Domain
 import Foundation
 import OpenAPIRuntime

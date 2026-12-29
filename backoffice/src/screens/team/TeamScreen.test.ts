@@ -350,7 +350,11 @@ describe('la cabecera de un equipo que ha jugado', () => {
       'href',
       '/temporadas/2026-27/competiciones/liga',
     )
-    expect(box('Competición')).toHaveTextContent('Al día')
+    // El estado de la ingesta lleva a sus pasadas (DW-62).
+    expect(within(box('Competición')).getByRole('link', { name: 'Al día' })).toHaveAttribute(
+      'href',
+      '/ingesta?temporada=2026-27&competicion=liga&estado=todas',
+    )
     expect(box('Posición')).toHaveTextContent('13º')
     expect(box('Posición')).toHaveTextContent('de 16 · tras la jornada 5')
     // Sin marca de dónde sale: es siempre la última clasificación, y esa siempre es de la Federación (R6.19c).

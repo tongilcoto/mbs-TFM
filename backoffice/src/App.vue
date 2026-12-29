@@ -23,7 +23,7 @@ async function loadClub() {
 
 onMounted(loadClub)
 
-// La pestaña dice dónde se está y de qué club: «Equipos · Celtic Castilla» (LLD-B §10.2).
+// La pestaña dice dónde se está y de qué club: «Equipos · Celtic», con el nombre corto (LLD-B §10.2).
 watchEffect(() => {
   document.title = club.value ? `${route.meta.title} · ${club.value.shortName}` : 'Backoffice'
 })

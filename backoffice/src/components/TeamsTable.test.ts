@@ -74,6 +74,15 @@ describe('la tabla de equipos', () => {
     expect(screen.getByText('✕')).toHaveAttribute('aria-hidden', 'true')
   })
 
+  test('el estado de la ingesta, y «La anterior tuvo fallos», llevan a las pasadas de su competición (DW-62)', () => {
+    const cell = competition({ id: 'copa', health: 'pending', healthName: 'En marcha', previousFailed: true })
+    renderTable([{ id: '1', team: 'Cadete B', competitions: [cell] }], '2026/27', '2026-27')
+
+    for (const name of ['En marcha', 'La anterior tuvo fallos'])
+      expect(screen.getByRole('link', { name })).toHaveAttribute(
+        'href', '/ingesta?temporada=2026-27&competicion=copa&estado=todas')
+  })
+
   test('«La anterior tuvo fallos», debajo del estado', () => {
     renderTable([
       {
