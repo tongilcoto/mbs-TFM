@@ -1,5 +1,5 @@
-<!-- Club: el nombre y el nombre corto, en campos siempre editables, con «Así se verá», y lo que no se cambia (plan R14,
-     §3; DW-63). El club lo tiene ya el marco (club.ts): al abrir no se pide nada, y al guardar se deja ahí el que
+<!-- Club: el escudo, que se guarda al elegirlo (ClubCrest.vue); el nombre y el nombre corto, en campos siempre
+     editables, con «Así se verá», y lo que no se cambia (plan R14, §3; DW-63). El club lo tiene ya el marco (club.ts): al abrir no se pide nada, y al guardar se deja ahí el que
      devuelve el servidor, y la cabecera y la pestaña cambian en el momento (LLD-B §8.1). -->
 <script setup lang="ts">
 import Button from 'primevue/button'
@@ -16,6 +16,7 @@ import { useLeaveGuard } from '../../leaving'
 import { announce } from '../../notice'
 import { namesOf } from '../../theme/names'
 import { type ClubNames, namesPatch, namesProblems, publishedText } from './clubForm'
+import ClubCrest from './ClubCrest.vue'
 import NamesPreview from './NamesPreview.vue'
 
 // El marco no pinta ninguna pantalla hasta tener el club (App.vue).
@@ -95,6 +96,8 @@ const federationNames = namesOf('FederationCode')
   <h1>Club</h1>
 
   <div class="club">
+    <ClubCrest />
+
     <form
       class="names"
       novalidate

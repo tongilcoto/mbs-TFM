@@ -84,6 +84,12 @@ describe('al abrir', () => {
   })
 })
 
+test('el escudo, arriba: antes que los nombres', async () => {
+  await openClub()
+  const crest = screen.getByRole('region', { name: 'Escudo' })
+  expect(crest.compareDocumentPosition(nameField()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
 describe('«Así se verá»', () => {
   test('cada sitio, con el nombre que hay y nada marcado', async () => {
     await openClub()

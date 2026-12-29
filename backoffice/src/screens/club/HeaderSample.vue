@@ -1,11 +1,11 @@
 <!-- Una muestra de la cabecera de la web, con el escudo y el nombre corto, en un modo fijo sea cual sea el que se está
-     usando (DW-63). Los colores, los de la paleta de ese modo. -->
+     usando (DW-63); sin escudo, un hueco si se pide. Los colores, los de la paleta de ese modo. -->
 <script setup lang="ts">
 import type { Mode } from '../../theme/mode'
 import { palette } from '../../theme/palette'
 import NameInText from './NameInText.vue'
 
-defineProps<{ mode: Mode; shortName: string; changed: boolean; crestUrl?: string | null }>()
+defineProps<{ mode: Mode; shortName: string; changed: boolean; crestUrl?: string | null; showGap?: boolean }>()
 </script>
 
 <template>
@@ -22,6 +22,11 @@ defineProps<{ mode: Mode; shortName: string; changed: boolean; crestUrl?: string
         alt=""
         class="crest"
       >
+      <span
+        v-else-if="showGap"
+        class="crest gap"
+        data-testid="crest-gap"
+      />
       <NameInText
         :name="shortName"
         :changed="changed"
@@ -57,5 +62,11 @@ figcaption {
   width: 2rem;
   height: 2rem;
   object-fit: contain;
+}
+/* El hueco del escudo que no hay. */
+.gap {
+  border: 1px dashed currentColor;
+  border-radius: 0.375rem;
+  opacity: 0.6;
 }
 </style>

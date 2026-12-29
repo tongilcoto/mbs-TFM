@@ -1424,7 +1424,9 @@ original, en PDF). Cómo se corrigen el nombre, el nombre corto y el escudo (`D-
 - **El escudo en PDF**: la web lo pasa a PNG **en el navegador** con **pdf.js** (Mozilla), importado **solo al
   elegir un PDF**: se pinta la primera página sin fondo, se recorta el margen transparente y se reduce a 256 puntos
   en el lado largo. Al servidor llega un PNG (`D-177`). Visto con el escudo del club: 1024 × 791 a escala, 252 × 256
-  tras el recorte, la transparencia intacta; la librería, 82 KB, pedida al elegir el fichero y no antes.
+  tras el recorte, la transparencia intacta; la librería, pedida al elegir el fichero y no antes. *(Al construirlo,
+  `R14.12`: una vez encontrado el margen, la página se vuelve a pintar ya a su tamaño, en vez de encoger lo pintado, y
+  sale de 251 × 256; y la librería, con el lector entero, no son 82 KB sino medio mega largo comprimido.)*
 - **Nombre y nombre corto**, en cajas siempre editables, con sus topes (120 y 40) y «Escribe el nombre» si se
   vacían. **«Guardar» y «Deshacer los cambios»**, encendidos solo con cambios; al guardar, «✓ Guardado», y **la
   cabecera y la pestaña cambian en el momento**.
