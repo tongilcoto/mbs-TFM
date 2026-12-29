@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { ingestionPath } from '../../components/ingestionPath'
 import { statusOptions, viewFromAddress, viewToAddress } from './address'
 
 // Lo que se ve en Ingesta, en la dirección (plan R14, §3).
@@ -52,4 +53,13 @@ describe('a la dirección', () => {
     const view = { status, competition: 'c1', oldestFirst: true, page: 3 }
     expect(viewFromAddress(viewToAddress(view) as Record<string, string>)).toEqual(view)
   })
+})
+
+// El enlace del estado de la ingesta, en la portada y en la ficha del equipo (DW-62), con las palabras de esta pantalla.
+test('el enlace de una competición lleva a su temporada, con ella elegida y «Todas»', () => {
+  const [path, query] = ingestionPath('2026-27', 'c1').split('?')
+  expect(path).toBe('/ingesta')
+  const read = Object.fromEntries(new URLSearchParams(query))
+  expect(read.temporada).toBe('2026-27')
+  expect(viewFromAddress(read)).toEqual({ ...usual, status: 'all', competition: 'c1' })
 })

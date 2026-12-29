@@ -19,6 +19,7 @@ import { asResult, type Result } from '../../api/result'
 import type { components } from '../../api/schema'
 import HealthStatus from '../../components/HealthStatus.vue'
 import IconAction from '../../components/IconAction.vue'
+import { ingestionPath } from '../../components/ingestionPath'
 import LoadError from '../../components/LoadError.vue'
 import NoticeBox from '../../components/NoticeBox.vue'
 import SeasonPicker from '../../components/SeasonPicker.vue'
@@ -408,6 +409,7 @@ function pickSeason(label: string) {
                   :health="health?.health"
                   :name="health?.healthName"
                   :previous-failed="health?.previousFailed ?? false"
+                  :to="ingestionPath(toAddress(state.season.label), competition.id)"
                 />
               </div>
               <IconAction

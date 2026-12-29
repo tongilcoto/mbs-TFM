@@ -16,8 +16,10 @@ import SeasonPicker from '../../components/SeasonPicker.vue'
 import SortableHeader from '../../components/SortableHeader.vue'
 import { chooseSeason, newestFirst, type Season, type SeasonChoice, todayHere, toAddress } from '../home/seasons'
 import { type RunsView, statusOptions, type StatusChoice, viewFromAddress, viewToAddress } from './address'
+import { timesText } from './detail'
 import { lastPage, pageButtons } from './pages'
 import { ALL_COMPETITIONS, type CompetitionChoice, competitionChoices, competitionGroups, type Run, runRows, type RunStatus } from './rows'
+import RunDetail from './RunDetail.vue'
 
 const PER_PAGE = 20
 
@@ -190,6 +192,12 @@ function pickSeason(label: string) {
   })
 }
 
+// Las filas desplegadas, por el `id` de su pasada: pueden ser varias, para compararlas.
+const opened = ref(new Set<string>())
+function toggle(id: string) {
+  if (!opened.value.delete(id)) opened.value.add(id)
+}
+
 const groups = computed(() => (loaded.value ? competitionGroups(loaded.value.choices, loaded.value.registrations) : []))
 const rows = computed(() => (state.value.kind === 'runs' ? runRows(state.value.runs, loaded.value?.choices ?? []) : []))
 const pageCount = computed(() => (state.value.kind === 'runs' ? lastPage(state.value.total, PER_PAGE) : 1))
@@ -358,6 +366,9 @@ const icons: Record<RunStatus, string> = { failed: '✕', warning: '⚠', succee
         </caption>
         <thead>
           <tr>
+            <th scope="col">
+              <span class="visually-hidden">Detalle</span>
+            </th>
             <!-- La única que se ordena: la que el servidor sabe ordenar (LLD-B §3.6). -->
             <SortableHeader
               label="Cuándo"
@@ -379,45 +390,71 @@ const icons: Record<RunStatus, string> = { failed: '✕', warning: '⚠', succee
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="row in rows"
+          <template
+            v-for="(row, index) in rows"
             :key="row.id"
-            :data-run="row.id"
           >
-            <th
-              scope="row"
-              class="when"
+            <!-- Toda la fila despliega su detalle; con el teclado, el botón de la flecha (LLD-B §10.1). -->
+            <tr
+              :data-run="row.id"
+              class="clickable"
+              @click="toggle(row.id)"
             >
-              {{ row.when }}
-            </th>
-            <td>
-              {{ row.team }}
-              <span class="second">{{ row.competition }}</span>
-            </td>
-            <td>{{ row.kind }}</td>
-            <!-- El único sitio con color, y nunca solo: con su palabra (LLD-B §9.4). -->
-            <td class="status">
-              <span
-                aria-hidden="true"
-                :class="['icon', row.status]"
-              >{{ icons[row.status] }}</span> <span :class="row.status">{{ row.statusName }}</span>
-            </td>
-            <td class="reason">
-              <template v-if="row.reason">
-                {{ row.reason.message }}<template v-if="row.reason.times > 1">
-                  ({{ row.reason.times }} veces)
+              <td class="toggle">
+                <button
+                  type="button"
+                  :aria-label="`Detalle de ${row.team}, ${row.kind}, ${row.when}`"
+                  :aria-expanded="opened.has(row.id)"
+                  @click.stop="toggle(row.id)"
+                >
+                  {{ opened.has(row.id) ? '▾' : '▸' }}
+                </button>
+              </td>
+              <th
+                scope="row"
+                class="when"
+              >
+                {{ row.when }}
+              </th>
+              <td>
+                {{ row.team }}
+                <span class="second">{{ row.competition }}</span>
+              </td>
+              <td>{{ row.kind }}</td>
+              <!-- El único sitio con color, y nunca solo: con su palabra (LLD-B §9.4). -->
+              <td class="status">
+                <span
+                  aria-hidden="true"
+                  :class="['icon', row.status]"
+                >{{ icons[row.status] }}</span> <span :class="row.status">{{ row.statusName }}</span>
+              </td>
+              <td class="reason">
+                <template v-if="row.reason">
+                  {{ row.reason.message }}{{ timesText(row.reason.times) }}
+                  <span
+                    v-if="row.reason.others > 0"
+                    class="second"
+                  >y {{ row.reason.others }} {{ row.reason.others === 1 ? 'aviso más' : 'avisos más' }}</span>
+                  <span
+                    v-if="row.reason.advice"
+                    class="second"
+                  >{{ row.reason.advice }}</span>
                 </template>
-                <span
-                  v-if="row.reason.others > 0"
-                  class="second"
-                >y {{ row.reason.others }} {{ row.reason.others === 1 ? 'aviso más' : 'avisos más' }}</span>
-                <span
-                  v-if="row.reason.advice"
-                  class="second"
-                >{{ row.reason.advice }}</span>
-              </template>
-            </td>
-          </tr>
+              </td>
+            </tr>
+            <tr v-if="opened.has(row.id)">
+              <td />
+              <td
+                colspan="5"
+                class="detail"
+              >
+                <RunDetail
+                  :run="state.runs[index]!"
+                  :row="row"
+                />
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </ScrollBox>
@@ -528,6 +565,27 @@ thead th {
 }
 tbody th {
   font-weight: 400;
+}
+.clickable {
+  cursor: pointer;
+}
+.clickable:hover {
+  background: var(--p-content-hover-background);
+}
+.toggle {
+  padding-right: 0;
+}
+.toggle button {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-text-muted-color);
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
 }
 .when,
 .status {

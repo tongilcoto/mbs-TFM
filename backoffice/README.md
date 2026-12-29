@@ -50,7 +50,9 @@ Hecha con Vue y TypeScript, con las piezas de PrimeVue. Los datos se los pide al
   aquí.
 - **Ingesta** (`/ingesta`): cada vez que se han traído los datos de la Federación en las últimas 5 semanas, con qué
   se trajo, cómo acabó y, si falló o dejó avisos, por qué y qué hacer. Empieza por las que hay que revisar; se
-  filtra por estado y por competición, y pinchando «Cuándo» se ve primero la más antigua.
+  filtra por estado y por competición, y pinchando «Cuándo» se ve primero la más antigua. Pinchando una fila se abre
+  su detalle, con «Copiar el detalle» para pegarlo en un correo. El estado de la ingesta, en la portada y en la ficha
+  del equipo, lleva a las de su competición.
 - **Con el zoom al 200 %**, las tablas anchas (también la de la portada) se desplazan a los lados dentro de su
   recuadro, y la página no.
 - Alrededor, la cabecera con el club, el menú («Equipos», «Competiciones» e «Ingesta») y el botón de modo claro u oscuro.

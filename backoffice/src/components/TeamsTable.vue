@@ -6,6 +6,7 @@
 <script setup lang="ts">
 import HealthStatus from './HealthStatus.vue'
 import IconAction from './IconAction.vue'
+import { ingestionPath } from './ingestionPath'
 import OutcomeLetter from './OutcomeLetter.vue'
 import PositionBadge from './PositionBadge.vue'
 import RoundTag from './RoundTag.vue'
@@ -279,6 +280,7 @@ function nextTarget(competition: CompetitionCell): string | undefined {
                     :health="competition.health"
                     :name="competition.healthName"
                     :previous-failed="competition.previousFailed"
+                    :to="seasonAddress && ingestionPath(seasonAddress, competition.id)"
                   />
                 </div>
                 <IconAction

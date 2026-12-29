@@ -26,7 +26,8 @@ const competitions = [{ id: 'c1', displayName: 'Cadete · Primera · Grupo 2' }]
 function run(id: string, fields = {}) {
   return {
     id, competitionId: 'c1', kind: 'calendar', startedAt: '2026-12-14T07:12:00Z', finishedAt: null,
-    status: 'failed', message: 'La federación no contestó a tiempo', advice: 'Suele ser pasajero', skipped: [], ...fields,
+    status: 'failed', message: 'La federación no contestó a tiempo', advice: 'Suele ser pasajero', skipped: [],
+    error: 'timeout(url)', counters: {}, ...fields,
   }
 }
 
@@ -242,4 +243,116 @@ test('al irse a otra pantalla no se pide nada más', async () => {
   await settle()
 
   expect(asked).toHaveLength(1)
+})
+
+describe('el detalle', () => {
+  const toggle = () => screen.getByRole('button', { name: /^Detalle de Cadete A, Calendario, / })
+  const detail = () => screen.queryByRole('group', { name: 'Detalle de la pasada' })
+
+  test('al pinchar la fila se despliega debajo, y al pincharla otra vez se pliega; la flecha lo dice', async () => {
+    fakeServer(() => ({ total: 1, data: [run('r1')] }))
+    await openIngestion()
+    const row = within(await table()).getAllByRole('row')[1]!
+    expect(detail()).not.toBeInTheDocument()
+    expect(toggle()).toHaveTextContent('▸')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+
+    await fireEvent.click(within(row).getByText('Cadete · Primera · Grupo 2'))
+    for (const text of ['El texto técnico', 'timeout(url)', 'Duración', 'Qué escribió', 'Lo que dejó señalado'])
+      expect(detail()).toHaveTextContent(text)
+    expect(toggle()).toHaveTextContent('▾')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+
+    await fireEvent.click(row)
+    expect(detail()).not.toBeInTheDocument()
+  })
+
+  test('con el teclado, el botón de la flecha la despliega, una sola vez', async () => {
+    fakeServer(() => ({ total: 1, data: [run('r1')] }))
+    await openIngestion()
+    await table()
+    await fireEvent.click(toggle())
+    expect(detail()).toBeInTheDocument()
+  })
+
+  test('pinchar dentro del detalle no lo pliega: se puede seleccionar su texto', async () => {
+    fakeServer(() => ({ total: 1, data: [run('r1')] }))
+    await openIngestion()
+    await table()
+    await fireEvent.click(toggle())
+    await fireEvent.click(screen.getByText('timeout(url)'))
+    expect(detail()).toBeInTheDocument()
+  })
+
+  test('una sin error no tiene «El texto técnico», y sin nada señalado dice «Nada»', async () => {
+    fakeServer(() => ({ total: 1, data: [run('r1', { status: 'succeeded', error: null, message: null, advice: null })] }))
+    await openIngestion()
+    await table()
+    await fireEvent.click(toggle())
+    expect(detail()).not.toHaveTextContent('El texto técnico')
+    expect(detail()).toHaveTextContent(/Lo que dejó señalado\s*Nada/)
+  })
+
+  test('lo de mirar, a la vista con sus datos plegados; lo que se arregla solo, plegado entero', async () => {
+    const skipped = [
+      { reason: 'a', message: 'Club repetido', detail: 'CHOPERA', block: 'needs_attention' },
+      { reason: 'a', message: 'Club repetido', detail: 'CHOPERA', block: 'needs_attention' },
+      { reason: 'b', message: 'Sin fecha', detail: 'A - B', block: 'fixes_itself' },
+    ]
+    fakeServer(() => ({ total: 1, data: [run('r1', { status: 'warning', skipped })] }))
+    await openIngestion()
+    await table()
+    await fireEvent.click(toggle())
+
+    expect(detail()).toHaveTextContent('Lo que dejó señalado (3)')
+    expect(detail()).toHaveTextContent('⚠ Para mirar')
+    const folded = (text: string) => within(detail()!).getByText(text).closest('details')!
+    expect(folded('Club repetido (2 veces)')).not.toHaveAttribute('open')
+    expect(folded('Club repetido (2 veces)')).toHaveTextContent('CHOPERA (2 veces)')
+    const fixes = folded('Se arregla solo en una pasada próxima (1)')
+    expect(fixes).not.toHaveAttribute('open')
+    expect(fixes).toHaveTextContent('Sin fecha')
+    expect(fixes).not.toHaveTextContent('Club repetido')
+  })
+
+  test('sin nada que mirar, no sale «Para mirar»', async () => {
+    const skipped = [{ reason: 'b', message: 'Sin fecha', detail: 'A - B', block: 'fixes_itself' }]
+    fakeServer(() => ({ total: 1, data: [run('r1', { status: 'succeeded', skipped })] }))
+    await openIngestion()
+    await table()
+    await fireEvent.click(toggle())
+    expect(detail()).toHaveTextContent('Se arregla solo en una pasada próxima (1)')
+    expect(detail()).not.toHaveTextContent('Para mirar')
+  })
+
+  // jsdom no trae portapapeles.
+  function fakeClipboard(writeText: (text: string) => Promise<void>) {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  }
+
+  test('«Copiar el detalle» deja el texto en el portapapeles, y lo dice', async () => {
+    let copied = ''
+    fakeClipboard(async (text) => void (copied = text))
+    fakeServer(() => ({ total: 1, data: [run('r1')] }))
+    await openIngestion()
+    await table()
+    await fireEvent.click(toggle())
+    await fireEvent.click(screen.getByRole('button', { name: 'Copiar el detalle' }))
+
+    expect(await within(detail()!).findByText('✓ Copiado')).toHaveAttribute('role', 'status')
+    for (const text of ['Pasada de la ingesta r1', 'Equipo: Cadete A', 'El texto técnico: timeout(url)'])
+      expect(copied).toContain(text)
+  })
+
+  test('si el navegador no deja copiar, lo dice y qué hacer', async () => {
+    fakeClipboard(() => Promise.reject(new DOMException('no', 'NotAllowedError')))
+    fakeServer(() => ({ total: 1, data: [run('r1')] }))
+    await openIngestion()
+    await table()
+    await fireEvent.click(toggle())
+    await fireEvent.click(screen.getByRole('button', { name: 'Copiar el detalle' }))
+
+    expect(await within(detail()!).findByText(/^No se ha podido copiar/)).toBeInTheDocument()
+    expect(detail()).not.toHaveTextContent('✓ Copiado')
+  })
 })
