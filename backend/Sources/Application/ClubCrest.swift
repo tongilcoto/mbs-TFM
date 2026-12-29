@@ -1,5 +1,5 @@
 public import Domain
-public import struct Foundation.Date
+import struct Foundation.Date
 
 // El escudo del club (`D-177`, R14.7): subirlo, quitarlo y entregar el fichero por su enlace firmado. Usa el
 // almacén y la firma de la foto (`D-115`, `D-117`) y su propio saneado (`PhotoSanitizer.sanitizeCrest`). A
