@@ -236,7 +236,7 @@ export async function setIngestion(
 // Una consulta en el *schema* del club: `$schema` se cambia por su nombre. Devuelve las filas.
 type Query = (text: string, values?: unknown[]) => Promise<Record<string, string>[]>
 
-function sql<T>(club: ScenarioClub, work: (query: Query) => Promise<T>): Promise<T> {
+export function sql<T>(club: ScenarioClub, work: (query: Query) => Promise<T>): Promise<T> {
   return withDatabase(config.database.name, (db) =>
     work(async (text, values) => (await db.query(text.replaceAll('$schema', `"${club.schema}"`), values)).rows),
   )

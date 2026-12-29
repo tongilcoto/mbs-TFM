@@ -8,6 +8,7 @@ import type { Competition, Season, Team } from './invented.ts'
 import type { PhotoName, Position, ScenarioPlayer } from './players.ts'
 import type { ActaMatch, ActaNotes } from './acta.ts'
 import type { AbsenceNotes } from './absences.ts'
+import type { IngestaNotes } from './ingesta.ts'
 import type { Random } from './random.ts'
 
 /** Lo que los `Given` han dado de alta, para que los pasos siguientes se refieran a ello («el equipo»…). */
@@ -73,6 +74,8 @@ export interface ScenarioData {
   ausencias: AbsenceNotes
   /** Lo que el escenario ha preparado o escrito en Competiciones, para comparar después (plan R9). */
   competiciones?: CompeticionesNotes
+  /** Las pasadas de la ingesta que el escenario ha hecho, para comparar después (plan R14). */
+  ingesta?: IngestaNotes
 }
 
 /** Competiciones (plan R9). */
