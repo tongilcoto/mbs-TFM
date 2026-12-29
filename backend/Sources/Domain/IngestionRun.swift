@@ -1,4 +1,5 @@
 public import struct Foundation.Date
+public import struct Foundation.TimeInterval
 public import struct Foundation.UUID
 
 /// **El registro de una pasada de ingesta**: qué se sincronizó, cuándo, cómo
@@ -605,4 +606,10 @@ public struct IngestionSkip: Equatable, Sendable, Codable {
         /// carga.
         case unreadableMatchReport
     }
+}
+
+extension IngestionRun {
+    /// **Cuánto se guarda una pasada en el registro** (`D-178`): 5 semanas desde que empezó. Fijo en el código: el
+    /// registro solo sirve para ver qué ha fallado hace poco.
+    public static let retention: TimeInterval = 35 * 24 * 60 * 60
 }

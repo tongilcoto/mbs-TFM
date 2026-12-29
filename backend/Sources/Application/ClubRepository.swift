@@ -15,4 +15,8 @@ public protocol ClubRepository: Sendable {
     /// tenant, así que en la práctica es siempre una actualización — el alta es
     /// provisión (§6.3), no una operación de esta API.
     func save(_ club: Club) async throws
+
+    /// **Apunta el escudo del club** (`D-177`): la clave de su fichero, o `nil` para quitarlo. Aparte de `save`, que
+    /// solo escribe lo que deja el `PATCH`: el escudo no viaja en él.
+    func saveCrest(_ key: String?) async throws
 }

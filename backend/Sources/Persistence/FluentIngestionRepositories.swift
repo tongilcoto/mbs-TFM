@@ -3,6 +3,7 @@ import SQLKit
 import Foundation
 public import Application
 public import Domain
+import FluentSQL
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Los cuatro adaptadores secundarios de la salida de la ingesta (§4.3, §4.4).
@@ -401,6 +402,68 @@ public struct FluentIngestionRunRepository: IngestionRunRepository {
             .for(.update)
             .first()?
             .decode(column: "outcome", as: String.self)
+    }
+
+    /// **El orden se pone antes de cortar** (`D-174`): por `started_at` y con el `id` de desempate, en los dos
+    /// sentidos, así que «al revés» es exactamente la lista dada la vuelta y una página es siempre la misma.
+    /// `total` sale de la misma consulta sin cortar.
+    ///
+    /// **El estado no es una columna** (`D-176`): «Con avisos» es `succeeded` con algún señalado de los motivos
+    /// que el caso de uso pasa en `attention`, mirado dentro del documento `skipped`. Los motivos se interpolan
+    /// sin miedo: salen de un `enum` de Swift, no de la petición.
+    public func page(_ request: IngestionRunPageRequest) async throws -> IngestionRunPageResult {
+        func query() -> QueryBuilder<IngestionRunRecord> {
+            var query = IngestionRunRecord.query(on: database)
+            if let competitionID = request.competitionID {
+                query = query.filter(\.$competition.$id == competitionID.raw)
+            }
+            if let seasonID = request.seasonID {
+                query = query
+                    .join(CompetitionRecord.self, on: \IngestionRunRecord.$competition.$id == \CompetitionRecord.$id)
+                    .filter(CompetitionRecord.self, \.$season.$id == seasonID.raw)
+            }
+            if let filter = request.filter {
+                query = query.filter(.sql(unsafeRaw: Self.condition(filter, attention: request.attention)))
+            }
+            return query
+        }
+        let total = try await query().count()
+        let direction: DatabaseQuery.Sort.Direction = request.ascending ? .ascending : .descending
+        let runs = try await query()
+            .sort(\.$startedAt, direction)
+            .sort(\.$id, direction)
+            .range(((request.page - 1) * request.perPage)..<(request.page * request.perPage))
+            .all()
+            .map { try $0.toDomain() }
+        return IngestionRunPageResult(runs: runs, total: total)
+    }
+
+    public func delete(startedBefore limit: Date) async throws -> Int {
+        let old = IngestionRunRecord.query(on: database).filter(\.$startedAt < limit)
+        let count = try await old.copy().count()
+        try await old.delete()
+        return count
+    }
+
+    /// La condición SQL de cada opción del filtro. La de `review` es la de `failed` **o** la de `warning`: lo
+    /// que junta solo se dice aquí, y en `IngestionRunFilter.includes`, que es su gemela en el Dominio.
+    static func condition(_ filter: IngestionRunFilter, attention: Set<IngestionSkip.Reason>) -> String {
+        let table = #""ingestion_runs""#
+        let hasAttention = attention.isEmpty
+            ? "FALSE"
+            : """
+              EXISTS (SELECT 1 FROM jsonb_array_elements(\(table)."skipped"->'rows') AS skip \
+              WHERE skip->>'reason' IN (\(attention.map { "'\($0.rawValue)'" }.sorted().joined(separator: ", "))))
+              """
+        let outcome = { (value: IngestionOutcome) in "\(table).\"outcome\" = '\(value.rawValue)'" }
+        let warning = "(\(outcome(.succeeded)) AND \(hasAttention))"
+        switch filter {
+        case .failed: return outcome(.failed)
+        case .accepted: return outcome(.accepted)
+        case .warning: return warning
+        case .succeeded: return "(\(outcome(.succeeded)) AND NOT \(hasAttention))"
+        case .review: return "(\(outcome(.failed)) OR \(warning))"
+        }
     }
 
     /// **Ordenada por `started_at`** (`C-D.6`, [D-96]), y el eje importa desde

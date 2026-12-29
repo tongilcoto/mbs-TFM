@@ -140,8 +140,13 @@ interface IngestionRun {
   startedAt: string
 }
 
-const runsOf = (club: ScenarioClub, competitionId: string) =>
-  expectApi<IngestionRun[]>(club, 'GET', `/ingestion-runs?competitionId=${competitionId}`, undefined, 200)
+// Llegan paginadas desde la R14 (D-174): las 100 más recientes, que es la página más grande, bastan para ver la
+// última vuelta de la ingesta.
+const runsOf = async (club: ScenarioClub, competitionId: string) =>
+  (
+    await expectApi<{ data: IngestionRun[] }>(
+      club, 'GET', `/ingestion-runs?competitionId=${competitionId}&perPage=100`, undefined, 200)
+  ).data
 
 /**
  * Que la ingesta de la competición ha acabado: nada en marcha y, desde su último calendario, la pasada de actas, que

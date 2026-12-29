@@ -1907,6 +1907,8 @@ real ocurre siempre en el caso de uso (§7.4).
   el `id` de desempate; el servidor ordena y filtra **antes** de paginar. La respuesta añade **`status`** (las mismas
   palabras que el filtro, sin `review`) y, en las fallidas y con avisos, **`message`** y **`advice`** en castellano,
   y cada señalado su `message` y su bloque, sacados al leer de la tabla de mensajes (§6.3, [D-175]).
+- **Solo guarda las últimas 5 semanas** ([D-178]): el comando `ingest`, al terminar cada club, borra las que empezaron
+  antes. Una temporada pasada sale vacía.
 
 
 ### 5.2 DTOs
@@ -3126,3 +3128,4 @@ Los dos niveles inferiores son **muchos, rápidos y deterministas** (los puertos
 [D-175]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-176]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
 [D-177]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md
+[D-178]: ./API_y_BBDD%20LLD-Anexo-Decisiones-Disenho-001.md

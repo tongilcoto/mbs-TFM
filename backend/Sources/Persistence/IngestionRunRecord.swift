@@ -404,3 +404,22 @@ public struct AddMatchReportsToIngestionRun: AsyncMigration {
             expression: "kind IN (\(IngestionKind.sqlValueList))")
     }
 }
+
+/// **El índice de la lista por temporada** (R14.6, [D-174]). La pantalla de Ingesta pide las pasadas de toda una
+/// temporada, de todas sus competiciones, ordenadas por `started_at` y con el `id` de desempate: el índice de
+/// hoy empieza por `competition_id` y no sirve sin competición. Éste va en el mismo orden que la consulta.
+///
+/// En una migración propia, al final ([D-90]): la tabla ya está aplicada.
+public struct AddIngestionRunStartedIndex: AsyncMigration {
+    public init() {}
+
+    public func prepare(on database: any Database) async throws {
+        try await database.index(
+            table: IngestionRunRecord.schema, name: "idx_ingestion_runs_started",
+            columns: ["started_at", "id"])
+    }
+
+    public func revert(on database: any Database) async throws {
+        try await database.dropIndex(name: "idx_ingestion_runs_started")
+    }
+}

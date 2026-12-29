@@ -7,7 +7,8 @@ public import Application
 ///
 /// - **La clave secreta** sale de `PHOTOS_SIGNING_KEY`; si no está, una al azar al arrancar, que no se guarda
 ///   (`D-117`, punto 7): al relanzar el servidor, los enlaces de antes caducan como al pasar la hora.
-/// - **La firma es de la clave entera, con su club** (`<club>/<código>.jpg`), aunque el enlace lleve solo el
+/// - **La firma es de la clave entera, con su club** (`<club>/<código>.jpg`, o `<club>/crests/<código>.png` la del
+///   escudo), aunque el enlace lleve solo el
 ///   fichero (`D-117`, punto 6): el enlace de un club, en la dirección de otro, no vale.
 /// - **El enlace empieza por el prefijo** de la configuración (`PHOTOS_URL_PREFIX`, `/api` por defecto; punto 5).
 public struct PhotoLinkSigner: Sendable {
@@ -28,8 +29,12 @@ public struct PhotoLinkSigner: Sendable {
 
     public func link(to key: PhotoKey, now: Date) -> String {
         let expires = Int64(now.timeIntervalSince1970.rounded(.down)) + lifetime
-        let file = "\(key.id.uuidString.lowercased()).jpg"
-        return "\(prefix)/v1/player-photos/\(file)?expires=\(expires)&signature=\(signature(key, expires))"
+        // La ruta, según de qué sea: `getPlayerPhotoFile` o `getClubCrestFile` (`D-177`).
+        let route = switch key.kind {
+        case .playerPhoto: "player-photos"
+        case .clubCrest: "club-crests"
+        }
+        return "\(prefix)/v1/\(route)/\(key.file)?expires=\(expires)&signature=\(signature(key, expires))"
     }
 
     /// La firma es la buena y el enlace no ha caducado. La comparación tarda lo mismo acierte o falle.

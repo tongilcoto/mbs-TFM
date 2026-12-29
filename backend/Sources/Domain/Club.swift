@@ -86,3 +86,13 @@ extension Club {
         )
     }
 }
+
+extension Club {
+    /// **El mismo club con otro escudo** (`D-177`): la clave del fichero, o `nil` sin escudo. Lo escribe solo el
+    /// camino del escudo (`/club/crest`), nunca el `PATCH`.
+    public func withCrest(_ key: String?) throws -> Club {
+        try Club(
+            id: id, name: name, shortName: shortName, slug: slug, crestKey: key, federation: federation,
+            createdAt: createdAt, updatedAt: updatedAt)
+    }
+}

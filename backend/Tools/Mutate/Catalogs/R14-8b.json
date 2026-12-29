@@ -1,0 +1,54 @@
+{
+  "title": "R14.8b · el borrado de las pasadas viejas (D-178)",
+  "filter": "DeleteOldIngestionRunsTests|IngestionRunPageTests|TenantTraversalTests",
+  "mutations": [
+    {
+      "id": "V1-plazo-de-cuatro-semanas",
+      "description": "el plazo es de 4 semanas",
+      "file": "Sources/Domain/IngestionRun.swift",
+      "find": "35 * 24 * 60 * 60",
+      "replace": "28 * 24 * 60 * 60",
+      "filter": "DeleteOldIngestionRunsTests"
+    },
+    {
+      "id": "V2-limite-incluido",
+      "description": "la que empezó justo en el límite también se borra",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "filter(\\.$startedAt < limit)",
+      "replace": "filter(\\.$startedAt <= limit)",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "V3-pendientes-se-quedan",
+      "description": "las que se quedaron pendientes no se borran",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "filter(\\.$startedAt < limit)",
+      "replace": "filter(\\.$startedAt < limit).filter(\\.$finishedAt != nil)",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "V4-no-borra",
+      "description": "cuenta las viejas pero no las borra",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "        try await old.delete()\n",
+      "replace": "",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "V5-nadie-lo-llama",
+      "description": "el comando no borra al terminar un club",
+      "file": "Sources/App/IngestCommand.swift",
+      "find": "            if case .success = result {\n                await Self.deleteOldRuns(",
+      "replace": "            if case .success = result, false {\n                await Self.deleteOldRuns(",
+      "filter": "TenantTraversalTests"
+    },
+    {
+      "id": "V6-borra-las-nuevas",
+      "description": "se borran las nuevas y se quedan las viejas",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "filter(\\.$startedAt < limit)",
+      "replace": "filter(\\.$startedAt >= limit)",
+      "filter": "IngestionRunPageTests"
+    }
+  ]
+}

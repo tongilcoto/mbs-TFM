@@ -39,12 +39,31 @@ public struct LibraryPhotoSanitizer: PhotoSanitizer {
         return Self.saveJPEG(points)
     }
 
+    /// El escudo (`D-177`): los mismos dos rechazos que la foto, y después, a 256 puntos y en PNG, **con su
+    /// transparencia**. El JPEG se abre por el mismo camino que la foto (girado y reducido a la vez) y sale opaco.
+    public func sanitizeCrest(_ bytes: [UInt8], declared: PhotoFormat) throws(PhotoRejection) -> [UInt8] {
+        guard let size = PhotoHeader.size(of: bytes, as: declared) else { throw .notAnImage(declared: declared) }
+        guard size.width * size.height <= PhotoRules.maxPoints else {
+            throw .tooManyPoints(width: size.width, height: size.height)
+        }
+        let points: CrestPoints
+        do {
+            points = switch declared {
+            case .jpeg: CrestPoints(opaque: try Self.openJPEG(bytes, maxSide: CrestRules.maxSide))
+            case .png: try Self.openPNGWithAlpha(bytes).shrunk(maxSide: CrestRules.maxSide)
+            }
+        } catch {
+            throw .notAnImage(declared: declared)
+        }
+        return Self.savePNG(points)
+    }
+
     // ── Abrir ────────────────────────────────────────────────────────────────
 
     struct Unreadable: Error {}
 
     /// Ya girada y reducida: con la foto aún grande solo se trabaja en planos, que es lo barato.
-    static func openJPEG(_ bytes: [UInt8]) throws -> Points {
+    static func openJPEG(_ bytes: [UInt8], maxSide: Int = PhotoRules.maxSide) throws -> Points {
         var source = Bytes(bytes)
         let spectral = try JPEG.Data.Spectral<JPEG.Common>.decompress(stream: &source)
         switch spectral.layout.format {
@@ -54,7 +73,7 @@ public struct LibraryPhotoSanitizer: PhotoSanitizer {
         let planar = spectral.idct()
         let turn = orientation(in: spectral.metadata)
         // Si va a quedar tumbada, el lado largo se mide igual: reducir antes de girar da lo mismo.
-        return Points.shrinking(planar, maxSide: PhotoRules.maxSide).upright(turn)
+        return Points.shrinking(planar, maxSide: maxSide).upright(turn)
     }
 
     static func openPNG(_ bytes: [UInt8]) throws -> Points {
@@ -70,6 +89,18 @@ public struct LibraryPhotoSanitizer: PhotoSanitizer {
             rgb[3 * i + 2] = UInt8((Int(c.b) * a + 255 * (255 - a)) / 255)
         }
         return Points(width: image.size.x, height: image.size.y, rgb: rgb).shrunk(maxSide: PhotoRules.maxSide)
+    }
+
+    /// El PNG **con su transparencia**, para el escudo: los puntos tal cual, sin pasar lo transparente a blanco.
+    static func openPNGWithAlpha(_ bytes: [UInt8]) throws -> CrestPoints {
+        var source = Bytes(bytes)
+        let image = try PNG.Image.decompress(stream: &source)
+        let rgba = image.unpack(as: PNG.RGBA<UInt8>.self)
+        var out = [UInt8](repeating: 0, count: rgba.count * 4)
+        for (i, c) in rgba.enumerated() {
+            out[4 * i] = c.r; out[4 * i + 1] = c.g; out[4 * i + 2] = c.b; out[4 * i + 3] = c.a
+        }
+        return CrestPoints(width: image.size.x, height: image.size.y, rgba: out)
     }
 
     /// La nota de orientación (la etiqueta 0x0112 del EXIF). Si no está, 1: tal cual; un valor fuera de 1 a 8 lo
@@ -108,6 +139,25 @@ public struct LibraryPhotoSanitizer: PhotoSanitizer {
         } catch {
             // Escribir en memoria no falla; si la librería cambiara y fallase, es un fallo nuestro, no de la foto.
             preconditionFailure("guardar el JPEG en memoria no puede fallar: \(error)")
+        }
+        return destination.data
+    }
+
+    /// El escudo en PNG con transparencia, **sin nada más que los puntos**: la librería solo escribe las piezas
+    /// obligatorias del PNG si no se le da ninguna otra.
+    static func savePNG(_ points: CrestPoints) -> [UInt8] {
+        let rgba = points.rgba
+        let pixels = (0 ..< points.width * points.height).map {
+            PNG.RGBA<UInt8>(rgba[4 * $0], rgba[4 * $0 + 1], rgba[4 * $0 + 2], rgba[4 * $0 + 3])
+        }
+        let image = PNG.Image(
+            packing: pixels, size: (points.width, points.height),
+            layout: .init(format: .rgba8(palette: [], fill: nil)))
+        var destination = Bytes([])
+        do {
+            try image.compress(stream: &destination, level: 6)
+        } catch {
+            preconditionFailure("guardar el PNG en memoria no puede fallar: \(error)")
         }
         return destination.data
     }

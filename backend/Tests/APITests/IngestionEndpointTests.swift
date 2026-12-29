@@ -154,14 +154,24 @@ struct IngestionEndpointTests {
         }
     }
 
+    /// El sobre de la página (`D-174`, R14.6): desde entonces el registro llega paginado.
+    struct RunPage: Decodable {
+        let page: Int
+        let perPage: Int
+        let total: Int
+        let data: [Components.Schemas.IngestionRunResponse]
+    }
+
+    static func decodePage(_ response: TestingHTTPResponse) throws -> RunPage {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(RunPage.self, from: Data(response.body.readableBytesView))
+    }
+
     static func decodeRuns(_ response: TestingHTTPResponse) throws
         -> [Components.Schemas.IngestionRunResponse]
     {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(
-            [Components.Schemas.IngestionRunResponse].self,
-            from: Data(response.body.readableBytesView))
+        try decodePage(response).data
     }
 
     static func decodeRun(_ response: TestingHTTPResponse) throws
@@ -687,32 +697,34 @@ struct IngestionEndpointTests {
         }
     }
 
-    @Test("sin `competitionId` el registro no se sirve: 400 (§5.3)")
+    @Test("sin `competitionId` ni `seasonId` el registro no se sirve: 400 MISSING_SCOPE (§5.3, D-174)")
     func theRegistryDemandsItsScope() async throws {
         try await Self.withSeededClub { app, _, _, _ in
             try await app.testing().test(
                 .GET, "/v1/ingestion-runs",
                 beforeRequest: { request async throws in Self.header(&request) }
-            ) { response async in
+            ) { response async throws in
                 #expect(response.status == .badRequest)
+                #expect(try Self.decodeProblem(response).code == .MISSING_SCOPE)
             }
         }
     }
 
-    @Test("un `limit` fuera de rango es 400, no un recorte silencioso (§5.5)")
-    func anOutOfRangeLimitIsRejected() async throws {
+    @Test("una página fuera de rango es 400 BAD_REQUEST, no un recorte silencioso (§5.3, D-174)")
+    func anOutOfRangePageIsRejected() async throws {
         try await Self.withSeededClub { app, _, competitionID, _ in
             let id = competitionID.raw.uuidString.lowercased()
-            for limit in ["0", "101"] {
+            for paging in ["page=0", "perPage=0", "perPage=101"] {
                 try await app.testing().test(
-                    .GET, "/v1/ingestion-runs?competitionId=\(id)&limit=\(limit)",
+                    .GET, "/v1/ingestion-runs?competitionId=\(id)&\(paging)",
                     beforeRequest: { request async throws in Self.header(&request) }
-                ) { response async in
+                ) { response async throws in
                     // **El generador ignora `minimum`/`maximum`** (`D-65`, tabla de
                     // reparto de §5.5), así que esto lo hace cumplir el handler o no
                     // lo hace nadie. Y recortar en silencio sería peor que un 400:
                     // el cliente creería haber pedido lo que no pidió.
-                    #expect(response.status == .badRequest, "limit=\(limit)")
+                    #expect(response.status == .badRequest, "\(paging)")
+                    #expect(try Self.decodeProblem(response).code == .BAD_REQUEST, "\(paging)")
                 }
             }
         }
@@ -1210,6 +1222,143 @@ extension IngestionEndpointTests {
                     try await $0.ingestionRuns.list(competitionID: competitionID, limit: 10)
                 }
             #expect(runs.filter { $0.kind == .calendar }.allSatisfy { $0.outcome == .succeeded })
+        }
+    }
+
+    // ── R14.6 · las pasadas por temporada (D-174, D-175, D-176) ──
+
+    /// Siembra pasadas por el puerto, como las de F9-bis: lo que se prueba es la lectura, no la ingesta.
+    static func record(_ app: Application, _ runs: [IngestionRun]) async throws {
+        let unitOfWork = FluentTenantUnitOfWork(controlDatabase: app.db(.control))
+        try await unitOfWork.withRepositories(actor: ActorContext(clubSlug: try Slug(slug))) { repositories in
+            for run in runs { try await repositories.ingestionRuns.record(run) }
+        }
+    }
+
+    static func run(
+        _ competition: CompetitionID, minute: Double, _ outcome: IngestionOutcome, error: String? = nil,
+        skipped: [IngestionSkip.Reason] = []
+    ) throws -> IngestionRun {
+        let start = now.addingTimeInterval(minute * 60)
+        var run = try IngestionRun(
+            id: IngestionRunID(raw: UUID()), competitionID: competition, kind: .calendar,
+            startedAt: start, finishedAt: outcome == .accepted ? nil : start.addingTimeInterval(30),
+            outcome: outcome, error: outcome == .failed ? error : nil)
+        run.skipped = skipped.enumerated().map { IngestionSkip(reason: $1, detail: "dato \($0)") }
+        return run
+    }
+
+    static func get(_ app: Application, _ query: String) async throws -> RunPage {
+        var page: RunPage?
+        try await app.testing().test(
+            .GET, "/v1/ingestion-runs?\(query)",
+            beforeRequest: { request async throws in Self.header(&request) }
+        ) { response async throws in
+            #expect(response.status == .ok, "\(query)")
+            page = try Self.decodePage(response)
+        }
+        return try #require(page)
+    }
+
+    static let timeout =
+        #"Application.FederationError.transportFailure(url: "https://www.rffm.es/api/standings", reason: "HTTPClientError: HTTPClientError.deadlineExceeded")"#
+
+    @Test("por temporada salen las de sus competiciones, en una página con su sobre y en el orden de toda la temporada (D-174)")
+    func runsBySeason() async throws {
+        try await Self.withSeededClub { app, seasonID, competitionID, otherID in
+            let runs = [
+                try Self.run(competitionID, minute: 0, .succeeded),
+                try Self.run(otherID, minute: 1, .succeeded),
+                try Self.run(competitionID, minute: 2, .succeeded),
+            ]
+            try await Self.record(app, runs)
+
+            let page = try await Self.get(app, "seasonId=\(seasonID)&perPage=2")
+            #expect(page.page == 1)
+            #expect(page.perPage == 2)
+            #expect(page.total == 3)
+            #expect(page.data.map(\.id) == [runs[2].id, runs[1].id].map { "\($0)" })
+
+            let reversed = try await Self.get(app, "seasonId=\(seasonID)&order=asc&perPage=2")
+            #expect(reversed.data.map(\.id) == [runs[0].id, runs[1].id].map { "\($0)" })
+        }
+    }
+
+    @Test("una pasada fallida trae su estado, y la frase y el qué hacer de su error en la tabla (D-175)")
+    func failedRunSpeaksSpanish() async throws {
+        try await Self.withSeededClub { app, seasonID, competitionID, _ in
+            try await Self.record(app, [try Self.run(competitionID, minute: 0, .failed, error: Self.timeout)])
+
+            let run = try #require(try await Self.get(app, "seasonId=\(seasonID)").data.first)
+            #expect(run.status == .failed)
+            #expect(run.message == "La federación no contestó a tiempo")
+            #expect(run.advice?.hasPrefix("Suele ser pasajero") == true)
+            #expect(run.error == Self.timeout)
+        }
+    }
+
+    @Test("una pasada con algo para mirar está «Con avisos», con la frase de su aviso, y cada señalado con la suya y su bloque (D-176)")
+    func warningRun() async throws {
+        try await Self.withSeededClub { app, seasonID, competitionID, _ in
+            try await Self.record(app, [try Self.run(
+                competitionID, minute: 0, .succeeded, skipped: [.missingMatchDate, .duplicateClubName])])
+
+            let run = try #require(try await Self.get(app, "seasonId=\(seasonID)").data.first)
+            #expect(run.status == .warning)
+            #expect(run.message == "Un club rival con el mismo nombre que otro ya guardado")
+            #expect(run.advice != nil)
+            #expect(run.skipped.map(\.block) == [.fixes_itself, .needs_attention])
+            #expect(run.skipped.first?.message == "Un partido que la federación publica sin fecha")
+        }
+    }
+
+    @Test("una pasada terminada bien con solo lo que se arregla solo no tiene motivo (D-176)")
+    func succeededRunHasNoMessage() async throws {
+        try await Self.withSeededClub { app, seasonID, competitionID, _ in
+            try await Self.record(app, [try Self.run(competitionID, minute: 0, .succeeded, skipped: [.missingMatchDate])])
+
+            let run = try #require(try await Self.get(app, "seasonId=\(seasonID)").data.first)
+            #expect(run.status == .succeeded)
+            #expect(run.message == nil)
+            #expect(run.advice == nil)
+        }
+    }
+
+    @Test("«review» deja las fallidas y las que tienen avisos, y nada más (D-176)")
+    func reviewFilter() async throws {
+        try await Self.withSeededClub { app, seasonID, competitionID, otherID in
+            let failed = try Self.run(competitionID, minute: 0, .failed, error: Self.timeout)
+            let warning = try Self.run(otherID, minute: 1, .succeeded, skipped: [.duplicateClubName])
+            try await Self.record(app, [
+                failed, warning,
+                try Self.run(competitionID, minute: 2, .succeeded, skipped: [.missingMatchDate]),
+                try Self.run(otherID, minute: 3, .accepted),
+            ])
+
+            let page = try await Self.get(app, "seasonId=\(seasonID)&outcome=review")
+            #expect(page.total == 2)
+            #expect(page.data.map(\.id) == [warning.id, failed.id].map { "\($0)" })
+        }
+    }
+
+    @Test("una temporada que no existe es 404 SEASON_NOT_FOUND, y una que no es un UUID, 400 INVALID_UUID (D-174)")
+    func seasonScopeErrors() async throws {
+        try await Self.withSeededClub { app, _, _, _ in
+            let alien = UUID().uuidString.lowercased()
+            try await app.testing().test(
+                .GET, "/v1/ingestion-runs?seasonId=\(alien)",
+                beforeRequest: { request async throws in Self.header(&request) }
+            ) { response async throws in
+                #expect(response.status == .notFound)
+                #expect(try Self.decodeProblem(response).code == .SEASON_NOT_FOUND)
+            }
+            try await app.testing().test(
+                .GET, "/v1/ingestion-runs?seasonId=abc",
+                beforeRequest: { request async throws in Self.header(&request) }
+            ) { response async throws in
+                #expect(response.status == .badRequest)
+                #expect(try Self.decodeProblem(response).code == .INVALID_UUID)
+            }
         }
     }
 }

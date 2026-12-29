@@ -27,14 +27,15 @@ secciones de *este* fichero van siempre como enlace, para no confundirlas con la
 ## 0. Qué hay montado
 
 Entregadas **F0 a F8** y **F10**, más F6-bis, F6-ter, F9-bis, F10-bis y F10-ter; **F9 aplazada sin código**
-(`D-95`). Y el **backoffice**, empezado: rebanadas 1 a 5 cerradas ([portada](../docs/Plan%20de%20desarrollo%20R1%20Portada%20base-001.md), [alta de equipo](../docs/Plan%20de%20desarrollo%20R2%20Alta%20de%20equipo-001.md), [enganche](../docs/Plan%20de%20desarrollo%20R3%20Enganche-001.md), [resultados](../docs/Plan%20de%20desarrollo%20R4%20Resultados-001.md) y [portada del boceto](../docs/Plan%20de%20desarrollo%20R5%20Portada%20del%20boceto-001.md)), y la mini-fase `R5.12`, el descanso con cualquier código negativo en la RFFM. La rebanada 6 ([plantilla](../docs/Plan%20de%20desarrollo%20R6%20Plantilla-001.md)), empezada: las cinco operaciones de datos de jugadores, el buscador de perfiles, y la foto: su almacén, su saneado y sus tres operaciones; la parte del servidor, cerrada (mutación 43/43). Y la sincronización de la plantilla con la RFFM (R6.14, mutación 36/36). La rebanada 7 ([acta del partido](../docs/Plan%20de%20desarrollo%20R7%20Acta%20del%20partido-001.md)), con su primera parte del servidor cerrada (B1): las tablas del acta, `getMatch`, la convocatoria, los goles, las tarjetas y los refuerzos (mutación 37/37); la carga del acta, en otra rama. La rebanada 8 ([ausencias](../docs/Plan%20de%20desarrollo%20R8%20Ausencias-001.md)), con su parte del servidor cerrada: la tabla y las cinco operaciones de las ausencias (mutación 27/27). La mini-fase [mejora del acta](../docs/Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md): el marcador del acta en el partido en cuanto se carga, los minutos calculados con los cambios del acta y la duración de cada competición (`duraciones-partido.txt`, mutación 14/14), y la jornada en curso detrás de la última acabada. La rebanada 9 ([competiciones](../docs/Plan%20de%20desarrollo%20R9%20Competiciones-001.md)), con su parte del servidor cerrada: leer y corregir una competición, la categoría bloqueada tras sincronizar, y los tramos de sanción con su tabla (mutación 27/27). **1413 tests.** Qué trajo cada fase: [Plan §4](../docs/Plan%20de%20desarrollo%20backend%20pre%20backoffice-001.md). La
+(`D-95`). Y el **backoffice**, empezado: rebanadas 1 a 5 cerradas ([portada](../docs/Plan%20de%20desarrollo%20R1%20Portada%20base-001.md), [alta de equipo](../docs/Plan%20de%20desarrollo%20R2%20Alta%20de%20equipo-001.md), [enganche](../docs/Plan%20de%20desarrollo%20R3%20Enganche-001.md), [resultados](../docs/Plan%20de%20desarrollo%20R4%20Resultados-001.md) y [portada del boceto](../docs/Plan%20de%20desarrollo%20R5%20Portada%20del%20boceto-001.md)), y la mini-fase `R5.12`, el descanso con cualquier código negativo en la RFFM. La rebanada 6 ([plantilla](../docs/Plan%20de%20desarrollo%20R6%20Plantilla-001.md)), empezada: las cinco operaciones de datos de jugadores, el buscador de perfiles, y la foto: su almacén, su saneado y sus tres operaciones; la parte del servidor, cerrada (mutación 43/43). Y la sincronización de la plantilla con la RFFM (R6.14, mutación 36/36). La rebanada 7 ([acta del partido](../docs/Plan%20de%20desarrollo%20R7%20Acta%20del%20partido-001.md)), con su primera parte del servidor cerrada (B1): las tablas del acta, `getMatch`, la convocatoria, los goles, las tarjetas y los refuerzos (mutación 37/37); la carga del acta, en otra rama. La rebanada 8 ([ausencias](../docs/Plan%20de%20desarrollo%20R8%20Ausencias-001.md)), con su parte del servidor cerrada: la tabla y las cinco operaciones de las ausencias (mutación 27/27). La mini-fase [mejora del acta](../docs/Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md): el marcador del acta en el partido en cuanto se carga, los minutos calculados con los cambios del acta y la duración de cada competición (`duraciones-partido.txt`, mutación 14/14), y la jornada en curso detrás de la última acabada. La rebanada 9 ([competiciones](../docs/Plan%20de%20desarrollo%20R9%20Competiciones-001.md)), con su parte del servidor cerrada: leer y corregir una competición, la categoría bloqueada tras sincronizar, y los tramos de sanción con su tabla (mutación 27/27). La rebanada 14 ([ingesta y club](../docs/Plan%20de%20desarrollo%20R14%20Ingesta%20y%20club-001.md)), con su parte del servidor cerrada: las pasadas de la ingesta por temporada, filtradas y paginadas, con su motivo en castellano (la tabla común de mensajes), y el escudo del club (mutación 49/49), y el borrado de las pasadas de más de 5 semanas (6/6). **1670 tests.** Qué trajo cada fase: [Plan §4](../docs/Plan%20de%20desarrollo%20backend%20pre%20backoffice-001.md). La
 [auditoría 002](./Plan%20de%20auditor%C3%ADa-002.md) está **cerrada** (2026-10-04). Para conectar una
 federación nueva: [la guía de alta](../docs/API_y_BBDD%20Guia-Alta-Federacion-001.md).
 
 | Operación HTTP                                                                        |                                   |
 | ------------------------------------------------------------------------------------- | --------------------------------- |
 | `GET /v1/club` · `PATCH /v1/club`                                                     | F0                                |
-| `GET /v1/ingestion-runs` · `POST /v1/ingestion-runs`                                  | F6                                |
+| `PUT /v1/club/crest` · `DELETE /v1/club/crest` · `GET /v1/club-crests/{crestKey}`      | Backoffice R14 (R14.7): el escudo del club, como la foto, en PNG de 256 puntos (`D-177`) |
+| `GET /v1/ingestion-runs` · `POST /v1/ingestion-runs`                                  | F6; el `GET`, por temporada, filtrado y paginado, en la R14 (R14.6) |
 | `POST /v1/teams/{id}/federation-link/preview` · `POST /v1/teams/{id}/federation-link` | F10 — [§4.1](#enganche)           |
 | `GET /v1/seasons`                                                                     | Backoffice R1 — [§4.3](#temporadas) |
 | `POST /v1/seasons`                                                                    | Backoffice R2 — [§4.3](#temporadas) |
@@ -88,7 +89,7 @@ El resto se ve en [la base de datos](#3-la-base-de-datos), en [los comandos](#6-
 ```sh
 cd backend
 docker compose up -d db            # Postgres 16 en localhost:5434
-swift run Run migrate --yes        # crea public.tenants (plano de control)
+swift run Run migrate --yes        # crea lo común: public.tenants y public.ingestion_messages
 
 swift run Run provision-tenant atleti \
   --federation rffm --name "Club Atlético de Ejemplo" --short-name "CD Atleti"
@@ -423,9 +424,18 @@ curl -s -X POST http://atleti.localhost:8080/v1/ingestion-runs \
 curl -s -i -X POST http://atleti.localhost:8080/v1/ingestion-runs \
   -H 'Content-Type: application/json' -d '{}'
 
-# Qué pasó: las últimas pasadas de una competición, de la más reciente hacia atrás
-curl -s "http://atleti.localhost:8080/v1/ingestion-runs?competitionId=<uuid>&limit=5" | jq
+# Qué pasó: las últimas pasadas de una competición, de la más reciente hacia atrás, de 5 en 5
+curl -s "http://atleti.localhost:8080/v1/ingestion-runs?competitionId=<uuid>&perPage=5" | jq
+
+# Lo que hay que revisar de toda una temporada: las fallidas y las que tienen avisos (R14, D-174 a D-176)
+curl -s "http://atleti.localhost:8080/v1/ingestion-runs?seasonId=<uuid>&outcome=review" | jq
 ```
+
+**El `GET` va por competición o por temporada, y paginado** (R14.6, `D-174`): `?competitionId=` o `?seasonId=`
+(al menos uno), `?outcome=` (`review`, `failed`, `warning`, `succeeded`, `accepted`), `?order=asc` para empezar por
+la más antigua, y `?page=`/`?perPage=` (25 por omisión, 100 como mucho). Llega en el sobre
+`{ data, page, perPage, total }`, y cada pasada trae su `status` y, si falló o tiene avisos, su `message` y su
+`advice` en castellano, sacados de la tabla común de mensajes (`D-175`, `D-176`).
 
 **Qué se recorre lo decide el cuerpo del `POST`**, que tiene dos campos, los dos opcionales:
 
@@ -684,7 +694,7 @@ curl -s "http://atleti.localhost:8080/v1/matches?roundId=<id de la jornada>" | j
 ## 5. Los tests
 
 ```sh
-REQUIRE_DB=1 swift test                 # 1570 tests (1567 corren; los 3 canarios, omitidos), ~1 min — la forma recomendada
+REQUIRE_DB=1 swift test                 # 1670 tests (1667 corren; los 3 canarios, omitidos), ~1 min — la forma recomendada
 swift test                              # igual, pero se SALTA los de BD si Docker está parado
 swift test --filter DomainTests         # nivel 1 · sin Docker
 swift test --filter ApplicationTests    # nivel 2 · sin Docker
@@ -869,7 +879,7 @@ de los tests los crean y borran los propios tests. `swift run Run --help` los li
 ### 6.1 `migrate`, `migrate-tenants` y `provision-tenant` — las tablas y los clubes
 
 ```sh
-swift run Run migrate --yes                           # lo común: la tabla de clubes (public.tenants)
+swift run Run migrate --yes                           # lo común: los clubes (public.tenants) y los mensajes de la ingesta
 swift run Run migrate-tenants                         # migraciones nuevas a TODOS los clubes
 swift run Run migrate-tenants -t atleti               # solo a uno
 swift run Run migrate-tenants --revert --yes          # revierte TODOS: pide --yes
@@ -877,6 +887,10 @@ swift run Run provision-tenant atleti -f rffm --name "Nombre Largo" --short-name
 ```
 
 - **Cuando una fase añade tablas, vuelve a pasar `migrate-tenants`.** Fluent aplica solo las que faltan.
+- **Y `migrate`, cuando añade algo a lo común.** Desde la R14 (R14.5) hay una segunda tabla común,
+  `public.ingestion_messages`: la frase en castellano y el qué hacer de cada error y aviso de la ingesta (`D-175`,
+  `D-176`), una para todos los clubs. La migración la crea **con sus filas**; cambiar una frase después es un
+  `UPDATE` y vale al momento, también para las pasadas antiguas.
 - **`--revert` exige `--yes`**: borra las tablas de todos los clubes, con sus datos. Si falla en un club, el
   comando **se para** y dice en cuál (`D-86`); para seguir, se vuelve a lanzar.
 - **`--name` no tiene forma corta**: `-n` ya lo usa la librería de comandos (ConsoleKit). `-f` y `-s` sí
@@ -1017,6 +1031,10 @@ FROM club_atleti.ingestion_runs ORDER BY finished_at DESC LIMIT 10;"
 - **Cuántas veces por semana se sincroniza no lo decide el antirrebote**, sino los disparos programados de
   `launchd`: fin de semana y lunes (`D-87`, §5.6, [§6.5](#ingesta-programada)). El código no lo limita; se
   puede comprobar después en `ingestion_runs`.
+- **Las pasadas de más de 5 semanas se borran solas** (`D-178`): al terminar cada club, `ingest` quita de
+  `ingestion_runs` todas las que empezaron antes, y dice en el *log* cuántas. Los partidos, las clasificaciones y
+  los goleadores que trajeron no se tocan. Si el borrado falla, la ingesta no: queda un aviso y se reintenta en el
+  disparo siguiente.
 - **Sin `--fail-if-empty`, no tener nada que sincronizar no es un fallo**: sale con `0` y un aviso
   (*"nada que recorrer"*), porque es lo normal en un club recién dado de alta. Con el *flag* sale con `1`, y
   así lo lanza `launchd` ([§6.5](#ingesta-programada)): ahí no mira nadie, y una ingesta que no sincroniza

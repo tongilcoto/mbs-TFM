@@ -124,6 +124,8 @@ public func configure(
     // La migración del plano de control se aplica **contra `public`** y NO forma
     // parte del juego que recorre los tenants (§4.7).
     app.migrations.add(CreateTenants(), to: .control)
+    // R14.5: la segunda tabla común, los mensajes de la ingesta (D-175, D-176), con sus filas.
+    app.migrations.add(CreateIngestionMessages(), to: .control)
 
     app.asyncCommands.use(MigrateTenantsCommand(), as: "migrate-tenants")
     app.asyncCommands.use(
@@ -155,7 +157,9 @@ public func configure(
         photos: photos,
         sanitizer: LibraryPhotoSanitizer(),
         names: names,
-        durations: durations
+        durations: durations,
+        // R14.6: la tabla común, por la base del plano de control (la de `tenants`), no por la del club.
+        messages: FluentIngestionMessageRepository(database: app.db(.control))
     )
 
     // El transporte se registra sobre un `RoutesBuilder` ya decorado, que es lo

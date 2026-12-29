@@ -37,6 +37,10 @@ struct PlayerPhotoUseCaseTests {
             if let rejection { throw rejection }
             return [0xAA] + bytes
         }
+        func sanitizeCrest(_ bytes: [UInt8], declared: PhotoFormat) throws(PhotoRejection) -> [UInt8] {
+            if let rejection { throw rejection }
+            return [0xBB] + bytes
+        }
     }
 
     /// `at`: cuándo; la fila de la temporada anterior se toca cuando estaba en curso

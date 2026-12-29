@@ -158,8 +158,34 @@ public struct IngestCommand: AsyncCommand {
             // dos formas de parar —el club que se paró solo y el que ni empezó—
             // son la misma razón, así que son **una** pregunta y **un** `break`.
             if Self.stopsTraversal(result) { break }
+
+            // **Y con el club recorrido, fuera las pasadas viejas** (`D-178`). Aunque alguna competición haya
+            // fallado: lo que se borra es de hace semanas, no de hoy.
+            if case .success = result {
+                await Self.deleteOldRuns(
+                    of: slug, unitOfWork: app.tenantUnitOfWork, clock: clock, logger: app.logger)
+            }
         }
         return outcomes
+    }
+
+    /// **No lanza, a propósito** (`D-178`): la ingesta ya ha terminado y está escrita, y no puede darse por
+    /// fallida porque no se haya podido limpiar el registro. Queda en el log, y el disparo siguiente lo vuelve a
+    /// intentar.
+    static func deleteOldRuns(
+        of slug: String, unitOfWork: any TenantUnitOfWork, clock: any Clock, logger: Logger
+    ) async {
+        do {
+            let deleted = try await DeleteOldIngestionRuns(unitOfWork: unitOfWork, clock: clock)
+                .execute(actor: ActorContext(clubSlug: try Slug(slug), isSystem: true))
+            if deleted > 0 {
+                logger.info("pasadas viejas borradas", metadata: ["club": .string(slug), "pasadas": .stringConvertible(deleted)])
+            }
+        } catch {
+            logger.warning(
+                "no se han podido borrar las pasadas viejas",
+                metadata: ["club": .string(slug), "error": .string(diagnosticText(for: error))])
+        }
     }
 
     /// **¿Este resultado detiene el recorrido de clubes?** (`D-86` enmendada)

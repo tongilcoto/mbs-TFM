@@ -300,8 +300,10 @@ interface Run {
   startedAt: string
 }
 
-const runsOf = (club: ScenarioClub, competitionId: string) =>
-  expectApi<Run[]>(club, 'GET', `/ingestion-runs?competitionId=${competitionId}`, undefined, 200)
+// Paginadas desde la R14 (D-174): las 100 más recientes bastan.
+const runsOf = async (club: ScenarioClub, competitionId: string) =>
+  (await expectApi<{ data: Run[] }>(club, 'GET', `/ingestion-runs?competitionId=${competitionId}&perPage=100`, undefined, 200))
+    .data
 
 /**
  * Una pasada de la ingesta de la competición, como ↻: la lanza y espera a que acabe la de las actas, que es la

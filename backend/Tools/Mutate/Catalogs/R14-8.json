@@ -1,0 +1,398 @@
+{
+  "title": "R14.8 · la fase B de Ingesta y club (D-174 a D-177)",
+  "filter": "IngestionMessageBookTests|IngestionMessagesTableTests|IngestionRunPageTests|ListIngestionRunsTests|IngestionEndpointTests|ClubCrestUseCaseTests|ClubCrestEndpointTests|CrestKeyTests|CrestSanitizerTests",
+  "mutations": [
+    {
+      "id": "M1-orden-al-reves",
+      "description": "los patrones se prueban del último al primero",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "$0.position < $1.position",
+      "replace": "$0.position > $1.position",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M2-error-de-otra-federacion",
+      "description": "un error toma la fila de otra federación",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "guard row.federation == nil || row.federation == federation,",
+      "replace": "guard true,",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M3-aviso-generico-primero",
+      "description": "la fila de todas manda sobre la de la federación",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "rows.first(where: { $0.federation == federation }) ?? rows.first(where: { $0.federation == nil })",
+      "replace": "rows.first(where: { $0.federation == nil }) ?? rows.first(where: { $0.federation == federation })",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M4-aviso-sin-fila-se-arregla",
+      "description": "lo que no tiene fila se da por arreglado solo",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "Pasa el detalle a quien mantiene la aplicación.\",\n        block: .needsAttention)",
+      "replace": "Pasa el detalle a quien mantiene la aplicación.\",\n        block: .fixesItself)",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M5-nombre-sin-guion",
+      "description": "el nombre del motivo sale sin guiones bajos",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "name += \"_\" + character.lowercased()",
+      "replace": "name += character.lowercased()",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M6-bien-con-cualquier-aviso",
+      "description": "cualquier aviso deja la pasada «Con avisos»",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "run.skipped.contains { attention.contains($0.reason) } ? .warning",
+      "replace": "run.skipped.contains { attention.contains($0.reason) || true } ? .warning",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M7-review-sin-avisos",
+      "description": "«Para revisar» solo junta las fallidas",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "case .review: status == .failed || status == .warning",
+      "replace": "case .review: status == .failed",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M8-motivo-menos-repetido",
+      "description": "el motivo es el menos repetido",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "counts[$0]! < counts[$1]!",
+      "replace": "counts[$0]! > counts[$1]!",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M9-motivo-cuenta-los-que-se-arreglan",
+      "description": "el motivo puede ser uno que se arregla solo",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "run.skipped.map(\\.reason).filter { attention.contains($0) }",
+      "replace": "run.skipped.map(\\.reason).filter { attention.contains($0) || true }",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "M10-empate-el-ultimo",
+      "description": "a igualdad de veces, gana el último y no el primero",
+      "file": "Sources/Domain/IngestionMessage.swift",
+      "find": "counts[$0]! < counts[$1]!",
+      "replace": "counts[$0]! <= counts[$1]!",
+      "filter": "IngestionMessageBookTests"
+    },
+    {
+      "id": "T1-block-suelto",
+      "description": "un aviso sin bloque entra en la tabla",
+      "file": "Sources/Persistence/IngestionMessageRecord.swift",
+      "find": "(kind = 'warning') = (block IS NOT NULL)",
+      "replace": "TRUE",
+      "filter": "IngestionMessagesTableTests"
+    },
+    {
+      "id": "T2-fila-repetida",
+      "description": "dos filas iguales entran si no llevan federación",
+      "file": "Sources/Persistence/IngestionMessageRecord.swift",
+      "find": "UNIQUE NULLS NOT DISTINCT (kind, federation, key)",
+      "replace": "UNIQUE (kind, federation, key)",
+      "filter": "IngestionMessagesTableTests"
+    },
+    {
+      "id": "P1-orden-fijo",
+      "description": "el orden pedido no se mira",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "request.ascending ? .ascending : .descending",
+      "replace": ".descending",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P2-sin-desempate",
+      "description": "sin el id de desempate",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "            .sort(\\.$id, direction)\n",
+      "replace": "",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P3-desempate-fijo",
+      "description": "el desempate no se da la vuelta",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": ".sort(\\.$id, direction)",
+      "replace": ".sort(\\.$id, .descending)",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P4-pagina-corrida",
+      "description": "la página empieza una más allá",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "((request.page - 1) * request.perPage)..<(request.page * request.perPage)",
+      "replace": "(request.page * request.perPage)..<((request.page + 1) * request.perPage)",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P5-temporada-sin-filtro",
+      "description": "la temporada no filtra",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": ".filter(CompetitionRecord.self, \\.$season.$id == seasonID.raw)",
+      "replace": "",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P6-avisos-todas-las-bien",
+      "description": "«Con avisos» trae todas las terminadas bien",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "\"(\\(outcome(.succeeded)) AND \\(hasAttention))\"",
+      "replace": "\"(\\(outcome(.succeeded)))\"",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P7-bien-con-avisos",
+      "description": "«Terminadas bien» trae también las que tienen avisos",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "\"(\\(outcome(.succeeded)) AND NOT \\(hasAttention))\"",
+      "replace": "\"(\\(outcome(.succeeded)))\"",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P8-review-sin-fallidas",
+      "description": "«Para revisar» no trae las fallidas",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "\"(\\(outcome(.failed)) OR \\(warning))\"",
+      "replace": "\"(\\(warning))\"",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "P9-total-de-la-pagina",
+      "description": "total cuenta solo la página",
+      "file": "Sources/Persistence/FluentIngestionRepositories.swift",
+      "find": "IngestionRunPageResult(runs: runs, total: total)",
+      "replace": "IngestionRunPageResult(runs: runs, total: min(total, runs.count))",
+      "filter": "IngestionRunPageTests"
+    },
+    {
+      "id": "U1-temporada-sin-404",
+      "description": "una temporada que no existe no es 404",
+      "file": "Sources/Application/ListIngestionRuns.swift",
+      "find": "try await seasons.find(seasonID) == nil {",
+      "replace": "try await seasons.find(seasonID) == nil, false {",
+      "filter": "ListIngestionRunsTests"
+    },
+    {
+      "id": "U2-competicion-sin-404",
+      "description": "una competición que no existe no es 404",
+      "file": "Sources/Application/ListIngestionRuns.swift",
+      "find": "try await competitions.find(competitionID) == nil {",
+      "replace": "try await competitions.find(competitionID) == nil, false {",
+      "filter": "ListIngestionRunsTests"
+    },
+    {
+      "id": "U3-sin-motivos",
+      "description": "al repositorio no le llegan los motivos «para mirar»",
+      "file": "Sources/Application/ListIngestionRuns.swift",
+      "find": "attention: book.attentionReasons(federation: club.federation)",
+      "replace": "attention: []",
+      "filter": "ListIngestionRunsTests"
+    },
+    {
+      "id": "H1-sin-ambito",
+      "description": "sin ámbito no es un 400",
+      "file": "Sources/HTTPAdapter/IngestionHandler.swift",
+      "find": "guard competitionID != nil || seasonID != nil else {",
+      "replace": "guard competitionID != nil || seasonID != nil || true else {",
+      "filter": "IngestionEndpointTests"
+    },
+    {
+      "id": "H2-perpage-sin-tope",
+      "description": "perPage no tiene tope",
+      "file": "Sources/HTTPAdapter/IngestionHandler.swift",
+      "find": "guard page >= 1, (1...100).contains(perPage) else {",
+      "replace": "guard page >= 1, perPage >= 1 else {",
+      "filter": "IngestionEndpointTests"
+    },
+    {
+      "id": "H3-page-cero",
+      "description": "la página 0 vale",
+      "file": "Sources/HTTPAdapter/IngestionHandler.swift",
+      "find": "guard page >= 1, (1...100).contains(perPage) else {",
+      "replace": "guard (1...100).contains(perPage) else {",
+      "filter": "IngestionEndpointTests"
+    },
+    {
+      "id": "H4-orden-ignorado",
+      "description": "el orden pedido no llega al caso de uso",
+      "file": "Sources/HTTPAdapter/IngestionHandler.swift",
+      "find": "ascending: query.order == .asc",
+      "replace": "ascending: false",
+      "filter": "IngestionEndpointTests"
+    },
+    {
+      "id": "H5-filtro-ignorado",
+      "description": "el filtro pedido no llega al caso de uso",
+      "file": "Sources/HTTPAdapter/IngestionHandler.swift",
+      "find": "filter: query.outcome?.toDomain()",
+      "replace": "filter: nil",
+      "filter": "IngestionEndpointTests"
+    },
+    {
+      "id": "H6-sin-que-hacer",
+      "description": "la pasada no dice qué hacer",
+      "file": "Sources/HTTPAdapter/IngestionHandler.swift",
+      "find": "advice: reason?.advice,",
+      "replace": "advice: nil,",
+      "filter": "IngestionEndpointTests"
+    },
+    {
+      "id": "H7-bloque-fijo",
+      "description": "el bloque de cada aviso es siempre «para mirar»",
+      "file": "Sources/HTTPAdapter/IngestionHandler.swift",
+      "find": "block: (text.block ?? .needsAttention).toContract()",
+      "replace": "block: .needs_attention",
+      "filter": "IngestionEndpointTests"
+    },
+    {
+      "id": "C1-no-borra-el-de-antes",
+      "description": "cambiar el escudo deja el fichero de antes",
+      "file": "Sources/Application/ClubCrest.swift",
+      "find": "if let before = stored.before, let old = PhotoKey(before) { try? await store.delete(old) }",
+      "replace": "",
+      "filter": "ClubCrestUseCaseTests"
+    },
+    {
+      "id": "C2-no-borra-el-nuevo",
+      "description": "si apuntar la clave falla, queda el fichero nuevo",
+      "file": "Sources/Application/ClubCrest.swift",
+      "find": "            try? await store.delete(key)\n            throw error",
+      "replace": "            throw error",
+      "filter": "ClubCrestUseCaseTests"
+    },
+    {
+      "id": "C3-no-apunta-la-clave",
+      "description": "la clave nueva no se apunta",
+      "file": "Sources/Application/ClubCrest.swift",
+      "find": "                try await repositories.clubs.saveCrest(key.value)\n",
+      "replace": "",
+      "filter": "ClubCrestUseCaseTests"
+    },
+    {
+      "id": "C4-quitar-no-borra",
+      "description": "quitar el escudo deja el fichero",
+      "file": "Sources/Application/ClubCrest.swift",
+      "find": "if let before, let old = PhotoKey(before) { try? await store.delete(old) }",
+      "replace": "_ = before",
+      "filter": "ClubCrestUseCaseTests"
+    },
+    {
+      "id": "C5-quitar-no-anula",
+      "description": "quitar el escudo no lo quita del club",
+      "file": "Sources/Application/ClubCrest.swift",
+      "find": "            try await repositories.clubs.saveCrest(nil)\n",
+      "replace": "",
+      "filter": "ClubCrestUseCaseTests"
+    },
+    {
+      "id": "C6-guarda-sin-sanear",
+      "description": "se guarda el fichero tal como llega",
+      "file": "Sources/Application/ClubCrest.swift",
+      "find": "store.save(clean, at: key)",
+      "replace": "store.save(bytes, at: key)",
+      "filter": "ClubCrestUseCaseTests"
+    },
+    {
+      "id": "K1-carpeta-cualquiera",
+      "description": "una clave con otra carpeta en medio se lee",
+      "file": "Sources/Application/Photos.swift",
+      "find": "case 3 where parts[1] == \"crests\":",
+      "replace": "case 3:",
+      "filter": "CrestKeyTests"
+    },
+    {
+      "id": "K2-extension-foto",
+      "description": "un escudo en .jpg se lee",
+      "file": "Sources/Application/Photos.swift",
+      "find": "(.clubCrest, parts[2], \".png\")",
+      "replace": "(.clubCrest, parts[2], \".jpg\")",
+      "filter": "CrestKeyTests"
+    },
+    {
+      "id": "I1-cerco-oscuro",
+      "description": "la media del color no pesa la opacidad",
+      "file": "Sources/Imaging/CrestPoints.swift",
+      "find": "r += Int(rgba[s]) * alpha; g += Int(rgba[s + 1]) * alpha; b += Int(rgba[s + 2]) * alpha",
+      "replace": "r += Int(rgba[s]) * 255; g += Int(rgba[s + 1]) * 255; b += Int(rgba[s + 2]) * 255",
+      "filter": "CrestSanitizerTests"
+    },
+    {
+      "id": "I6-media-sin-pesar",
+      "description": "la media del color cuenta los puntos transparentes: cerco oscuro",
+      "file": "Sources/Imaging/CrestPoints.swift",
+      "find": "out[d] = UInt8(r / a); out[d + 1] = UInt8(g / a); out[d + 2] = UInt8(b / a)",
+      "replace": "out[d] = UInt8(r / (255 * n)); out[d + 1] = UInt8(g / (255 * n)); out[d + 2] = UInt8(b / (255 * n))",
+      "filter": "CrestSanitizerTests"
+    },
+    {
+      "id": "I2-sin-reducir",
+      "description": "el PNG no se reduce",
+      "file": "Sources/Imaging/LibraryPhotoSanitizer.swift",
+      "find": "Self.openPNGWithAlpha(bytes).shrunk(maxSide: CrestRules.maxSide)",
+      "replace": "Self.openPNGWithAlpha(bytes)",
+      "filter": "CrestSanitizerTests"
+    },
+    {
+      "id": "I3-jpeg-a-800",
+      "description": "el escudo en JPEG se reduce como la foto",
+      "file": "Sources/Imaging/LibraryPhotoSanitizer.swift",
+      "find": "Self.openJPEG(bytes, maxSide: CrestRules.maxSide)",
+      "replace": "Self.openJPEG(bytes)",
+      "filter": "CrestSanitizerTests"
+    },
+    {
+      "id": "I4-sin-transparencia",
+      "description": "el escudo se guarda opaco",
+      "file": "Sources/Imaging/LibraryPhotoSanitizer.swift",
+      "find": "rgba[4 * $0 + 2], rgba[4 * $0 + 3])",
+      "replace": "rgba[4 * $0 + 2], 255)",
+      "filter": "CrestSanitizerTests"
+    },
+    {
+      "id": "I5-opacidad-perdida",
+      "description": "el borde reducido sale opaco",
+      "file": "Sources/Imaging/CrestPoints.swift",
+      "find": "out[d + 3] = UInt8(a / n)",
+      "replace": "out[d + 3] = a > 0 ? 255 : UInt8(a / n)",
+      "filter": "CrestSanitizerTests"
+    },
+    {
+      "id": "E1-get-sin-enlace",
+      "description": "GET /club no trae el enlace del escudo",
+      "file": "Sources/HTTPAdapter/ClubHandler.swift",
+      "find": "club.toResponse(crestUrl: photoURL(club.crestKey))",
+      "replace": "club.toResponse(crestUrl: nil)",
+      "filter": "ClubCrestEndpointTests"
+    },
+    {
+      "id": "E2-patch-sin-enlace",
+      "description": "PATCH /club no trae el enlace del escudo",
+      "file": "Sources/HTTPAdapter/ClubHandler.swift",
+      "find": "updated.toResponse(crestUrl: photoURL(updated.crestKey))",
+      "replace": "updated.toResponse(crestUrl: nil)",
+      "filter": "ClubCrestEndpointTests|ClubEndpointTests"
+    },
+    {
+      "id": "E3-415-sin-codigo",
+      "description": "el 415 del escudo sale sin su código",
+      "file": "Sources/HTTPAdapter/ProblemMiddleware.swift",
+      "find": "[\"uploadPlayerPhoto\", \"uploadClubCrest\"].contains",
+      "replace": "[\"uploadPlayerPhoto\"].contains",
+      "filter": "ClubCrestEndpointTests"
+    },
+    {
+      "id": "E4-no-se-guarda-en-la-base",
+      "description": "la clave no llega a la base",
+      "file": "Sources/Persistence/FluentClubRepository.swift",
+      "find": "            .set(\\.$crestKey, to: key)\n",
+      "replace": "",
+      "filter": "ClubCrestEndpointTests"
+    }
+  ]
+}

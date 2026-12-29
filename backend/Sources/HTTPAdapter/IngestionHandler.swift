@@ -45,29 +45,47 @@ extension APIHandler {
         // igual que en las otras cuatro puertas.
         let actor = try actors.currentActor()
 
-        guard let competitionID = UUID(uuidString: input.query.competitionId) else {
-            return .badRequest(Self.invalidUUID(
-                InvalidUUID(field: "competitionId", value: input.query.competitionId)))
+        func badRequest(_ code: Components.Schemas.ProblemCode, _ title: String, _ detail: String)
+            -> Operations.listIngestionRuns.Output
+        {
+            .badRequest(.init(body: .application_problem_plus_json(
+                Self.problem(status: 400, code: code, title: title, detail: detail))))
+        }
+        let query = input.query
+
+        // `page` y `perPage` los comprueba el adaptador, como en `listGoals`: el generador ignora los límites
+        // (`D-65`). Y recortar en silencio sería peor que un 400: el cliente creería haber pedido lo que no pidió.
+        let (page, perPage) = (query.page ?? 1, query.perPage ?? 25)
+        guard page >= 1, (1...100).contains(perPage) else {
+            return badRequest(.BAD_REQUEST, "Página fuera de rango", "page empieza en 1, y perPage va de 1 a 100.")
+        }
+        let competitionID: CompetitionID?
+        let seasonID: SeasonID?
+        do {
+            competitionID = try query.competitionId.map { CompetitionID(raw: try Self.uuid($0, field: "competitionId")) }
+            seasonID = try query.seasonId.map { SeasonID(raw: try Self.uuid($0, field: "seasonId")) }
+        } catch let error as InvalidUUID {
+            return badRequest(.INVALID_UUID, "`\(error.field)` no es un UUID", error.value)
+        }
+        // **El ámbito** (`D-174`): la competición o la temporada, al menos una.
+        guard competitionID != nil || seasonID != nil else {
+            return badRequest(.MISSING_SCOPE, "Falta el ámbito de las pasadas", "Hace falta competitionId o seasonId.")
         }
 
-        // **El rango del `limit` lo comprueba aquí el adaptador**, porque el
-        // generador ignora `minimum`/`maximum`/`default` (`D-65`, tabla de
-        // reparto de §5.5). Un `limit=0` no es un error de tipo: es un valor
-        // fuera de contrato.
-        let limit = input.query.limit ?? Self.defaultRunLimit
-        guard (1...Self.maxRunLimit).contains(limit) else {
-            return .badRequest(.init(body: .application_problem_plus_json(
-                Self.problem(status: 400, code: .INVALID_LIMIT,
-                             title: "`limit` fuera de rango",
-                             detail: "1..\(Self.maxRunLimit), recibido \(limit)"))))
+        // La regla del ámbito —el 404 es de la competición o de la temporada, no de la lista— vive en el caso de
+        // uso (A-20·H-102), y su error lo traduce el middleware (`A-14`·H-63).
+        let result = try await unitOfWork.withRepositories(actor: actor) { repositories in
+            try await ListIngestionRuns(repositories, messages: messages).execute(
+                ListIngestionRuns.Query(
+                    competitionID: competitionID, seasonID: seasonID, filter: query.outcome?.toDomain(),
+                    ascending: query.order == .asc, page: page, perPage: perPage),
+                actor: actor)
         }
-
-        // La regla del ámbito —el 404 es de la competición, no de la lista— vive en el caso de uso (A-20·H-102), y
-        // su error lo traduce el middleware (`A-14`·H-63).
-        let runs = try await unitOfWork.withRepositories(actor: actor) { repositories in
-            try await ListIngestionRuns(repositories).execute(competitionID: CompetitionID(raw: competitionID), limit: limit)
-        }
-        return .ok(.init(body: .json(runs.map { $0.toResponse() })))
+        return .ok(.init(body: .json(.init(
+            value1: .init(page: result.page, perPage: result.perPage, total: result.total),
+            value2: .init(data: result.runs.map {
+                $0.toResponse(messages: result.messages, federation: result.federation)
+            })))))
     }
 
     public func triggerIngestion(_ input: Operations.triggerIngestion.Input) async throws
@@ -139,7 +157,8 @@ extension APIHandler {
             let report = try await useCase.execute(scope: scope, actor: actor)
             switch report.entries.first?.outcome {
             case .synced(let run):
-                return .ok(.init(body: .json(run.toResponse())))
+                let (book, federation) = try await messageBook(actor: actor)
+                return .ok(.init(body: .json(run.toResponse(messages: book, federation: federation))))
             case .failed(let reason):
                 // **502**: el fallo es del tercero, no del cliente. Mismo
                 // criterio que `D-84` en `ProblemMiddleware` — un 4xx
@@ -289,6 +308,19 @@ extension APIHandler {
     }
 }
 
+extension APIHandler {
+    /// La tabla común de mensajes, ya leída, y la federación del club: lo que hace falta para decir el estado y
+    /// las frases de una pasada (`D-175`, `D-176`). La tabla se lee en cada petición, así que una frase
+    /// corregida vale al momento.
+    func messageBook(actor: ActorContext) async throws -> (IngestionMessageBook, FederationCode) {
+        let book = IngestionMessageBook(try await messages.all())
+        let club = try await unitOfWork.withRepositories(actor: actor) { repositories in
+            try await GetClub(repositories).execute(actor: actor)
+        }
+        return (book, club.federation)
+    }
+}
+
 extension Domain.IngestionRun {
     /// Mapeo `Entidad → DTO` (§2.2).
     ///
@@ -296,8 +328,12 @@ extension Domain.IngestionRun {
     /// columnas planas: la forma del DTO no es la de la fila (§5.2), y ocho
     /// claves sueltas en la raíz de la respuesta esconderían los cuatro campos
     /// que de verdad se leen.
-    func toResponse() -> Components.Schemas.IngestionRunResponse {
-        .init(
+    ///
+    /// **El estado y las frases se leen aquí, no se guardan** (`D-175`, `D-176`): salen de la tabla común de
+    /// mensajes, por eso la piden. Corregir una frase vale también para las pasadas antiguas.
+    func toResponse(messages book: IngestionMessageBook, federation: FederationCode) -> Components.Schemas.IngestionRunResponse {
+        let reason = book.reason(of: self, federation: federation)
+        return .init(
             id: "\(id)",
             competitionId: "\(competitionID)",
             kind: kind.toContract(),
@@ -306,6 +342,9 @@ extension Domain.IngestionRun {
             finishedAt: finishedAt,
             outcome: outcome.toContract(),
             error: error,
+            status: book.status(of: self, federation: federation).toContract(),
+            message: reason?.message,
+            advice: reason?.advice,
             counters: .init(
                 opponentClubsCreated: opponentClubsCreated,
                 opponentClubsUpdated: opponentClubsUpdated,
@@ -324,8 +363,11 @@ extension Domain.IngestionRun {
                 matchReportsNotClosed: matchReportsNotClosed,
                 matchReportsFailed: matchReportsFailed,
                 matchReportPlayersAdded: matchReportPlayersAdded),
-            skipped: skipped.map {
-                .init(reason: $0.reason.toContract(), detail: $0.detail)
+            skipped: skipped.map { skip in
+                let text = book.forSkip(skip.reason, federation: federation)
+                return .init(
+                    reason: skip.reason.toContract(), message: text.message,
+                    block: (text.block ?? .needsAttention).toContract(), detail: skip.detail)
             })
     }
 }
@@ -384,6 +426,39 @@ extension Domain.IngestionSkip.Reason {
         case .unknownMatchReportCode: .unknown_match_report_code
         case .unreadableReportPlayerName: .unreadable_report_player_name
         case .unreadableMatchReport: .unreadable_match_report
+        }
+    }
+}
+
+extension Domain.IngestionRunStatus {
+    /// `switch` exhaustivo (`D-61`): un estado nuevo no compila hasta existir también en el contrato.
+    func toContract() -> Components.Schemas.IngestionRunStatus {
+        switch self {
+        case .failed: .failed
+        case .warning: .warning
+        case .succeeded: .succeeded
+        case .accepted: .accepted
+        }
+    }
+}
+
+extension Domain.IngestionSkipBlock {
+    func toContract() -> Components.Schemas.IngestionSkipBlock {
+        switch self {
+        case .needsAttention: .needs_attention
+        case .fixesItself: .fixes_itself
+        }
+    }
+}
+
+extension Components.Schemas.IngestionRunFilter {
+    func toDomain() -> Domain.IngestionRunFilter {
+        switch self {
+        case .review: .review
+        case .failed: .failed
+        case .warning: .warning
+        case .succeeded: .succeeded
+        case .accepted: .accepted
         }
     }
 }

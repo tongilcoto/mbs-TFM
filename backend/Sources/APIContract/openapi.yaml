@@ -304,8 +304,8 @@ paths:
         **No existe `POST` ni `DELETE` sobre `/club`**: el alta de un club es **provisión**
         (crear el *schema* y ejecutar el migrador, §6.3/§4.7) y la baja es *deprovisioning*;
         ambas viven en el **plano de control**, no en esta API. Lo que sí es dato de negocio
-        editable es el **contenido** del club (nombre, escudo, preferencias), y para eso está
-        este `PATCH`.
+        editable es el **contenido** del club (nombre, nombre corto, preferencias), y para eso está
+        este `PATCH`. **El escudo no**: es una imagen y no JSON, y va por `/club/crest` (D-177).
 
         Requiere **rol elevado** (§7.3).
       requestBody:
@@ -2419,6 +2419,159 @@ paths:
           description: |
             La temporada de la fila está **archivada** (`SEASON_ARCHIVED`, §5.1) o **ya terminó**
             (`SEASON_ENDED`, R6.17): se ve, pero no se cambia.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+  /club/crest:
+    put:
+      tags: [Club]
+      operationId: uploadClubCrest
+      summary: Sube o reemplaza el escudo del club
+      description: |
+        **El escudo del club, como la foto del jugador** (D-177, plan R14, decisión 6): el cuerpo es la imagen
+        **en crudo** (`image/jpeg`/`image/png`), y por eso es un sub-recurso y no un campo del `PATCH` de
+        `/club`, que es JSON.
+
+        **La API sanea el fichero** como la foto (D-116) —valida los bytes contra el tipo declarado, lo gira
+        según su orientación, lo reduce y descarta lo que lleva dentro—, **con dos diferencias**: lo vuelve a
+        guardar como **PNG**, y no como JPEG, porque un escudo suele traer el fondo **transparente** y en JPEG
+        saldría un recuadro; y lo reduce a **256 puntos** en el lado largo, no a 800, porque sale pequeño y en
+        cada pantalla.
+
+        **El escudo en PDF no llega aquí**: la web lo convierte a PNG antes de subirlo (DW-63). El servidor
+        solo sabe abrir JPEG y PNG (D-116).
+
+        **Cada subida es un fichero nuevo, con una clave nueva** (con el club delante, D-115): con una clave
+        fija, un escudo cambiado seguiría saliendo el viejo mientras dure su enlace firmado. El fichero de
+        antes se borra.
+
+        **Idempotente** en su efecto: el club acaba con ese escudo. Requiere **rol elevado** (§7.3).
+      requestBody:
+        required: true
+        description: |
+          La imagen, en crudo. Los mismos topes que la foto: **5 MB** y **30 millones de puntos**, leídos en su
+          cabecera antes de abrirla.
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: |
+            Escudo almacenado. Se devuelve el club completo para que el cliente reciba la `crestUrl` **ya
+            firmada** sin una segunda lectura.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubResponse'
+        '400':
+          description: |
+            `NOT_AN_IMAGE`: los bytes no son una imagen válida del tipo declarado en el `Content-Type` — un
+            `.pdf` renombrado, un fichero cortado. La comprobación es sobre el contenido, no sobre la cabecera.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413':
+          description: |
+            `IMAGE_TOO_LARGE`: la imagen pesa más de 5 MB o tiene más de 30 millones de puntos; el `detail`
+            dice cuál de los dos.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: |
+            `UNSUPPORTED_IMAGE_TYPE`: tipo de contenido no admitido. Solo `image/jpeg` e `image/png`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+    delete:
+      tags: [Club]
+      operationId: deleteClubCrest
+      summary: Quita el escudo del club
+      description: |
+        Deja la clave del escudo a nulo y **borra su fichero** → `crestUrl` vuelve a ser `null` y la cabecera
+        enseña solo el nombre corto. Existe como operación propia por lo mismo que `deletePlayerPhoto`: el
+        `PATCH` de `/club` no lleva el escudo (D-177).
+
+        **Idempotente**: quitar el escudo de un club que no lo tenía devuelve 204. Requiere **rol elevado**
+        (§7.3).
+      responses:
+        '204':
+          description: Escudo eliminado.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/DefaultProblem' }
+
+  /club-crests/{crestKey}:
+    get:
+      tags: [Club]
+      operationId: getClubCrestFile
+      summary: Entrega el fichero del escudo, si el enlace firmado vale
+      description: |
+        **La hermana de `getPlayerPhotoFile`** (D-117, D-177), y por lo mismo: solo existe mientras los
+        ficheros se guardan en una carpeta del disco (D-115). Es la ruta a la que apunta `crestUrl` con ese
+        almacén; con Supabase Storage (rebanada 16) el enlace lo hace Supabase, y esta operación
+        **desaparece**.
+
+        **Sin cabecera de permiso**: la pide el navegador solo, al pintar la imagen. El permiso va en el
+        enlace: `expires` y `signature`, como en la foto, con la misma clave secreta. El enlace dura **una
+        hora** y se hace nuevo en cada lectura del club.
+
+        **El club sale de la dirección**, y la ruta lleva solo el nombre del fichero: la clave entera,
+        `<club>/crests/<código>.png`, lleva barras. La firma es de la clave entera, así que el enlace de un
+        club en la dirección de otro da 404.
+      parameters:
+        - name: crestKey
+          in: path
+          required: true
+          description: El nombre del fichero, `<código>.png`, tal como lo pone `crestUrl`.
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$'
+            maxLength: 40
+        - name: expires
+          in: query
+          required: true
+          description: Cuándo caduca el enlace, en segundos desde 1970 (UTC).
+          schema:
+            type: integer
+            format: int64
+        - name: signature
+          in: query
+          required: true
+          description: La firma de la clave y de `expires`.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: El escudo, ya saneado (D-177).
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: |
+            **La misma respuesta para todo lo que no vale**, como en la foto: el escudo no existe, la firma
+            no es la buena o el enlace ha caducado. Así no dice qué claves hay. La web enseña solo el
+            nombre corto.
           content:
             application/problem+json:
               schema:
@@ -4654,49 +4807,93 @@ paths:
     get:
       tags: [Ingestion]
       operationId: listIngestionRuns
-      summary: Lista las pasadas de ingesta de una competición
+      summary: Lista las pasadas de ingesta de una competición o de una temporada
       description: |
-        **`competitionId` es obligatorio**, por el mismo motivo que en `/rounds`: una pasada fuera de su
-        competición no significa nada, y exigirlo acota la colección a lo que cabe servir **sin
-        paginación** (§5.3). Se devuelven de la **más reciente a la más antigua**, que es el orden en que
-        se leen — la pregunta siempre es *«¿qué pasó la última vez?»*.
+        **El ámbito es la competición o la temporada** (D-174, enmienda a D-89): uno de los dos es
+        obligatorio; los dos juntos acotan (la competición dentro de la temporada; si no es de ella, página
+        vacía). Con la temporada salen **las pasadas de todas sus competiciones, mezcladas**: es lo que lee la
+        pantalla de Ingesta del backoffice para contestar *«¿qué ha fallado?»* en **una petición por página**,
+        tenga el club las competiciones que tenga.
 
-        **Solo lectura y sin `PATCH` ni `DELETE`**: una pasada ocurrió o no ocurrió, y no hay nada
-        deducido que corregir (D-21 llevado a su forma más pura). Tampoco tiene `GET` por id: no se
-        navega a una pasada, se mira la cola reciente de su competición.
+        **Se pagina** (§5.3): una temporada llega a cientos de pasadas. **El orden lo pone el servidor antes de
+        cortar**: `startedAt` descendente —la más reciente primero—, con el `id` de desempate para que una
+        página sea siempre la misma; `order=asc`, al revés. El cliente no reordena nunca una página: solo
+        ordenaría las filas que tiene.
 
-        Los descartes (`skipped`) viajan **dentro** de cada fila y no como recurso aparte (D-85): se leen
-        enteros junto a su pasada, y no se consultan por sus campos.
+        **`outcome` filtra con un valor por cada opción de la pantalla** (D-176): `failed`, `accepted`,
+        `succeeded`, `warning` —terminada bien, pero con algo «para mirar» en `skipped`— y `review` —`failed`
+        más `warning`—. Qué junta `review` **solo lo sabe el servidor**. Sin `outcome`, todas.
+
+        **Solo lectura y sin `PATCH` ni `DELETE`**: una pasada ocurrió o no ocurrió (D-21). Tampoco tiene `GET`
+        por id. Los descartes (`skipped`) viajan **dentro** de cada fila (D-85).
+
+        **Solo están las de las últimas 5 semanas** (D-178): la ingesta programada borra las que empezaron
+        antes. Una temporada pasada sale vacía, y no es un error.
       parameters:
         - name: competitionId
           in: query
-          required: true
-          description: Competición cuyas pasadas se listan. Identificador **interno** (UUID).
+          required: false
+          description: |
+            Competición cuyas pasadas se listan. Identificador **interno** (UUID). Este o `seasonId`, al menos
+            uno.
           schema:
             type: string
             format: uuid
-        - name: limit
+        - name: seasonId
           in: query
           required: false
-          description: Cuántas devolver, de la más reciente hacia atrás.
+          description: |
+            Temporada cuyas pasadas se listan, las de todas sus competiciones (D-174). Este o `competitionId`,
+            al menos uno.
           schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
+            type: string
+            format: uuid
+        - name: outcome
+          in: query
+          required: false
+          description: Qué pasadas, por su estado (D-176). Sin él, todas.
+          schema:
+            $ref: '#/components/schemas/IngestionRunFilter'
+        - name: order
+          in: query
+          required: false
+          description: |
+            Por `startedAt`: `desc` (por defecto), la más reciente primero; `asc`, la más antigua. Siempre con
+            el `id` de desempate.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       responses:
         '200':
-          description: Pasadas de la competición, de la más reciente a la más antigua.
+          description: Una página de pasadas, en el orden pedido.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/IngestionRunResponse'
-        '400': { $ref: '#/components/responses/BadRequest' }
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/IngestionRunResponse'
+        '400':
+          description: |
+            Falta el ámbito —ni `competitionId` ni `seasonId`— (`MISSING_SCOPE`), un identificador no es un UUID
+            (`INVALID_UUID`), o `page`/`perPage` están fuera de rango (`BAD_REQUEST`, como en `listGoals`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: La competición no existe en este club.
+          description: |
+            La competición o la temporada del ámbito no existen en este club. Es el 404 **del ámbito**: una
+            temporada sin pasadas devuelve **200** con página vacía.
           content:
             application/problem+json:
               schema:
@@ -5098,7 +5295,6 @@ components:
         - IMAGE_TOO_LARGE
         - INGESTION_FAILED
         - INTERNAL
-        - INVALID_LIMIT
         - INVALID_UUID
         - INVALID_VALUE
         - LOCKED_BY_MATCH_REPORT
@@ -5191,6 +5387,10 @@ components:
           description: |
             URL pública del escudo, **compuesta en la respuesta** a partir de la clave del objeto en
             Storage (§3.7). En BD se guarda la clave, no la URL, para no atarse a un dominio/bucket.
+
+            **Un enlace firmado de una hora**, como la `photoUrl` del jugador (D-117, D-177): con la
+            carpeta del disco apunta a `GET /club-crests/{crestKey}`; con Supabase, al suyo. Se pone y se
+            quita con `/club/crest`; **nulo** mientras no haya escudo.
         federation:
           allOf:
             - $ref: '#/components/schemas/FederationCode'
@@ -5261,7 +5461,7 @@ components:
         No existe `CreateClubRequest`: no hay `POST /club` (el alta es provisión, §6.3).
 
         **No admite `slug`** (inmutable, §3.2) **ni el escudo** (un binario no viaja en un PATCH JSON;
-        endpoint de subida aparte, pendiente).
+        va por `PUT /club/crest`, D-177).
       additionalProperties: false
       minProperties: 1
       properties:
@@ -5979,7 +6179,8 @@ components:
           description: |
             Cuándo terminó la **última pasada**, con éxito **o sin él** (D-89). Con `lastSyncedAt` forman
             el par que la pantalla necesita: *"lo último que tenemos"* y *"la última vez que se intentó"*.
-            Iguales ⇒ la última pasada fue bien.
+            Iguales ⇒ la última pasada fue bien. `null` si no ha terminado ninguna **de las que se guardan**, las
+            de las últimas 5 semanas (D-178).
         ingestionHealth:
           $ref: '#/components/schemas/IngestionHealth'
         previousIngestionHealth:
@@ -9454,7 +9655,7 @@ components:
         tiene `updatedAt` ni clave natural, y las dos ausencias son deliberadas: una pasada no se
         modifica, y dos pasadas de la misma competición en el mismo minuto son un reintento, no un
         duplicado.
-      required: [id, competitionId, kind, startedAt, finishedAt, outcome, counters, skipped]
+      required: [id, competitionId, kind, startedAt, finishedAt, outcome, status, counters, skipped]
       properties:
         id:
           type: string
@@ -9505,6 +9706,22 @@ components:
             fuente, del esquema o de una invariante, y enumerarlos sería inventar una taxonomía antes de
             haber visto los casos (D-85).
           examples: ['FederationError: la coordenada devolvió otra competición']
+        status:
+          $ref: '#/components/schemas/IngestionRunStatus'
+        message:
+          type: [string, 'null']
+          readOnly: true
+          description: |
+            **Qué pasó, en castellano** (D-175, D-176): en una pasada fallida, la frase de su error; en una con
+            avisos (`status == warning`), la de su aviso «para mirar» más repetido. Nulo en las demás. **Se busca
+            al leer** en la tabla común de mensajes, por un patrón sobre `error` o por el motivo del aviso, así
+            que corregir una frase vale también para las pasadas antiguas. Si nada encaja, una frase genérica.
+          examples: ['La federación no contestó a tiempo']
+        advice:
+          type: [string, 'null']
+          readOnly: true
+          description: Qué hacer, en castellano, con lo que dice `message`. Nulo cuando lo es `message`.
+          examples: ['Suele ser pasajero: la próxima pasada lo reintenta, o lánzala ahora con ↻.']
         counters:
           $ref: '#/components/schemas/IngestionCounters'
         skipped:
@@ -9520,6 +9737,41 @@ components:
             se cuenta**: su longitud no es *"cuántas filas faltan"*.
           items:
             $ref: '#/components/schemas/IngestionSkip'
+
+    IngestionRunStatus:
+      type: string
+      description: |
+        **Cómo se lee la pasada** (D-176): `outcome` más lo que dejó señalado. Son las mismas palabras que el
+        filtro de `GET /ingestion-runs`, para que la pantalla no traduzca nada.
+
+        - `failed` y `accepted`, como `outcome`.
+        - `warning` — terminó bien (`succeeded`), pero algo de `skipped` va al bloque «para mirar»: necesita a
+          alguien.
+        - `succeeded` — terminó bien, y lo señalado, si lo hay, se arregla solo en una pasada próxima.
+
+        **No se guarda**: sale de `skipped` y de la tabla de mensajes al leer, así que cambiar el bloque de un
+        motivo cambia también el estado de las pasadas antiguas.
+      enum: [failed, warning, succeeded, accepted]
+      x-enum-names:
+        failed: Fallida
+        warning: Con avisos
+        succeeded: Terminada bien
+        accepted: Pendiente
+
+    IngestionRunFilter:
+      type: string
+      description: |
+        Qué pasadas pide `GET /ingestion-runs` (D-176): un valor por cada opción del filtro «Estado» de la
+        pantalla de Ingesta. Los cuatro de `IngestionRunStatus`, y **`review`, que junta `failed` y `warning`**:
+        lo que hay que revisar, y la opción con que abre la pantalla. Qué junta `review` solo lo sabe el
+        servidor.
+      enum: [review, failed, warning, succeeded, accepted]
+      x-enum-names:
+        review: Para revisar
+        failed: Fallidas
+        warning: Con avisos
+        succeeded: Terminadas bien
+        accepted: Pendientes
 
     IngestionKind:
       type: string
@@ -9701,16 +9953,37 @@ components:
         Una fila que la pasada dejó fuera, con su motivo. **No contradice D-79**: la *marca para revisión*
         sigue sin ser columna de la fila emparejada — esto describe la **pasada**. Resolver un descarte no
         consiste en tocar una bandera: se vuelve a pasar, y la siguiente ya no lo reporta.
-      required: [reason, detail]
+      required: [reason, detail, message, block]
       properties:
         reason:
           $ref: '#/components/schemas/IngestionSkipReason'
+        message:
+          type: string
+          readOnly: true
+          description: |
+            El motivo, en castellano (D-176), sacado al leer de la tabla común de mensajes. Si el motivo no tiene
+            fila, una frase genérica.
+          examples: ['Un club rival con el mismo nombre que otro ya guardado']
+        block:
+          $ref: '#/components/schemas/IngestionSkipBlock'
         detail:
           type: string
           description: |
             Con qué encontrar la fila en la fuente: el nombre del equipo, el `codacta`, lo que haya.
             **Texto**, porque va a un informe que lee una persona.
           examples: ['C.D. Galapagar "B"']
+
+    IngestionSkipBlock:
+      type: string
+      description: |
+        Dónde va lo señalado (D-176): **`needs_attention`**, si necesita a alguien —y entonces la pasada está
+        «Con avisos»—, o **`fixes_itself`**, si se arregla solo en una pasada próxima (un partido sin fecha que
+        la federación aún no ha publicado). Lo dice la tabla común de mensajes; un motivo sin fila va a
+        `needs_attention`.
+      enum: [needs_attention, fixes_itself]
+      x-enum-names:
+        needs_attention: Para mirar
+        fixes_itself: Se arregla solo en una pasada próxima
 
     IngestionSkipReason:
       type: string
