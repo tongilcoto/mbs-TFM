@@ -449,10 +449,16 @@ function invalidName(world: ScenarioWorld, how: string): string {
 Given(
   /^he escrito en el nombre del diálogo del alta un nombre (de una sola palabra|con un número|con un símbolo|de más de 120 letras)$/,
   async function (this: ScenarioWorld, how: string) {
+    // Con más de 120 letras, el servidor rechaza también la búsqueda, y no hay lista que esperar: se espera al rechazo.
+    const tooLong = how === 'de más de 120 letras'
+    const rejected = tooLong
+      ? this.page.waitForResponse((response) => response.url().includes('/player-profiles?') && response.status() === 400, { timeout: 10_000 })
+      : undefined
     await type(this, invalidName(this, how))
     // Antes, a que conteste (busca desde 3 letras): si su respuesta llega con el foco ya fuera, la lista se vuelve a
     // abrir y no se cierra.
-    if ((this.data.typed!.match(/\p{L}/gu) ?? []).length >= 3) await answered(this)
+    if (tooLong) await rejected
+    else if ((this.data.typed!.match(/\p{L}/gu) ?? []).length >= 3) await answered(this)
     // Fuera del buscador, para que su lista se cierre y no tape los botones; y hasta que acaba de irse, que mientras
     // se desvanece sus colores están a medias (y axe los mediría).
     await dialog(this).locator('#player-year').click()
