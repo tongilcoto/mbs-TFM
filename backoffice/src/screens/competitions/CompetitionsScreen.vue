@@ -316,8 +316,11 @@ tbody th {
 .clickable {
   cursor: pointer;
 }
+/* Con el ratón encima, el fondo se oscurece y el gris de siempre deja de leerse (4,34; WCAG pide 4,5): los textos en
+   gris de la fila pasan al gris que el tema tiene para esto. */
 .clickable:hover {
   background: var(--p-content-hover-background);
+  --p-text-muted-color: var(--p-text-hover-muted-color);
 }
 /* El nombre es un botón, pero se lee como el texto de la fila. */
 .open {

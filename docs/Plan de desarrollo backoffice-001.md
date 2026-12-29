@@ -139,8 +139,8 @@ flowchart TB
         mTem["Temporadas · R11"]
         mCom["Competiciones · ✅ R9"]
         mRiv["Rivales · R12"]
-        mIng["Ingesta · 🚧 R14"]
-        mClub["Club · 🚧 R14"]
+        mIng["Ingesta · ✅ R14"]
+        mClub["Club · ✅ R14"]
         mPer["Personal · R15"]
     end
 
@@ -169,8 +169,8 @@ flowchart TB
         GT["/temporadas · R11"]
         GCo["<b>/competiciones</b> · ✅ R9<br/>corregir el nombre y tramos de sanción"]
         GR["/rivales · R12"]
-        GI["/ingesta · 🚧 R14"]
-        GC["/club · 🚧 R14"]
+        GI["/ingesta · ✅ R14"]
+        GC["/club · ✅ R14"]
         GP["/personal · R15"]
     end
 
@@ -204,8 +204,7 @@ flowchart TB
     classDef enCurso fill:#6b4a12,stroke:#f0b54a,color:#fff
     classDef pendiente fill:#2b3446,stroke:#8a94a8,color:#fff
     classDef hueco fill:#2b3446,stroke:#f0b54a,color:#fff,stroke-dasharray:5 5
-    class mEq,NF,P,A,F,R,J,mCom,GCo,E,PL,JUG,ACTA,DIR hecha
-    class mIng,mClub,GI,GC enCurso
+    class mEq,NF,P,A,F,R,J,mCom,GCo,E,PL,JUG,ACTA,DIR,mIng,mClub,GI,GC hecha
     class mTem,mRiv,mPer,AX,GT,GR,GP pendiente
 ```
 
@@ -242,7 +241,7 @@ boceto pero el LLD-B no le da camino. **Flecha discontinua** = navegación aún 
 | **11** · Temporadas | Gestión: Temporadas | `getSeason` · `createSeason` ● desde la 2 · `updateSeason` · `deleteSeason` · `previewSeasonPurge` · `archiveSeason` · `restoreSeason` · `registerTeamInSeason` · `unregisterTeamFromSeason` · el purgado borra también los perfiles de jugador que se queden sin ninguna fila (`D-119`, Plan R6, decisión 8) · **ver una temporada archivada**: hoy la web no la abre, ni escribiendo su dirección; desde aquí, su plantilla y la ficha de sus jugadores, de solo lectura, con los dos escenarios que salieron de la R6 (Plan R6, decisión 2 de `R6.18`) |
 | **12** · Rivales | Gestión: Rivales | `listOpponentClubs` · `getOpponentClub` · `updateOpponentClub` · `listTeams` — los equipos de un rival (`?opponentClubId=`); llegó aquí desde la 1, que ya no la usa (`D-102`) |
 | **13** · Acciones sobre el equipo | Ficha del equipo: menú ⋮ · Portada: las que tengan sentido en la fila, como iconos (`DW-19`) | `updateTeam` · `deleteTeam` · `claimTeam` · `releaseTeam` · 🆕 **dejar de sincronizar**: deshacer un enganche (R3, decisión 1) · 🆕 **la competición que nunca llegó a sincronizar** (la primera pasada falló, p. ej. por un código mal puesto): corregir sus códigos de la federación con `updateCompetition`, o borrarla con `deleteCompetition` (plan R9, decisiones 2 y 3) · 🆕 **el segundo equipo del club en un grupo ya sincronizado**, que la primera ingesta dejó como rival: unirlo al propio (la fusión del LLD §9.5) o que la ingesta no escriba como rivales los del club (`D-110`) · **sincronizar un rival** hoy da 422 `INVALID_VALUE`, que la ruta no declara: decidir su respuesta (R3.4) · 🆕 **la competición de la dirección no se comprueba**: la RFFM saca el calendario del grupo y solo pone el nombre de la competición, así que una que no existe pasa con el nombre vacío y una ajena con el suyo (anexo RFFM §F.20, R3.10). Dos arreglos: el nombre vacío como coordenada mala, y comprobar que el grupo es de la competición (pista: `RFFM-groups.txt`) |
-| **14** · Ingesta y club | Gestión: Ingesta · Gestión: Club | `listIngestionRuns` ● · `updateClub` ● — solo web · *(relanzar la ingesta, con `triggerIngestion`, pasó a la 4)* |
+| **14** · Ingesta y club | Gestión: Ingesta · Gestión: Club · Portada y ficha del equipo: el estado de la ingesta, enlace | `listIngestionRuns` ● — también por temporada, con filtros y páginas, y cada motivo en castellano (`D-174` a `D-176`) · `updateClub` ● · `uploadClubCrest` ● y `deleteClubCrest` ● — el escudo, como la foto del jugador (`D-177`) · *(relanzar la ingesta, con `triggerIngestion`, pasó a la 4)* |
 | **15** · Personal | Gestión: Personal | `listStaffMembers` · `getStaffMember` · `createStaffMember` · `updateStaffMember` · `deleteStaffMember` · `listStaffPositions` · `createStaffPosition` · `updateStaffPosition` · `deleteStaffPosition` · `setPositionPermissions` · `listVerbs` · `listStaffAssignments` · `createStaffAssignment` · `deleteStaffAssignment` · la ficha de equipo de la RFFM trae los técnicos y los delegados de cada equipo (código y nombre): cargarlos desde la federación, como la plantilla (Plan R6, decisión 9) |
 | **16** · Inicio de sesión y despliegue | Todas: acceso con usuario · Personal: invitar | `getMe` · `inviteStaffMember` |
 | — · Sin pantalla, a propósito | — | `createCompetition` · `previewCompetition`: solo para semillas, *scripts* y pruebas (`D-67`) |
@@ -432,6 +431,7 @@ su comprobación.
 | Mini-fase · Mejora del acta · [su plan](./Plan%20de%20desarrollo%20Mejora%20del%20acta-001.md) | ✅ hecha | 9/9 (`MA.0` a `MA.8`), y la jornada en curso detrás de la última acabada (`D-150`), fuera del plan | 2026-12-01 |
 | **9** · Competiciones · [su plan](./Plan%20de%20desarrollo%20R9%20Competiciones-001.md) | ✅ hecha | 12/12, recortada al ver la decisión 2: solo el nombre y los tramos de sanción (borrar y los códigos, a la R13; la sanción automática a partir de las tarjetas, a la R10) | 2026-12-03 |
 | **10** · Estadísticas · [su plan](./Plan%20de%20desarrollo%20R10%20Estadisticas-001.md) | ✅ hecha | 23/23 en cuatro fases (A decisiones y escenarios, B servidor, C web, D escenarios en verde), y fuera del plan: la subfase de los enlaces de la portada al acta (`R10.13b`–`d`), el área en nueve casillas (decisión 18) y la racha sin descansos por venir (`R10.14b`) | 2026-12-06 |
+| **14** · Ingesta y club · [su plan](./Plan%20de%20desarrollo%20R14%20Ingesta%20y%20club-001.md) | ✅ hecha | 15/15 en cuatro fases (A decisiones y escenarios, B servidor, C web, D escenarios en verde), y un paso más a petición del desarrollador (`R14.8b`: las pasadas de más de 5 semanas se borran). Adelantada a la 11, la 12 y la 13 | 2026-12-29 |
 
 **Punto de partida: 604 tests en el backend, 0 en la web.**
 

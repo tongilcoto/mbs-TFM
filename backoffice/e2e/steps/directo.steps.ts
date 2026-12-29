@@ -475,7 +475,7 @@ Given('en la 2ª pantalla de la hoja del gol he elegido una zona, una parte del 
   const section = (title: string) => this.page.locator('section').filter({ has: this.page.getByRole('heading', { name: title, exact: true }) })
   await section('Zona').getByRole('button', { name: zone, exact: true }).click()
   await section('Parte del cuerpo').getByRole('button', { name: bodyPart, exact: true }).click()
-  await button(this, '＋ Comentario').click()
+  await button(this, '💬 Comentario').click()
   await this.page.getByRole('textbox', { name: 'Comentario' }).fill(comment)
   this.data.acta.filled = { zone: zones[zone], bodyPart: bodyParts[bodyPart], comment }
 })

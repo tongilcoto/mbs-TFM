@@ -44,6 +44,10 @@ describe('el principal se lee', () => {
     expect(contrast(shades[800], palette.claro.fondo)).toBeGreaterThanOrEqual(AA)
   })
 
+  test('en modo claro, como texto de la opción elegida de una lista, sobre el 50', () => {
+    expect(contrast(shades[800], shades[50])).toBeGreaterThanOrEqual(AA)
+  })
+
   test('en modo oscuro, como texto sobre el fondo y la superficie, y con la superficie encima', () => {
     expect(contrast(shades[500], palette.oscuro.fondo)).toBeGreaterThanOrEqual(AA)
     expect(contrast(shades[500], palette.oscuro.superficie)).toBeGreaterThanOrEqual(AA)

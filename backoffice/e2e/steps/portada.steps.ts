@@ -36,7 +36,7 @@ export function lastPastSeason(world: ScenarioWorld): Season {
 }
 
 /** El instante en hora de Madrid, como lo escribe la web: `17/10/2026 23:40`. */
-function inMadrid(instant: Date): string {
+export function inMadrid(instant: Date): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Europe/Madrid',

@@ -215,6 +215,8 @@ export interface Fixture {
    * `restTeam`, sin fecha, sin hora y sin marcador. No cuenta en la clasificación.
    */
   rest?: true
+  /** Un partido que la federación publica sin fecha (plan R14): el servidor no lo guarda hasta que la traiga. */
+  undated?: true
 }
 
 /** El ficticio de la jornada de descanso, como lo publica la RFFM: código `-1`, «Casa» o «Fuera» según el lado. */

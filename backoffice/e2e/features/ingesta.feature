@@ -28,9 +28,8 @@
 #   plegar el detalle: pruebas de piezas.
 # - Cargar, los errores del servidor y axe en los dos modos: comunes a toda la web.
 #
-# Supuestos, por fijar al construir: la frase y el qué hacer de cada error y aviso se escriben en la fase B, así que
-# los pasos no los citan: los leen de la tabla de mensajes. El portapapeles lo lee el navegador de las pruebas con su
-# permiso.
+# La frase y el qué hacer de cada error y aviso no se citan: los pasos los leen de la tabla de mensajes, que se puede
+# cambiar sin tocar los escenarios. El portapapeles lo lee el navegador de las pruebas, con su permiso.
 Feature: Las pasadas de la ingesta
 
   # ── La pantalla ──
